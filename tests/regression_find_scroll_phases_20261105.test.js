@@ -105,7 +105,7 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0));
   check('the pager hands the find bar every row and every page', /window\.SLFind\.register\(tbody, \{ key: opts\.key, rows, rowHtml, goto: i => \{/.test(pgn) && /window\.SLFind\.register\(host, \{ key, page: \(\) => st\.page/.test(pgn));
   check('Ctrl+F and Cmd+F open the bar where a table is in view; elsewhere the browser keeps its own find (the desktop searches the page)', /\(e\.ctrlKey \|\| e\.metaKey\) && !e\.altKey && \(e\.key === 'f' \|\| e\.key === 'F'\)/.test(tf) && /if \(tablesInView\(\)\.length\) \{ e\.preventDefault\(\); open\('tables'\); return; \}/.test(tf) && /if \(desktop\(\)\) \{ e\.preventDefault\(\); open\('page'\); \}/.test(tf));
   const idx = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
-  check('the new files are loaded, the find bar before the pager', /<script src="table_find\.js\?v=1\.0" defer><\/script>\n    <script src="paginate\.js\?v=1\.4" defer><\/script>/.test(idx) && /<script src="fha_phase_cover\.js\?v=1\.0" defer><\/script>/.test(idx));
+  check('the new files are loaded, the find bar before the pager', /<script src="table_find\.js\?v=1\.0" defer><\/script>\n    <script src="paginate\.js\?v=1\.5" defer><\/script>/.test(idx) && /<script src="fha_phase_cover\.js\?v=1\.0" defer><\/script>/.test(idx));
 
   let pw = null; try { pw = require('playwright'); } catch (_) {}
   if (!pw) console.log('  SKIP  Playwright is not installed here; [U] and [S] above prove the code');

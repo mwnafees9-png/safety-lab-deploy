@@ -1,5 +1,5 @@
 // ============================================================================
-// func_tree.js, v1.1, 22 Oct 2026: aircraft functions to any depth; leaves; a per-project level limit.
+// func_tree.js, v1.2, 28 Nov 2026 (names every row below the limit, never "and N more"). v1.1, 22 Oct 2026: aircraft functions to any depth; leaves; a per-project level limit.
 //
 // Waqas's ruling (21 Oct 2026): full tree support. Customers keep
 // a function decomposition that goes far deeper than "function, sub-function",
@@ -323,7 +323,7 @@
     function refusedText(ids, verb) {
         const lim = levelLimit();
         return ids.length + ' row' + (ids.length === 1 ? ' was' : 's were') + ' not ' + (verb || 'imported') + ' because ' + (ids.length === 1 ? 'it sits' : 'they sit') +
-            ' below level ' + lim + ': ' + ids.slice(0, 6).join(', ') + (ids.length > 6 ? ' and ' + (ids.length - 6) + ' more' : '') + '. ' + limitText(lim);
+            ' below level ' + lim + ': ' + ids.join(', ') + '. ' + limitText(lim);
     }
 
     // ------------------------------------------------------------------ the 3-level columns

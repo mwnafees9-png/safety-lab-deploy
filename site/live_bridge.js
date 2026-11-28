@@ -1,5 +1,5 @@
 // ============================================================================
-// live_bridge.js, v2.0 (21 Oct 2026). J1: live tracking of Jama (connector-shaped for
+// live_bridge.js, v2.1 (28 Nov 2026: every change line and every name is shown, paged, never "and N more"). v2.0 (21 Oct 2026). J1: live tracking of Jama (connector-shaped for
 // Polarion/DOORS next). READ-ONLY phase 1 by decision.
 //
 // "Live" without breaking the deterministic core:
@@ -1234,7 +1234,8 @@
     function _row(tag, color, name, detail) {
         return '<tr><td><span style="font-size:10px; font-weight:700; color:' + color + ';">' + tag + '</span></td><td style="font-size:11.5px;"><b>' + _esc(name) + '</b></td><td style="font-size:11px; color:var(--color-text-secondary);">' + _esc(detail) + '</td></tr>';
     }
-    function _more(n) { return n > SHOW ? '<tr><td></td><td colspan="2" style="font-size:11px; color:var(--color-text-tertiary);">and ' + (n - SHOW).toLocaleString() + ' more of this kind, all included when you sign</td></tr>' : ''; }
+    // 28 Nov 2026 (Waqas: never "and N more", page it): every line of a kind is in the table, SHOW at a time
+    function _paged(rows) { const P = window.SLPaginate; return (P && P.inline) ? P.inline(rows, { size: SHOW, tag: 'tr', cols: 3 }) : rows.join(''); }
     const _LEVEL = ['function', 'sub-function', 'sub-sub-function'];
     const _levelName = d => _LEVEL[d] || ('level ' + (d + 1) + ' function');
     function _fnPlace(x) {
@@ -1275,7 +1276,7 @@
     const KIND_TITLE = { fn: 'Functions', req: 'Requirements', asm: 'Assumptions', fc: 'Failure conditions' };
     const C_NEW = 'var(--color-success)', C_CHG = 'var(--color-warning)', C_MOV = 'var(--color-accent)', C_MIS = 'var(--color-danger)', C_DIM = 'var(--color-text-secondary)';
     const _tbl = rows => rows ? '<table class="data-table" style="width:100%;"><tbody>' + rows + '</tbody></table>' : '';
-    const _cap = (list, f) => (list || []).slice(0, SHOW).map(f).join('') + _more((list || []).length);
+    const _cap = (list, f) => _paged((list || []).map(f));
     function _kindRows(k, x, scope, view) {
         if (!x) return '';
         const K = _K();
@@ -1520,7 +1521,7 @@
         // A project that chose item types before keeps reading them until someone chooses in the browser.
         const picks = _picks(cfg);
         html += '<div class="lb-what" style="font-size:12px; margin-bottom:6px;"><b>What comes in.</b> ' +
-            (picks.length ? picks.length + ' chosen in Jama: ' + _esc(picks.slice(0, 6).map(p => (p.key || p.id) + (p.name ? ' ' + p.name : '') + ' as ' + KIND_TITLE[p.kind].toLowerCase()).join('; ')) + (picks.length > 6 ? '; and ' + (picks.length - 6) + ' more' : '') + '. '
+            (picks.length ? picks.length + ' chosen in Jama: ' + _esc(picks.map(p => (p.key || p.id) + (p.name ? ' ' + p.name : '') + ' as ' + KIND_TITLE[p.kind].toLowerCase()).join('; ')) + '. '
              : _allTypes(ty).length ? 'Chosen earlier by Jama item type: ' + KINDS.map(x => x.label + ': ' + (ty[x.k].length ? _esc(ty[x.k].map(nameOf).join(', ')) : 'none')).join('. ') + '. Choose folders and items in Jama instead to replace this. '
              : 'Nothing chosen yet, so nothing is read. ') +
             _btn('Choose what comes in…', 'bridgeBrowseUi()', !picks.length) + '</div>';
@@ -1931,7 +1932,7 @@
         else if (!picks.length) msg = 'Tick at least one folder, set or item first.';
         else {
             const unset = picks.filter(p => KIND_V[p.kind] == null);
-            if (unset.length) msg = 'Say what ' + (unset.length === 1 ? 'this is' : 'these are') + ' in Safety Lab first: ' + unset.slice(0, 4).map(p => p.key || p.id).join(', ') + (unset.length > 4 ? ' and ' + (unset.length - 4) + ' more' : '') + '.';
+            if (unset.length) msg = 'Say what ' + (unset.length === 1 ? 'this is' : 'these are') + ' in Safety Lab first: ' + unset.map(p => p.key || p.id).join(', ') + '.';
         }
         if (msg) { b.msg = msg; _brRender(); return Promise.resolve(null); }
         const cfg = bridgeConfig();

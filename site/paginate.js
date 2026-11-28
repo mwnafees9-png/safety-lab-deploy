@@ -1,5 +1,6 @@
 // ============================================================================
-// paginate.js — v1.4 (5 Nov 2026: Ctrl+F reaches every page, table_find.js) — v1.3 — ENG-2 phase 1: shared table pagination. (1.3, 6 Sep 2026: one aligned control style)
+// paginate.js — v1.5 (28 Nov 2026: inline(), a pager for short lists inside cards, pop-ups and table cells, so no
+// list is ever cut with "and N more") — v1.4 (5 Nov 2026: Ctrl+F reaches every page, table_find.js) — v1.3 — ENG-2 phase 1: shared table pagination. (1.3, 6 Sep 2026: one aligned control style)
 //
 // One pager, every big table. 50 rows per page by default (one screen — the
 // reviewer-friendly unit), selector to 100/250/500, jump-to-page, and an
@@ -175,6 +176,43 @@
         }
     }
 
-    if (typeof window !== 'undefined') window.SLPaginate = { attach, reset, pageTbody, SIZES };
-    if (typeof globalThis !== 'undefined') globalThis.SLPaginate = { attach, reset, pageTbody, SIZES };
+    // 1.5 (28 Nov 2026, Waqas: "never cut a list with 'and N more'; page it instead"). inline(items, opts) → HTML for a
+    // list inside a card, a pop-up or a table: every item is in the page (nothing dropped), one page shows at a time,
+    // and a small bar says "1–10 of N" with Prev and Next. Static HTML with its own handler, so it works wherever the
+    // caller puts the string. items: HTML strings, each one complete element of opts.tag ('div' | 'li' | 'tr').
+    // opts: { size (10), tag ('div'), cols (a 'tr' bar's colspan, 1), wrap (true: the items' own container; false:
+    // the caller's) }. A list that fits on one page gets no bar.
+    let _inlineN = 0;
+    function inline(items, opts) {
+        const o = opts || {}, list = (items || []).filter(x => x != null && x !== ''), size = Math.max(1, o.size | 0 || 10);
+        const tag = o.tag === 'li' || o.tag === 'tr' ? o.tag : 'div';
+        if (list.length <= size) return o.wrap === false ? list.join('') : (tag === 'li' ? '<ul class="slp-inline">' + list.join('') + '</ul>' : (tag === 'tr' ? list.join('') : '<div class="slp-inline">' + list.join('') + '</div>'));
+        const id = 'slpi' + (++_inlineN) + '_' + Math.random().toString(36).slice(2, 7);
+        const pages = Math.ceil(list.length / size);
+        const tagged = list.map((h, i) => {
+            const pg = Math.floor(i / size) + 1;
+            return String(h).replace(/^\s*<(div|li|tr)\b/i, m => m + ' data-slpi="' + id + '" data-slpi-pg="' + pg + '"' + (pg > 1 ? ' hidden' : ''));
+        });
+        const bs = 'font:inherit;font-size:11.5px;padding:1px 8px;border:1px solid var(--color-border-hair,rgba(0,0,0,.2));border-radius:5px;background:var(--color-surface-2,#F3F5F9);color:inherit;cursor:pointer';
+        const bar = '<span class="slp-inline-bar" data-slpi-bar="' + id + '" data-slpi-pages="' + pages + '" data-slpi-size="' + size + '" data-slpi-total="' + list.length + '" style="display:inline-flex;gap:6px;align-items:center;font-size:11.5px;color:var(--color-text-secondary,#4A5568)">' +
+            '<button type="button" style="' + bs + '" onclick="SLPaginate._inlineGo(\'' + id + '\',-1)" aria-label="Previous page">&lsaquo; Prev</button>' +
+            '<span data-slpi-label>1–' + size + ' of ' + list.length + '</span>' +
+            '<button type="button" style="' + bs + '" onclick="SLPaginate._inlineGo(\'' + id + '\',1)" aria-label="Next page">Next &rsaquo;</button></span>';
+        if (tag === 'tr') return tagged.join('') + '<tr class="slp-inline-row"><td colspan="' + Math.max(1, o.cols | 0 || 1) + '" style="padding:6px 0">' + bar + '</td></tr>';
+        const body = tagged.join('');
+        if (o.wrap === false) return body + (tag === 'li' ? '<li class="slp-inline-row" style="list-style:none">' + bar + '</li>' : '<div class="slp-inline-row">' + bar + '</div>');
+        return (tag === 'li' ? '<ul class="slp-inline">' + body + '</ul>' : '<div class="slp-inline">' + body + '</div>') + '<div class="slp-inline-row" style="padding-top:4px">' + bar + '</div>';
+    }
+    function _inlineGo(id, dir) {
+        if (typeof document === 'undefined') return;
+        const bar = document.querySelector('[data-slpi-bar="' + id + '"]'); if (!bar) return;
+        const pages = +bar.getAttribute('data-slpi-pages'), size = +bar.getAttribute('data-slpi-size'), total = +bar.getAttribute('data-slpi-total');
+        const cur = +(bar.getAttribute('data-slpi-cur') || 1), next = Math.min(Math.max(1, cur + dir), pages);
+        bar.setAttribute('data-slpi-cur', String(next));
+        document.querySelectorAll('[data-slpi="' + id + '"]').forEach(el => { if (+el.getAttribute('data-slpi-pg') === next) el.removeAttribute('hidden'); else el.setAttribute('hidden', ''); });
+        const lab = bar.querySelector('[data-slpi-label]'); if (lab) lab.textContent = ((next - 1) * size + 1) + '–' + Math.min(total, next * size) + ' of ' + total;
+    }
+
+    if (typeof window !== 'undefined') window.SLPaginate = { attach, reset, pageTbody, inline, _inlineGo, SIZES };
+    if (typeof globalThis !== 'undefined') globalThis.SLPaginate = { attach, reset, pageTbody, inline, _inlineGo, SIZES };
 })();

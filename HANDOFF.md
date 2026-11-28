@@ -1,3 +1,19 @@
+## 28 Nov 2026: CUSTOMER SERVERS TURN THE API ON (TD-14), GUIDE REV 2.3 (TD-15), OLD DEMO COPIES UPDATE, EVERY LIST FOLDS. BUILT AND TESTED, NOT RELEASED.
+
+**Why (Waqas).** "lets get 1 thru 4 done": 1 customer servers turn the API on, 2 "update this demo" for old saved Aeolus copies, 3 Connections warnings fold behind a count with no "and N more", 4 the remaining tool connections (TD-3, TD-4, TD-5).
+
+**1. Customer servers (customer-install/selfhost).** install.sh writes SUPABASE_URL=http://api-gw:8000 and SUPABASE_SERVICE_ROLE_KEY (copied from stack/.env) into stack/ai-proxy.env on every run, the same way as SEAT_AUTH_URL/SEAT_AUTH_KEY; it stops with a plain reason when stack/.env has no SERVICE_ROLE_KEY (`|| true` on the grep, or set -e would exit silently). The appliance's safetylab-update runs the same install.sh. Caddyfile.template sends /v1/mcp/ to the AI service as well. What changes on a customer server: /v1/ai/health lists api and mcp; a web user's sign-in is checked with the server's own auth (it was "Auth backend unreachable"); the tool connections read each user's saved credentials; a user's own saved AI key works; the AI audit ledger (audit_ai_call_observed, kit file 25) is written. The server AI key is still only for license (seat) callers. Test: tests/regression_server_api_on_20261128 (the block cut from install.sh and run; the real server.mjs against a stand-in gateway; mutation proof). Not proven on a full Docker stack.
+
+**Guide.** customer-install/SL-DG-0001 Deployment and Setup Guide v2.3.docx and .pdf, built from the released 2.2 file (scratchpad build23.py and make23.sh, two passes for the contents page numbers). Section 4.7 Connect your other tools. Goes out with the next customer package.
+
+**2. "Update this demo" (site/hl1_showcase.js v13).** An Aeolus copy saved before the plans, the Interdependence/MAC/CoFFE answers or the human factors steps existed is told, 2.5 s after it opens, what it lacks: "Add them", "Start fresh" (a new copy of the demo) or "Not now" (remembered per copy in localStorage safetyLab.hl1Update.notNow). A set someone started in that copy is named as kept and never filled on top; it is looked at again just before each set goes in. Never asked while the demo itself is loading. Each set runs the demo's own fill inside SLChangeAck.system, then a journal line and autosave. window.SLHl1Update = {state, offer, apply}.
+
+**3. Lists fold, no cuts.** paginate.js 1.5 adds SLPaginate.inline(items, {size, tag, cols}): every item is in the page, 10 shown, a "1-10 of N" bar with Prev and Next. connections.js 1.4 folds warnings ("N warnings from <tool>"), History entry items and the not-sent list behind details with the count. alm_engine 1.3, live_bridge 3.6, jama_bridge 1.9 (relationship chips fold), func_tree 1.2: every key, pick and id is listed, none cut. Test: tests/regression_demo_update_and_folds_20261128 (19 checks in a real browser, 7 mutations each turn it red).
+
+**4. Tool connections: blocked, not built.** TD-3 GENESYS: the public docs do not give the entity, relationship or write paths (see OPEN_ITEMS). TD-4 DOORS Next and Cameo send-back: still needs a real installation; pilotSend stays on. TD-5 CAFTA and FaultTree+: no public file layout; needs one sample file of each. Nothing was built on guesses.
+
+**Release (Waqas).** Web ship (the page changes). Customer package with the new install.sh, Caddyfile and guide v2.3. The proxy needs no deploy for this.
+
 ## 27 Nov 2026 (later): SAFETY LAB READS FROM AN MCP SERVER (TD-11). BUILT AND TESTED, NOT RELEASED. The API release (TD-12) is DONE.
 
 **Status of the entry below.** Waqas ran the API migration in production, deployed the API service and shipped the web on 27 Nov (live check: /v1/ai/health lists api and mcp; /app serves api_connect.js 1.0, alm_engine.js 1.1, connections.js 1.2). The desktop was not released (14 files behind).

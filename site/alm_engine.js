@@ -1,5 +1,5 @@
 // ============================================================================
-// alm_engine.js, v1.2, 27 Nov 2026 (v1.2: Safety Lab reads from an MCP server, the 'mcp' driver, read only; and every tool
+// alm_engine.js, v1.3, 28 Nov 2026 (v1.3: a warning names every function below the level limit, never "and more". v1.2: Safety Lab reads from an MCP server, the 'mcp' driver, read only; and every tool
 // can be checked again on a timer while the project is open. v1.1: a driver may be local, with no login and its own way to read and write, and tools can
 // be added while the app runs: the Safety Lab API's clients, api_connect.js). v1.0, 28 Oct 2026: the live connection to Polarion
 // and Codebeamer, on the Connections framework.
@@ -1492,7 +1492,7 @@
                     var x;
                     if (k === 'fn' && sc === 'ac') {
                         x = diffTree(tid, buildTree(groups[g]), store, read[g], { levelLimit: _levelLimit() });
-                        if (x.tooDeep.length) warn.push(x.tooDeep.length + ' function(s) from ' + drv.label + ' sit below this project’s level limit and are not staged: ' + x.tooDeep.slice(0, 5).map(function (t) { return t.item.key; }).join(', ') + (x.tooDeep.length > 5 ? ' and more' : '') + '.');
+                        if (x.tooDeep.length) warn.push(x.tooDeep.length + ' function(s) from ' + drv.label + ' sit below this project’s level limit and are not staged: ' + x.tooDeep.map(function (t) { return t.item.key; }).join(', ') + '.');
                     } else x = diffFlat(tid, k === 'fn' ? 'sfn' : k, groups[g], store, read[g]);
                     (d.scopes[sc] = d.scopes[sc] || {})[k] = x;
                 });

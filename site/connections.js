@@ -1,5 +1,6 @@
 // ============================================================================
-// connections.js, v1.3, 27 Nov 2026 (v1.3: the MCP server among the tools, and a read-only tool says so on its card. v1.2: tools can be added while the app runs, a tool is told what an engineer decided on its
+// connections.js, v1.4, 28 Nov 2026 (v1.4: warnings, a History entry's items and the not-sent list fold behind their count
+// and page inside, never "and N more". v1.3: the MCP server among the tools, and a read-only tool says so on its card. v1.2: tools can be added while the app runs, a tool is told what an engineer decided on its
 // lines, and a module can add a card to the Connections page: the Safety Lab API, api_connect.js). v1.1, 28 Oct 2026 (a change the
 // person made a moment ago is collected as theirs before the framework writes): Safety Lab Connections.
 //
@@ -77,6 +78,12 @@
     // a tool's own id on the rows it wrote (Jama's rows say 'jama-live') is the same tool here
     var ALIAS = { 'jama-live': 'jama' };
     function _tid(t) { t = String(t == null ? '' : t); return ALIAS[t] || t; }
+    // 28 Nov 2026 (Waqas: every list folds shut behind its title and count, however short; never "and N more"): a list
+    // folded behind its title and count, paged inside when it is long (SLPaginate.inline)
+    function _fold(title, items, cls, tag) {
+        var P = W.SLPaginate, inner = (P && P.inline) ? P.inline(items, { size: 10, tag: tag || 'div' }) : (tag === 'li' ? '<ul>' + items.join('') + '</ul>' : items.join(''));
+        return '<details class="cx-fold' + (cls ? ' ' + cls : '') + '"><summary>' + _esc(title) + '</summary><div class="cx-fold-body">' + inner + '</div></details>';
+    }
     function _toolLabel(id) {
         id = _tid(id); var t = TOOLS.filter(function (x) { return x.id === id; })[0]; if (t) return t.label;
         // 27 Nov 2026: a Safety Lab API client is named by the project when the server has not said who it is yet
@@ -400,7 +407,7 @@
                 (a.pilot && a.pilot() ? '<div class="cx-warn">Pilot: reading from ' + _esc(t.label) + ' is on. Sending is switched on once it has been proven on a real ' + _esc(_shortName(t.id)) + ' server; until then nothing is written to it.</div>' : '') +
                 (a.readOnly ? '<div class="cx-dim">Safety Lab only reads from ' + _esc(t.label) + '. Nothing is written to it.' + (a.every && a.every() ? ' Checked again every ' + a.every() + ' minute' + (a.every() === 1 ? '' : 's') + ' while the project is open.' : '') + '</div>' : '') +
                 (a.held && a.held() ? '<div class="cx-warn">Nothing from ' + _esc(t.label) + ' is staged until each kind of item under what you chose is said what it is: answer it in Mapping.</div>' : '') +
-                (warn.length ? '<div class="cx-warn">' + warn.slice(0, 4).map(_esc).join('<br>') + (warn.length > 4 ? '<br>and ' + (warn.length - 4) + ' more' : '') + '</div>' : '') +
+                (warn.length ? _fold(warn.length + ' warning' + (warn.length === 1 ? '' : 's') + ' from ' + t.label, warn.map(function (w) { return '<div>' + _esc(w) + '</div>'; }), 'cx-warn') : '') +
                 '<div class="cx-row cx-gap">' + _btn('Check now', 'SLConnections.checkNow(\'' + t.id + '\')') + _btn('Linked items and owners', 'SLConnections.show(\'map\')') + _btn('Connection settings', 'SLConnections.setup(\'' + t.id + '\')') + '</div>' +
                 '</section>';
         });
@@ -523,7 +530,7 @@
         });
         html += '<section class="cx-card"><div class="cx-scroll"><table class="cx-table"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Items</th><th>Result</th></tr></thead><tbody>' +
             (list.length ? list.map(function (e) {
-                return '<tr><td class="cx-nowrap">' + _esc(String(e.at || '').replace('T', ' ').slice(0, 16)) + '</td><td>' + _esc(e.signedBy || e.who || '') + '</td><td>' + _esc(e.text || e.what) + (e.why ? '<div class="cx-dim">Reason: ' + _esc(e.why) + '</div>' : '') + '</td><td>' + _esc((e.items || []).slice(0, 6).join('; ')) + ((e.items || []).length > 6 ? ' and ' + (e.items.length - 6) + ' more' : '') + '</td><td>' + _esc(e.result || '') + '</td></tr>';
+                return '<tr><td class="cx-nowrap">' + _esc(String(e.at || '').replace('T', ' ').slice(0, 16)) + '</td><td>' + _esc(e.signedBy || e.who || '') + '</td><td>' + _esc(e.text || e.what) + (e.why ? '<div class="cx-dim">Reason: ' + _esc(e.why) + '</div>' : '') + '</td><td>' + ((e.items || []).length ? _fold(e.items.length + ' item' + (e.items.length === 1 ? '' : 's'), e.items.map(function (x) { return '<div>' + _esc(x) + '</div>'; })) : '') + '</td><td>' + _esc(e.result || '') + '</td></tr>';
             }).join('') : '<tr><td colspan="5" class="cx-dim">Nothing recorded yet.</td></tr>') + '</tbody></table></div></section>';
         return html;
     }
@@ -643,8 +650,8 @@
             var d = document; var old = d.getElementById('cx-leave'); if (old) old.remove();
             var ov = d.createElement('div'); ov.id = 'cx-leave'; ov.className = 'cx-pop'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
             var list = outgoing();
-            ov.innerHTML = '<div class="cx-pop-card"><h3>' + n + ' change' + (n === 1 ? '' : 's') + ' not sent yet</h3><p class="cx-dim">These are changes to items Safety Lab owns that the connected tools do not have yet.</p><ul>' +
-                list.slice(0, 8).map(function (o) { return '<li>' + _esc(o.slId + ' ' + _clip(o.name, 60)) + ' to ' + _esc(_toolLabel(o.tool)) + '</li>'; }).join('') + (list.length > 8 ? '<li>and ' + (list.length - 8) + ' more</li>' : '') + '</ul>' +
+            ov.innerHTML = '<div class="cx-pop-card"><h3>' + n + ' change' + (n === 1 ? '' : 's') + ' not sent yet</h3><p class="cx-dim">These are changes to items Safety Lab owns that the connected tools do not have yet.</p>' +
+                _fold('The ' + list.length + ' change' + (list.length === 1 ? '' : 's'), list.map(function (o) { return '<li>' + _esc(o.slId + ' ' + _clip(o.name, 60)) + ' to ' + _esc(_toolLabel(o.tool)) + '</li>'; }), '', 'li') +
                 '<div class="cx-row cx-gap">' + _btn('Review and send now', 'SLConnections._leave(\'send\')', 'primary') + '<span class="cx-right">' + _btn(what === 'close the window' ? 'Close anyway' : (what === 'sign out' ? 'Sign out anyway' : 'Continue anyway'), 'SLConnections._leave(\'go\')') + '</span></div></div>';
             d.body.appendChild(ov);
             _leaveResolve = resolve;
@@ -801,6 +808,7 @@
             '.cx-tile.cx-link{cursor:pointer;background:#eef4fe}.cx-tile.cx-link:hover{border-color:var(--color-accent,#1a6ef2)}.cx-big{font-size:20px;font-weight:600}',
             '.cx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}.cx-off{border:1px solid var(--color-border-hair,#d6d6d2);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}',
             '.cx-warn{background:#fff8ec;border:1px solid #b26a00;color:#5c3700;border-radius:8px;padding:8px 10px;font-size:12.5px}',
+            '.cx-fold>summary{cursor:pointer;font-weight:600}.cx-fold-body{margin-top:6px;display:flex;flex-direction:column;gap:4px}.cx-fold-body ul{margin:0;padding-left:18px}',
             '.cx-line{background:var(--color-surface,#fff);border:1px solid var(--color-border,#c9ced6);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}',
             '.cx-ba{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px;font-size:13px}.cx-was,.cx-now,.cx-ba1{border:1px solid var(--color-border-hair,#d6d6d2);border-radius:8px;padding:8px 10px;font-size:13px}.cx-now{border:2px solid var(--color-accent,#1a6ef2);background:#eef4fe}',
             '.cx-was b,.cx-now b{display:block;font-size:11.5px;color:var(--color-text-secondary,#4a4f57);margin-bottom:2px}',

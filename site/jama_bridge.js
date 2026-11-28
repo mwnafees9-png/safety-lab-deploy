@@ -1,6 +1,6 @@
 // 13 Oct 2026 (analysis model links): a pushed failure condition carries its model links (function ids) in the description; see tests/regression_analysis_links_20261013b.test.js
 // ============================================================================
-// jama_bridge.js — v1.0 — the LIVE Jama bridge (tier-3 traceability).
+// jama_bridge.js — v1.1 (28 Nov 2026: an item's Jama links fold behind their count, never "+N more") — v1.0 — the LIVE Jama bridge (tier-3 traceability).
 // BORN MODULAR: new file, zero monolith edits.
 //
 // THE POSTURE (agreed with the customer workflow): a barrier→requirement link
@@ -242,8 +242,7 @@
             const rels = (b.relMap[iid] || []).concat((rq.relMap || {})[iid] || []);
             const url = map && _jamaItemUrl(map.jamaId);
             const chips = rels.length
-                ? rels.slice(0, 6).map(x => '<span class="u-mono" style="display:inline-block;border:1px solid var(--color-success,#1a7f37);color:var(--color-success,#1a7f37);border-radius:999px;padding:0 7px;margin:1px 3px 1px 0;font-size:10.5px;" title="' + _esc(x.name) + (x.description ? ' — ' + _esc(x.description.slice(0, 160)) : '') + (x.via === 'reqif' ? ' · via ReqIF exchange' : ' · via Jama') + '">⛓ ' + _esc(x.documentKey) + '</span>').join('') +
-                  (rels.length > 6 ? '<span style="font-size:10.5px;color:var(--color-text-tertiary,#888);">+' + (rels.length - 6) + ' more</span>' : '')
+                ? '<details class="jb-rels"><summary style="cursor:pointer;font-size:11px;">' + rels.length + ' linked in Jama</summary>' + rels.map(x => '<span class="u-mono" style="display:inline-block;border:1px solid var(--color-success,#1a7f37);color:var(--color-success,#1a7f37);border-radius:999px;padding:0 7px;margin:1px 3px 1px 0;font-size:10.5px;" title="' + _esc(x.name) + (x.description ? ' — ' + _esc(x.description.slice(0, 160)) : '') + (x.via === 'reqif' ? ' · via ReqIF exchange' : ' · via Jama') + '">⛓ ' + _esc(x.documentKey) + '</span>').join('') + '</details>'
                 : ((map || rqMap) ? '<span style="font-size:11px;color:var(--color-text-tertiary,#999);">none yet — the program hasn\'t traced to it (or refresh)</span>' : '<span style="font-size:11px;color:var(--color-text-tertiary,#999);">—</span>');
             const where = map
                 ? (url ? '<a href="' + _esc(url) + '" target="_blank" rel="noopener" style="color:var(--color-link,#0b57d0);">' + map.jamaId + ' ↗</a>' : String(map.jamaId))

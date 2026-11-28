@@ -1,3 +1,4 @@
+// 28 Nov 2026: an Aeolus copy saved before the Autopilot answers were in the demo is offered them when it opens (offerUpdate).
 // 23 Nov 2026: the demo opens with the Autopilots done: the three plans (demo/hl1_plans.js), the Interdependence, MAC and CoFFE Autopilots for all sixty failure conditions (demo/hl1_apx.js) and the ten human factors steps (demo/hl1_hf.js), each filled through the Autopilot's own steps after load.
 // 10 Nov 2026: every part of the demo's CAD model has its material and a description built in (HL1_MATERIALS, projectConfig.cadMaterials and cadProps).
 // hl1_showcase.js — loader for the Aeolus HL-1 demo project.
@@ -181,13 +182,100 @@
     function _hookLoads() {
         var orig = window._applyProjectData;
         if (typeof orig !== 'function' || orig._slHl1Cad) return !!(orig && orig._slHl1Cad);
-        var w = function () { var r = orig.apply(this, arguments); setTimeout(function () { ensureCad(); }, 0); return r; };
+        var w = function () { var r = orig.apply(this, arguments); setTimeout(function () { ensureCad(); }, 0); setTimeout(function () { offerUpdate(); }, 2500); return r; };
         w._slHl1Cad = true;
         try { if (window.SLWrap) window.SLWrap.preserve(orig, w); } catch (_) {}
         window._applyProjectData = w;
         return true;
     }
-    (function () { var n = 0, t = setInterval(function () { if (_hookLoads() || ++n > 60) { clearInterval(t); setTimeout(function () { ensureCad(); }, 1500); } }, 250); })();
+    (function () { var n = 0, t = setInterval(function () { if (_hookLoads() || ++n > 60) { clearInterval(t); setTimeout(function () { ensureCad(); }, 1500); setTimeout(function () { offerUpdate(); }, 4000); } }, 250); })();
+
+    // ---- 28 Nov 2026 (Waqas: an old saved copy showed the human factors tables empty; "lets get it done"): a copy of the
+    // demo saved before the Autopilot answers were part of it is offered them when it opens. Each set of answers is
+    // looked at on its own:
+    //   in the copy already (its engineer's name is on it)   nothing to do
+    //   not started in the copy                              offered: added through the Autopilot's own actions, as on a
+    //                                                        fresh load, signed by the demo's engineer on the demo's date
+    //   started in the copy by someone                       left exactly as it is; the notice says so, and offers the
+    //                                                        current demo as a new copy instead
+    // Nothing the person typed is ever changed. Nothing happens without their click. "Not now" is remembered for that copy.
+    var FILLS = [
+        { id: 'plans', label: 'the three program plans (safety, human factors, RAM)', src: function () { return PLANS_SRC; }, el: 'sl-hl1-plans', glob: 'SLHl1Plans', res: '__slHl1PlansFill', signer: 'J. Okafor',
+          store: function (pc) { return pc.planAuto; }, started: function (pc) { var a = pc.planAuto && pc.planAuto.answers; return !!(a && typeof a === 'object' && Object.keys(a).length); } },
+        { id: 'apx', label: 'the Interdependence, MAC and CoFFE answers for every failure condition', src: function () { return APX_SRC; }, el: 'sl-hl1-apx', glob: 'SLHl1Apx', res: '__slHl1ApxFill', signer: 'M. Chen',
+          store: function (pc) { return pc.apx; }, started: function (pc) { var x = pc.apx || {}; return ['idp', 'mac', 'build', 'cof'].some(function (k) { return x[k] && typeof x[k] === 'object' && Object.keys(x[k]).length; }); } },
+        { id: 'hf', label: 'the ten human factors steps, with the task times and the workload', src: function () { return HF_SRC; }, el: 'sl-hl1-hf', glob: 'SLHl1Hf', res: '__slHl1HfFill', signer: 'R. Váldez',
+          store: function (pc) { return pc.hfAuto; }, started: function (pc) { var a = pc.hfAuto && pc.hfAuto.answers; return !!(a && typeof a === 'object' && Object.keys(a).length); } }
+    ];
+    function _has(pc, f) { var st = f.store(pc); if (!st) return false; try { return JSON.stringify(st).indexOf(f.signer) >= 0; } catch (_) { return false; } }
+    // what the copy open now lacks: { add: [fills to offer], kept: [fills started here, left alone] }
+    function updateState() {
+        var pc = _pcNow(), out = { add: [], kept: [] };
+        if (!pc || !_isAeolus() || window.SL_HL1_APX_OFF) return out;
+        FILLS.forEach(function (f) { if (_has(pc, f)) return; (f.started(pc) ? out.kept : out.add).push(f); });
+        return out;
+    }
+    function _copySig() { var pc = _pcNow() || {}; var n = ''; try { n = (window.SLEnv && SLEnv.get) ? SLEnv.get('projectName') : ''; } catch (_) {} return String(n || '') + '|' + String(pc.createdAt || pc.projectId || pc.id || ''); }
+    var NOT_NOW = 'safetyLab.hl1Update.notNow';
+    function _notNow(sig) { try { var o = JSON.parse(localStorage.getItem(NOT_NOW) || '{}'); return !!o[sig]; } catch (_) { return false; } }
+    function _setNotNow(sig) { try { var o = JSON.parse(localStorage.getItem(NOT_NOW) || '{}'); o[sig] = new Date().toISOString(); localStorage.setItem(NOT_NOW, JSON.stringify(o)); } catch (_) {} }
+    var _loading = false;
+    function _esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function offerUpdate(force) {
+        if (_loading || typeof document === 'undefined' || !document.body) return false;
+        var st = updateState(); if (!st.add.length && !st.kept.length) return false;
+        var sig = _copySig(); if (!force && _notNow(sig)) return false;
+        var old = document.getElementById('sl-hl1-update'); if (old) old.remove();
+        var B = 'font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid var(--color-border-strong,#c7cbd1);background:var(--color-surface-1,#fff);color:inherit';
+        var P = B + ';background:#1A6EF2;border-color:#1A6EF2;color:#fff';
+        var ov = document.createElement('div'); ov.id = 'sl-hl1-update'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'sl-hl1-update-t');
+        ov.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(10,12,20,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+        ov.innerHTML = '<div style="background:var(--color-surface-1,#fff);color:var(--color-text-primary,#101216);border-radius:12px;max-width:560px;width:100%;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,.25);font-size:14px;line-height:1.45">' +
+            '<h3 id="sl-hl1-update-t" style="margin:0 0 8px;font-size:17px">This copy of the Aeolus demo is older than the current demo</h3>' +
+            (st.add.length ? '<p style="margin:0 0 10px">Added to the demo since this copy was saved: ' + _esc(st.add.map(function (f) { return f.label; }).join(st.add.length === 2 ? ' and ' : '; ')) + '.</p>' +
+                '<p style="margin:0 0 10px;color:var(--color-text-secondary,#5b6270)">They can be added to this copy now. Nothing you have typed in it is changed.</p>' : '') +
+            (st.kept.length ? '<p style="margin:0 0 10px;color:var(--color-text-secondary,#5b6270)">' + st.kept.map(function (f) { return _esc(f.label.charAt(0).toUpperCase() + f.label.slice(1)); }).join('; ') + (st.kept.length === 1 ? ' was' : ' were') + ' started in this copy, so ' + (st.kept.length === 1 ? 'it is' : 'they are') + ' left exactly as ' + (st.kept.length === 1 ? 'it is' : 'they are') + '. To see the full set, open the current demo as a new copy; this copy stays as it is.</p>' : '') +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
+            (st.add.length ? '<button type="button" data-u="add" style="' + P + '">Add ' + (st.add.length === 1 ? 'it' : 'them') + ' to this copy</button>' : '') +
+            '<button type="button" data-u="fresh" style="' + (st.add.length ? B : P) + '">Open the current demo as a new copy</button>' +
+            '<button type="button" data-u="later" style="' + B + ';margin-left:auto">Not now</button></div>' +
+            '<div data-u="msg" role="status" style="margin-top:10px;font-size:13px;color:var(--color-text-secondary,#5b6270)"></div></div>';
+        document.body.appendChild(ov);
+        var close = function () { var e = document.getElementById('sl-hl1-update'); if (e) e.remove(); };
+        ov.querySelector('[data-u="later"]').addEventListener('click', function () { _setNotNow(sig); close(); });
+        ov.querySelector('[data-u="fresh"]').addEventListener('click', function () { close(); loadHL1Demo(); });
+        var add = ov.querySelector('[data-u="add"]');
+        if (add) add.addEventListener('click', function () {
+            add.disabled = true; var m = ov.querySelector('[data-u="msg"]'); if (m) m.textContent = 'Adding...';
+            applyUpdate().then(function (r) {
+                close();
+                try { if (typeof showToast === 'function') showToast(r.added.length ? 'Added to this copy: ' + r.added.join('; ') + '.' + (r.problems.length ? ' Some answers did not fit this copy: see the Autopilot pages.' : '') : 'Nothing was added.', r.added.length ? 'success' : 'info', 7000); } catch (_) {}
+            });
+        });
+        try { var f0 = ov.querySelector('button'); if (f0) f0.focus(); } catch (_) {}
+        return true;
+    }
+    // add the answers this copy has not started, through the Autopilots' own actions (the same fill a fresh load runs)
+    async function applyUpdate() {
+        var st = updateState(), res = { added: [], problems: [] };
+        for (var i = 0; i < st.add.length; i++) {
+            var f = st.add[i];
+            try {
+                await _loadScript(f.el, f.src());
+                var G = window[f.glob]; if (!(G && typeof G.fill === 'function')) { res.problems.push(f.id + ': not in this build'); continue; }
+                var pcNow = _pcNow(); if (!pcNow || f.started(pcNow) || _has(pcNow, f)) continue;   // looked at again just before: never on top of someone's answers
+                var run = function () { return G.fill(); }, A = window.SLChangeAck;
+                var fr = (A && typeof A.system === 'function') ? A.system(run) : run();
+                window[f.res] = fr;
+                if (fr && fr.problems && fr.problems.length) res.problems = res.problems.concat(fr.problems.map(function (p) { return f.id + ': ' + p; }));
+                if (_has(_pcNow() || {}, f)) res.added.push(f.label);
+            } catch (e) { res.problems.push(f.id + ': ' + ((e && e.message) || e)); }
+        }
+        try { if (typeof window.scheduleAutosave === 'function') window.scheduleAutosave(); } catch (_) {}
+        try { if (typeof window.jrnl === 'function' && res.added.length) window.jrnl('demo-update', 'Aeolus demo copy brought up to date: ' + res.added.join('; ') + '.'); } catch (_) {}
+        return res;
+    }
+
     function _ensureLoaded() {
         return new Promise(function (resolve, reject) {
             if (window.SL_SHOWCASE_HL1 && typeof window.SL_SHOWCASE_HL1.build === 'function') return resolve();
@@ -207,6 +295,10 @@
     }
 
     async function loadHL1Demo() {
+        _loading = true;
+        try { return await _loadHL1Demo(); } finally { setTimeout(function () { _loading = false; }, 3000); }
+    }
+    async function _loadHL1Demo() {
         if (!isVisible()) {
             try { if (typeof showToast === 'function') showToast('That demo is not available on this account.', 'error', 3500); } catch (_) {}
             return;
@@ -253,5 +345,6 @@
 
     window.loadHL1Demo = loadHL1Demo;
     window.SLHl1Cad = { ensure: ensureCad, isAeolus: _isAeolus, materials: hl1Materials };
+    window.SLHl1Update = { state: updateState, offer: offerUpdate, apply: applyUpdate };
     window.slHL1Visible = isVisible;
 })();

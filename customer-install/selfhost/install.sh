@@ -241,6 +241,22 @@ for kv in "SEAT_AUTH_URL=http://api-gw:8000" "SEAT_AUTH_KEY=$SEAT_KEY"; do
   echo "$kv" >> ai-proxy.env
 done
 chmod 600 ai-proxy.env
+# 28 Nov 2026 (Waqas: "customer servers turn the API on"): the AI service also gets this server's own
+# database, through the same internal gateway, with the service key. That is what turns on, for this
+# server's web users: the tool connections (each user's saved credentials are read on the server, never
+# sent by the browser), the Safety Lab API and MCP server, and the audit ledger of AI calls. The key
+# never leaves this machine: it is copied from stack/.env into stack/ai-proxy.env (owner-only), and the
+# AI service is not reachable from outside except through Caddy. Written on every run, like the seat
+# settings above, so running this again brings an older install up to date.
+SVC_KEY=$(grep '^SERVICE_ROLE_KEY=' .env | cut -d= -f2- || true)
+if [ -z "$SVC_KEY" ]; then die "stack/.env has no SERVICE_ROLE_KEY. The database stack is not set up the way this script expects. Tell Safety Lab."; fi
+for kv in "SUPABASE_URL=http://api-gw:8000" "SUPABASE_SERVICE_ROLE_KEY=$SVC_KEY"; do
+  k="${kv%%=*}"
+  if grep -q "^$k=" ai-proxy.env; then grep -v "^$k=" ai-proxy.env > ai-proxy.env.tmp && mv ai-proxy.env.tmp ai-proxy.env; fi
+  echo "$kv" >> ai-proxy.env
+done
+unset SVC_KEY
+chmod 600 ai-proxy.env
 # The server's license lives in stack/license/server.lic (loaded from the maintenance menu, or a
 # .lic file Safety Lab sent placed next to this script). The seat records live in ai-proxy-data.
 mkdir -p license ai-proxy-data
