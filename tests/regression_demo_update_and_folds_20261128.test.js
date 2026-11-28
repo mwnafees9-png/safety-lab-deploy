@@ -14,7 +14,8 @@
  * [F] No list on the Connections page is cut with "and N more" (his 13 Nov rule): warnings, a History entry's items,
  *     the not-sent list, the Jama change lines and links fold behind their count and page inside (paginate.js 1.5
  *     SLPaginate.inline); the engine's and the Jama messages name every item.
- * MUTATE=<name> reverts one guard; each must turn the test red.
+ * MUTATE=<name> reverts one guard; each must turn the test red. The mutation runs use only the sandbox parts ([F] and [V],
+ * NO_APP=1), so the proof needs no browser and holds on every machine the wall runs on.
  *
  * Run: node tests/regression_demo_update_and_folds_20261128.test.js
  */
@@ -56,6 +57,64 @@ const src = f => mutate(path.basename(f), read(f));
   const tr = P.inline(Array.from({ length: 45 }, (_, i) => '<tr><td>' + i + '</td></tr>'), { size: 40, tag: 'tr', cols: 3 });
   check('inline(): table rows page as rows, with the bar in a row of its own across the columns', (tr.match(/<tr data-slpi=/g) || []).length === 45 && /<tr class="slp-inline-row"><td colspan="3"/.test(tr));
 
+  // [V] the demo update's guards, in a plain sandbox with a small stand-in page (no browser needed, so the wall proves them everywhere)
+  console.log('\n[V] the demo update, in a plain sandbox');
+  await (async () => {
+    const tick = ms => new Promise(r => setTimeout(r, ms));
+    function mk() {
+      let pc = null, journal = [], delay = {}, onLoad = {}, store = {};
+      const els = [];
+      const el = tag => { const e = { tagName: tag, id: '', attrs: {}, style: {}, _html: '', kids: {}, handlers: {},
+        setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] == null ? null : this.attrs[k]; },
+        addEventListener(t, f) { (this.handlers[t] = this.handlers[t] || []).push(f); },
+        remove() { const i = els.indexOf(this); if (i >= 0) els.splice(i, 1); }, focus() {},
+        set innerHTML(h) { this._html = h; }, get innerHTML() { return this._html; },
+        querySelector(sel) { let m = /^\[data-u="(\w+)"\]$/.exec(sel), key = m ? m[1] : null;
+          if (sel === 'button') { const b = /<button[^>]*data-u="(\w+)"/.exec(this._html); key = b && b[1]; }
+          if (!key || this._html.indexOf('data-u="' + key + '"') < 0) return null;
+          return this.kids[key] = this.kids[key] || Object.assign(el('button'), { click() { (this.handlers.click || []).forEach(f => f()); } }); } }; return e; };
+      const document = { body: { appendChild(e) { els.push(e); } }, head: { appendChild(s) { els.push(s); const id = s.id;
+          setTimeout(() => { (onLoad[id] || (() => {}))(); s.setAttribute('data-ok', '1'); s.onload && s.onload(); }, delay[id] || 5); } },
+        createElement: el, getElementById: id => els.find(e => e.id === id) || null };
+      const signerFill = (key, who, field) => ({ fill() { pc[key] = Object.assign({}, pc[key] || {}, { answers: { a1: { by: who } } }); return { ok: true, problems: [] }; } });
+      const ctx = { console, document, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, Promise, JSON, Date,
+        localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+        SLEnv: { get: k => (k === 'projectConfig' ? pc : k === 'projectName' ? name : null) },
+        SL_SHOWCASE_HL1: { build: () => ({}), postLoad() {} }, showToast() {}, jrnl: (a, b) => journal.push(b), scheduleAutosave() {},
+        _applyProjectData: () => { pc = { createdAt: '2026-11-28T00:00:00Z' }; } };
+      ctx.window = ctx; vm.createContext(ctx);
+      onLoad['sl-hl1-plans'] = () => { ctx.SLHl1Plans = signerFill('planAuto', 'J. Okafor'); };
+      onLoad['sl-hl1-apx'] = () => { ctx.SLHl1Apx = { fill() { pc.apx = { idp: { x: { by: 'M. Chen' } } }; return { ok: true, problems: [] }; } }; };
+      onLoad['sl-hl1-hf'] = () => { ctx.SLHl1Hf = signerFill('hfAuto', 'R. Váldez'); };
+      vm.runInContext(src('site/hl1_showcase.js'), ctx);
+      return { ctx, U: ctx.SLHl1Update, setPc: p => { pc = p; }, pc: () => pc, journal, delay, els, dialog: () => els.find(e => e.id === 'sl-hl1-update') };
+    }
+    var name = 'Aeolus HL-1 (old copy)';
+    const old = () => ({ createdAt: '2026-11-04T17:04:27Z', hfAuto: { answers: { 'alloc:7002': { pick: 'crew', by: 'Waqas Nafees' } } } });
+    let S = mk(); S.setPc(old());
+    let st = S.U.state();
+    check('V1 an old copy: the plans and the Interdependence, MAC and CoFFE answers are offered; the human factors steps someone started are kept', st.add.map(f => f.id).join() === 'plans,apx' && st.kept.map(f => f.id).join() === 'hf', JSON.stringify({ add: st.add.map(f => f.id), kept: st.kept.map(f => f.id) }));
+    S.setPc(Object.assign(old(), { planAuto: { answers: { q: { by: 'J. Okafor' } } } }));
+    st = S.U.state();
+    check('V2 a set already in the copy (its engineer\'s name is on it) is neither offered nor named as kept', !st.add.some(f => f.id === 'plans') && !st.kept.some(f => f.id === 'plans'), JSON.stringify({ add: st.add.map(f => f.id), kept: st.kept.map(f => f.id) }));
+    S = mk(); S.setPc(old());
+    const shown = S.U.offer();
+    check('V3 the notice opens, with Add, a new copy, and Not now', shown === true && !!S.dialog() && /data-u="add"/.test(S.dialog().innerHTML) && /data-u="later"/.test(S.dialog().innerHTML));
+    S.dialog().querySelector('[data-u="later"]').click();
+    check('V3 "Not now" closes it, it is not asked again for that copy, and it still opens when asked for', !S.dialog() && S.U.offer() === false && S.U.offer(true) === true);
+    S = mk(); S.delay['sl-hl1-plans'] = 60; S.delay['sl-hl1-apx'] = 60;
+    const run = S.ctx.loadHL1Demo(); const during = [];
+    for (let i = 0; i < 6; i++) { await tick(25); during.push(S.U.offer(true)); }
+    await run;
+    check('V4 while the demo itself is loading, it is never asked, even when asked to', during.every(x => x === false) && !S.dialog(), JSON.stringify(during));
+    S = mk(); S.setPc({ createdAt: '2026-11-04T17:04:27Z' }); S.delay['sl-hl1-hf'] = 120;
+    const ap = S.U.apply(); await tick(60);
+    S.pc().hfAuto = { answers: { 'alloc:7002': { pick: 'crew', by: 'Waqas Nafees' } } };
+    const r = await ap;
+    check('V5 human factors steps someone starts while the update runs are looked at again just before, and left exactly as they are', r.added.length === 2 && Object.keys(S.pc().hfAuto.answers).join() === 'alloc:7002' && !JSON.stringify(S.pc().hfAuto).includes('R. Váldez'), JSON.stringify({ added: r.added, hf: S.pc().hfAuto }));
+    check('V6 what was added is written in the journal', S.journal.length === 1 && /brought up to date/.test(S.journal[0]), JSON.stringify(S.journal));
+  })();
+  if (process.env.NO_APP) return done();
   console.log('\n[U] the demo update, and [F] in the real app');
   let pw = null; try { pw = require('playwright'); } catch (_) {}
   if (!pw) { console.log('  SKIP  Playwright is not installed here'); return done(); }
@@ -152,7 +211,7 @@ function done() {
   if (!MUT && !process.env.NO_MUT) {
     console.log('\n[mutation] each guard, reverted, turns the test red');
     for (const k of Object.keys(MUTATIONS)) {
-      const x = cp.spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { MUTATE: k }), encoding: 'utf8', timeout: 300000 });
+      const x = cp.spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { MUTATE: k, NO_APP: '1' }), encoding: 'utf8', timeout: 120000 });
       const fails = (x.stdout.match(/^  FAIL  .*$/mg) || []);
       check('MUTATE=' + k + ' turns the test red', x.status !== 0 && fails.length > 0, 'exit ' + x.status + ', ' + fails.length + ' failing ' + (x.stderr || '').slice(0, 200));
     }
