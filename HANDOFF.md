@@ -1,3 +1,11 @@
+## 28 Nov 2026 (later): THE ZONAL FILE CARRIES WHAT SYS LAB NEEDS FOR TRUE GEOMETRY (zonal_exchange 1.4). BUILT AND TESTED, NOT RELEASED.
+
+**Why (Waqas).** Sys Lab "1-2 and 3": true geometry first. Sys Lab measures a route's exact tubes against the zones, and takes Safety Lab's answer on the parts' true shapes where Safety Lab has accepted them (Safety Lab owns the zones: 14 Nov ruling).
+
+**What changed (site/zonal_exchange.js 1.4, still format version 1, added fields inside the fingerprint).** Each zone carries its volume exactly as stored ({kind:'box', min, max} or {kind:'parts', cadId, pids}) with volumeUnits 'mm'. Each part says how its zone was worked out ('true shape' once the true shapes are accepted, else 'box'), every zone its true surface reaches (zones) and the zones whose boundary it touches closer than the meshing tolerance (boundary); cad.containment says the same for the model. On a model over the part limit, the parts of Sys Lab's routes (projectConfig.sysLabPhysical.routing) are always sent. index.html pin zonal_exchange 1.4. Fixtures regenerated (UPDATE_FIXTURES=1); Sys Lab carries the same two files. Test: tests/regression_zonal_volumes_20261128 (11; three mutations each red).
+
+**Release (Waqas).** Web ship. Sys Lab reads older files as before.
+
 ## 28 Nov 2026: CUSTOMER SERVERS TURN THE API ON (TD-14), GUIDE REV 2.3 (TD-15), OLD DEMO COPIES UPDATE, EVERY LIST FOLDS. BUILT AND TESTED, NOT RELEASED.
 
 **Why (Waqas).** "lets get 1 thru 4 done": 1 customer servers turn the API on, 2 "update this demo" for old saved Aeolus copies, 3 Connections warnings fold behind a count with no "and N more", 4 the remaining tool connections (TD-3, TD-4, TD-5).

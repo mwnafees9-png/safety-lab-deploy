@@ -1,5 +1,5 @@
 // ============================================================================
-// zonal_exchange.js, v1.3 (1.1, 17 Oct 2026: each risk carries its volume's shape; 1.2: says when CAD part sizes are still being read; 1.3, 19 Oct 2026: reads Sys Lab's routes (version 3) and sends the zonal safety analysis), 15 Oct 2026: the exchange between Safety Lab's CAD / zonal /
+// zonal_exchange.js, v1.4 (1.4, 28 Nov 2026: each zone carries its volume, each part every zone its true shape reaches and how that was worked out, and the parts of Sys Lab's routes are always sent; 1.1, 17 Oct 2026: each risk carries its volume's shape; 1.2: says when CAD part sizes are still being read; 1.3, 19 Oct 2026: reads Sys Lab's routes (version 3) and sends the zonal safety analysis), 15 Oct 2026: the exchange between Safety Lab's CAD / zonal /
 // particular risk picture and Sys Lab's model (functions and the physical architecture).
 // window.SLZonalExchange (page) + module.exports (node tests).
 //
@@ -19,14 +19,19 @@
 //   cad                { cadId, revision, fileName, partCount, partsComplete } or null
 //   rules              the engine's own rules, in words (SLCadZonal.RULES)
 //   kindLabels         plain names of the risk kinds
-//   zones   [{ id, code, name, parentId, parentCode, depth, source, hasVolume, equipment:[sysId] }]
+//   zones   [{ id, code, name, parentId, parentCode, depth, source, hasVolume, equipment:[sysId], volume?, volumeUnits? }]
+//                      1.4 (28 Nov 2026): volume is the zone's volume exactly as stored, { kind:'box', min, max } or
+//                      { kind:'parts', cadId, pids }; volumeUnits 'mm'. Absent when the zone has none.
 //                      the zone tree (adjacency list); equipment = placed in that zone
 //   equipment [{ sysId, name, designator, partNumbers:[], ata, zoneId, parts:[pid],
 //                cadZoneIds:[zoneId], functions:[{ funcId, name, traces:[] }] }]
 //                      Safety Lab's equipment (systemsData), its confirmed CAD parts and the
 //                      zones those parts sit in
 //   parts   [{ pid, name, partNumber, designator, ata, equipment, zoneId, straddles:[zoneId],
-//              ambiguousWith:[zoneId] }]
+//              ambiguousWith:[zoneId], how?, zones?:[zoneId], boundary?:[zoneId] }]
+//                      1.4 (28 Nov 2026): how = 'true shape' (the part's own surface, once the true shapes are accepted)
+//                      or 'box'; zones = every zone the true surface reaches; boundary = zones whose boundary the part
+//                      touches closer than the meshing tolerance can tell. cad.containment says the same for the model.
 //                      the CAD parts with their containment. Every part when the model has
 //                      at most PART_LIMIT parts; above that only the parts that matter (linked,
 //                      carrying a designator, or inside a risk volume): partsComplete = false
@@ -91,7 +96,7 @@
 (function (root) {
     'use strict';
 
-    var VERSION = '1.3';
+    var VERSION = '1.4';
     var FORMAT = 'safetylab-zonal', FORMAT_VERSION = 1, SHAPE_UNITS = 'mm';
     var PART_LIMIT = 20000;
     var KIND_LABELS = { rotorBurst: 'Rotor burst', tireBurst: 'Tire burst', birdStrike: 'Bird strike', fire: 'Fire', fluidLeak: 'Fluid leak', iceShedding: 'Ice shedding', lightning: 'Lightning', generic: 'Other particular risk', volume: 'Particular risk volume', zonal: 'Zonal hazard', zone: 'Zone compromised', zsa: 'Zonal safety analysis row' };
@@ -160,12 +165,27 @@
             var par = z.parentId && Z ? Z.get(z.parentId) : null;
             return { id: String(z.id), code: z.code ? String(z.code) : null, name: z.name || '', parentId: z.parentId != null ? String(z.parentId) : null, parentCode: par && par.code ? String(par.code) : null,
                      depth: Z && Z.depth ? Z.depth(z.id) : 0, source: z.source || 'manual', hasVolume: !!z.volume, equipment: _uniq(z.equipment) };
+        }).map(function (o) {
+            // 1.4 (28 Nov 2026, Waqas: "true geometry", Sys Lab item 1): the zone's volume exactly as Safety Lab stores it,
+            // { kind:'box', min, max } (millimeters) or { kind:'parts', cadId, pids } (a zone drawn as CAD bodies), so Sys Lab
+            // can measure a route's exact tubes against a box zone. Added fields: an older Sys Lab skips them.
+            var z = Z ? Z.get(o.id) || Z.get(Number(o.id)) : null, v = z && z.volume;
+            if (v && typeof v === 'object' && (v.kind === 'box' || v.kind === 'parts')) { o.volume = _clone(v); o.volumeUnits = SHAPE_UNITS; }
+            return o;
         });
         if (!zones.length) gaps.push('No zones are defined yet (Zonal Model or the CAD zone list).');
         // containment and links
         var cont = m ? C.containment(cadId) : { parts: [], straddling: [], ambiguous: [] };
-        var zoneOf = {}, strad = {}, amb = {};
-        cont.parts.forEach(function (r) { zoneOf[r.pid] = r.zoneId || null; if (r.ambiguousWith) amb[r.pid] = r.ambiguousWith.slice().sort(_cmp); });
+        var zoneOf = {}, strad = {}, amb = {}, reachOf = {}, howOf = {}, bndOf = {};
+        cont.parts.forEach(function (r) {
+            zoneOf[r.pid] = r.zoneId || null; if (r.ambiguousWith) amb[r.pid] = r.ambiguousWith.slice().sort(_cmp);
+            // 1.4: on the true shapes, every zone the part's surface reaches, how its zone was worked out, and the zones whose
+            // boundary it touches closer than the meshing tolerance can tell (cad_zonal.js _containmentTrue)
+            if (r.estimated) return;
+            howOf[r.pid] = r.how === 'true shape' ? 'true shape' : 'box';
+            if (Array.isArray(r.zones)) reachOf[r.pid] = _uniq(r.zones.map(String));
+            if (Array.isArray(r.boundary) && r.boundary.length) bndOf[r.pid] = _uniq(r.boundary.map(String));
+        });
         _arr(cont.straddling).forEach(function (s) { strad[s.pid] = _uniq(s.crosses); });
         var conf = m ? C.confirmed(cadId) : {}, eqParts = m ? C.equipmentParts(cadId) : {};
         // risks through the fault trees
@@ -184,16 +204,23 @@
         // parts
         var all = m ? C.partsOf(m).slice().sort(function (a, b) { return _cmp(a.pid, b.pid); }) : [];
         var complete = all.length <= PART_LIMIT;
-        var parts = all.filter(function (p) { return complete || conf[p.pid] || p.designator || inRisk[p.pid]; }).map(function (p) {
+        // 1.4: the parts of every route Sys Lab sent (its routes file) are always in the file, so a large model still says
+        // which zones each route passes through
+        var inRoute = {}, slRec = _pc().sysLabPhysical;
+        if (slRec && slRec.routing && Array.isArray(slRec.routing.routes)) slRec.routing.routes.forEach(function (rt) { _arr(rt && rt.parts).forEach(function (pid) { inRoute[String(pid)] = 1; }); });
+        var parts = all.filter(function (p) { return complete || conf[p.pid] || p.designator || inRisk[p.pid] || inRoute[String(p.pid)]; }).map(function (p) {
             var o = { pid: String(p.pid), name: p.name || String(p.pid), partNumber: p.partNumber == null ? null : String(p.partNumber), designator: p.designator ? String(p.designator) : null, ata: p.ata ? String(p.ata) : null,
                       equipment: conf[p.pid] ? String(conf[p.pid]) : null, zoneId: zoneOf[p.pid] || null };
             if (strad[p.pid] && strad[p.pid].length) o.straddles = strad[p.pid];
             if (amb[p.pid]) o.ambiguousWith = amb[p.pid];
+            if (howOf[p.pid]) o.how = howOf[p.pid];
+            if (reachOf[p.pid]) o.zones = reachOf[p.pid];
+            if (bndOf[p.pid]) o.boundary = bndOf[p.pid];
             return o;
         });
         var nEst = m && C.estimatedParts ? C.estimatedParts(cadId).length : 0;
         if (nEst) gaps.push(nEst + ' CAD part size' + (nEst === 1 ? ' is' : 's are') + ' still being read, so those parts are in no zone or risk volume in this file yet. Export again when the model has finished opening.');
-        if (m && !complete) gaps.push('The CAD model has ' + all.length + ' parts; only the ' + parts.length + ' that are linked, carry a designator or sit inside a risk volume are in this file.');
+        if (m && !complete) gaps.push('The CAD model has ' + all.length + ' parts; only the ' + parts.length + ' that are linked, carry a designator, sit inside a risk volume or belong to a Sys Lab route are in this file.');
         // equipment
         var equipment = _sys().slice().sort(function (a, b) { return _cmp(a.id, b.id); }).map(function (s) {
             var z = Z && Z.zoneOf ? Z.zoneOf(s.id) : null, pids = _arr(eqParts[s.id]).slice().sort(_cmp);
@@ -236,7 +263,7 @@
         if (C && typeof C.takeRefusals === 'function') C.takeRefusals();
         if (C && typeof C.takeNonMonotone === 'function') C.takeNonMonotone();
         var body = {
-            cad: m ? { cadId: String(cadId), revision: m.revision || null, fileName: m.fileName || null, partCount: all.length, partsComplete: complete } : null,
+            cad: m ? { cadId: String(cadId), revision: m.revision || null, fileName: m.fileName || null, partCount: all.length, partsComplete: complete, containment: cont.how === 'true shape' ? 'true shape' : cont.how === 'mixed' ? 'mixed' : 'box' } : null,
             rules: C && C.RULES ? _clone(C.RULES) : {}, kindLabels: _clone(KIND_LABELS),
             zones: zones, equipment: equipment, parts: parts, risks: risks, zoneHazards: zoneHazards, exposures: exposures, praRows: praRows, sysLabMap: sysLabMap, gaps: gaps
         };

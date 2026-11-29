@@ -1,16 +1,17 @@
 {
  "format": "safetylab-zonal",
  "version": 1,
- "generator": "Safety Lab Aero zonal exchange 1.3",
+ "generator": "Safety Lab Aero zonal exchange 1.4",
  "projectName": "Synthetic aircraft",
  "exportedAt": "2026-10-15T09:00:00.000Z",
- "contentHash": "9d462f7f",
+ "contentHash": "c99bffa9",
  "cad": {
   "cadId": "cad-1",
   "revision": "A",
   "fileName": "ac_revA.step",
   "partCount": 11,
-  "partsComplete": true
+  "partsComplete": true,
+  "containment": "box"
  },
  "rules": {
   "containment": "On the parts' true shapes once they are read and accepted (14 Nov 2026): a part is in every zone its surface reaches; its own zone is the one that holds its centroid, the deepest first. Until then (and for a zone whose true answer is not read yet): a part is in the zone whose volume holds its centroid. The deepest zone wins; at equal depth the smaller volume, then the lower zone code, then the lower id, and the part is reported as ambiguous. A part whose box crosses the boundary of its zone is reported as straddling.",
@@ -46,7 +47,21 @@
    "hasVolume": true,
    "equipment": [
     "VALVE"
-   ]
+   ],
+   "volume": {
+    "kind": "box",
+    "min": [
+     0,
+     -1500,
+     -1500
+    ],
+    "max": [
+     10000,
+     1500,
+     1500
+    ]
+   },
+   "volumeUnits": "mm"
   },
   {
    "id": "z-2",
@@ -60,7 +75,21 @@
    "equipment": [
     "FCC1",
     "FCC2"
-   ]
+   ],
+   "volume": {
+    "kind": "box",
+    "min": [
+     1000,
+     -1500,
+     -1500
+    ],
+    "max": [
+     3000,
+     1500,
+     1500
+    ]
+   },
+   "volumeUnits": "mm"
   },
   {
    "id": "z-3",
@@ -73,7 +102,21 @@
    "hasVolume": true,
    "equipment": [
     "HYD"
-   ]
+   ],
+   "volume": {
+    "kind": "box",
+    "min": [
+     4000,
+     -1500,
+     -1500
+    ],
+    "max": [
+     6000,
+     1500,
+     1500
+    ]
+   },
+   "volumeUnits": "mm"
   },
   {
    "id": "z-4",
@@ -86,7 +129,21 @@
    "hasVolume": true,
    "equipment": [
     "BAT"
-   ]
+   ],
+   "volume": {
+    "kind": "box",
+    "min": [
+     0,
+     1500,
+     -500
+    ],
+    "max": [
+     9000,
+     9000,
+     500
+    ]
+   },
+   "volumeUnits": "mm"
   },
   {
    "id": "z-5",
@@ -97,7 +154,21 @@
    "depth": 1,
    "source": "list",
    "hasVolume": true,
-   "equipment": []
+   "equipment": [],
+   "volume": {
+    "kind": "box",
+    "min": [
+     2500,
+     2500,
+     -500
+    ],
+    "max": [
+     3500,
+     3500,
+     500
+    ]
+   },
+   "volumeUnits": "mm"
   },
   {
    "id": "z-6",
@@ -108,7 +179,21 @@
    "depth": 1,
    "source": "list",
    "hasVolume": true,
-   "equipment": []
+   "equipment": [],
+   "volume": {
+    "kind": "box",
+    "min": [
+     2800,
+     2000,
+     -500
+    ],
+    "max": [
+     4000,
+     3500,
+     500
+    ]
+   },
+   "volumeUnits": "mm"
   }
  ],
  "equipment": [
@@ -231,7 +316,8 @@
    "designator": null,
    "ata": null,
    "equipment": null,
-   "zoneId": "z-2"
+   "zoneId": "z-2",
+   "how": "box"
   },
   {
    "pid": "p-amb",
@@ -243,7 +329,8 @@
    "zoneId": "z-5",
    "ambiguousWith": [
     "z-6"
-   ]
+   ],
+   "how": "box"
   },
   {
    "pid": "p-ant",
@@ -252,7 +339,8 @@
    "designator": null,
    "ata": null,
    "equipment": null,
-   "zoneId": "z-2"
+   "zoneId": "z-2",
+   "how": "box"
   },
   {
    "pid": "p-bat",
@@ -261,7 +349,8 @@
    "designator": null,
    "ata": null,
    "equipment": "BAT",
-   "zoneId": "z-4"
+   "zoneId": "z-4",
+   "how": "box"
   },
   {
    "pid": "p-bracket",
@@ -274,7 +363,8 @@
    "straddles": [
     "z-2",
     "z-3"
-   ]
+   ],
+   "how": "box"
   },
   {
    "pid": "p-fcc1",
@@ -283,7 +373,8 @@
    "designator": null,
    "ata": null,
    "equipment": "FCC1",
-   "zoneId": "z-2"
+   "zoneId": "z-2",
+   "how": "box"
   },
   {
    "pid": "p-fcc2",
@@ -292,7 +383,8 @@
    "designator": null,
    "ata": null,
    "equipment": "FCC2",
-   "zoneId": "z-2"
+   "zoneId": "z-2",
+   "how": "box"
   },
   {
    "pid": "p-hyd",
@@ -301,7 +393,8 @@
    "designator": "HYD-P1",
    "ata": null,
    "equipment": "HYD",
-   "zoneId": "z-3"
+   "zoneId": "z-3",
+   "how": "box"
   },
   {
    "pid": "p-out",
@@ -310,7 +403,8 @@
    "designator": null,
    "ata": null,
    "equipment": null,
-   "zoneId": null
+   "zoneId": null,
+   "how": "box"
   },
   {
    "pid": "p-valve-1",
@@ -319,7 +413,8 @@
    "designator": null,
    "ata": null,
    "equipment": "VALVE",
-   "zoneId": "z-1"
+   "zoneId": "z-1",
+   "how": "box"
   },
   {
    "pid": "p-valve-2",
@@ -328,7 +423,8 @@
    "designator": null,
    "ata": null,
    "equipment": null,
-   "zoneId": "z-1"
+   "zoneId": "z-1",
+   "how": "box"
   }
  ],
  "risks": [
