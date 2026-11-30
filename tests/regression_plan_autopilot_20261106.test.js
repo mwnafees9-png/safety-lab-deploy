@@ -49,7 +49,7 @@ const within = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTi
     let okp = true; try { new Function(SRC); } catch (e) { okp = false; }
     check('plan_autopilot.js v2 parses; no eval of any kind (the CSP forbids it); the stores are read through SLEnv', okp && /VERSION = '2\.[2-9]'/.test(SRC) && !/new Function|\beval\(/.test(SRC) && /SLEnv/.test(SRC));
     check('the Plan Autopilot is first under Plan and basis; the certification basis page leaves the menu, its page stays', /items: \['snav-plan-auto', 'snav-arp-process'/.test(NAV) && /id="snav-plan-auto"/.test(HTML) && !/id="snav-defs"/.test(HTML) && /id="view-defs"/.test(HTML) && /id="view-plan-auto"/.test(HTML));
-    check('it loads after the shared look, the objectives and the lanes; the pins moved', (() => { const i = s => HTML.indexOf(s); return i('plan_autopilot.js?v=2.5') > i('autopilot_ui.js?v=') && i('plan_autopilot.js?v=2.5') > i('objectives_matrix.js?v=') && i('plan_autopilot.js?v=2.5') > i('program_plan.js?v=') && /report_writer\.js\?v=1\.(3|4|[5-9])/.test(HTML); })());
+    check('it loads after the shared look, the objectives and the lanes; the pins moved', (() => { const i = s => HTML.indexOf(s); return i('plan_autopilot.js?v=2.6') > i('autopilot_ui.js?v=') && i('plan_autopilot.js?v=2.6') > i('objectives_matrix.js?v=') && i('plan_autopilot.js?v=2.6') > i('program_plan.js?v=') && /report_writer\.js\?v=1\.(3|4|[5-9])/.test(HTML); })());
     check('the plan-auto tab is registered with switchTab', /const tabs = \[('mac', 'mfms', )?'plan-auto', /.test(fs.readFileSync(path.join(SITE, 'support_modules.js'), 'utf8')));   // 10 Nov 2026: the MAC model and MF&MS pages joined the list
     check('the Word writer takes a cover (document control, approvals, revision history) and figures in the run of the text, numbered with the rest', /model\.cover && model\.cover\.tables/.test(RW) && /b\.k === 'img'/.test(RW) && /idx\.figures\.push\(b\)/.test(RW));
 
@@ -192,7 +192,7 @@ const within = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTi
             // inputs and outputs in every plan, in words and pictures, with the HF and RAM work switched on
             const keep = JSON.parse(JSON.stringify(pc.planAuto.answers));
             P.answer('hfp.need', 'full'); P.answer('hfp.crew', 'two'); P.answer('hfp.feed', 'events'); P.answer('ramp.need', 'full'); P.answer('ramp.alloc', 'yes'); P.answer('ramp.fracas', 'sl'); P.answer('ramp.msg3', 'msg3'); P.answer('sspp.combined', ['interdep', 'mac']); P.forget();
-            const EXT = ['design', 'program', 'basis', 'verification', 'authority', 'aircraft maker', 'items', 'msg3', 'sources', 'all'], AS = P.assessments(), known = id => EXT.includes(id) || AS.some(a => a.id === id);
+            const EXT = ['design', 'program', 'basis', 'verification', 'authority', 'aircraft maker', 'items', 'msg3', 'sources', 'all', /* 30 Nov 2026: */ 'prs', 'afm', 'dap', 'suppliers'], AS = P.assessments(), known = id => EXT.includes(id) || AS.some(a => a.id === id);
             out.io2 = {};
             for (const k of ['sspp', 'hfp', 'ramp']) {
                 const L = AS.filter(a => a.plan === k), bl = P.doc(k), prose = bl.filter(b => b.io), figs = bl.filter(b => b.k === 'fig' && /^io\d/.test(b.name)), arrows = figs.reduce((t, f) => t + (f.svg.match(/data-io="(in|out)"/g) || []).length, 0);

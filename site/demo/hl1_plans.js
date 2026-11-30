@@ -25,6 +25,10 @@
         'sspp.stpa': 'yes', 'sspp.cea': 'yes', 'sspp.levels': 'each', 'sspp.transition': 'both', 'sspp.indepvv': 'group', 'sspp.valm': 'trace|analysis|review|test',
         'sspp.pa': 'qa', 'sspp.show': 'both', 'sspp.rmtool': 'jama', 'sspp.mbse': 'syslab', 'sspp.toolq': 'review', 'sspp.ai': 'accept', 'sspp.cm': 'gates',
         'sspp.ccat': 'dal', 'sspp.soi': 'soi', 'sspp.keep': 'life',
+        // 30 Nov 2026: the questions added when the SSPP was graded, as a plan, against the ARP4754B checklist
+        'sspp.objwhere': 'fha', 'sspp.partners': 'operator', 'sspp.reqkinds': 'indep|prob|single|monitor|protect|dal|limits', 'sspp.reqaccept': 'sysce', 'sspp.asm': 'ledger', 'sspp.asmlevel': 'split',
+        'sspp.effects': 'eng|pilot|hist|guide', 'sspp.fhareview': 'multi', 'sspp.budget': 'alloc', 'sspp.rates': 'ramp', 'sspp.see': 'cathaz', 'sspp.wear': 'life', 'sspp.dalspecial': 'protect|legacy',
+        'sspp.redo': 'func|arch|found|basis|review', 'sspp.commonres': 'cra',
         // Human Factors Plan
         'hfp.need': 'full', 'hfp.basis': '25|cs25', 'hfp.crew': 'two', 'hfp.alloc': 'phase', 'hfp.workload': 'share|bedford', 'hfp.error': 'qual', 'hfp.alerts': '1322',
         'hfp.eval': 'analysis|mock|sim|flight', 'hfp.pilots': 'authority', 'hfp.mfc': 'appd', 'hfp.credit': 'asm', 'hfp.feed': 'events',

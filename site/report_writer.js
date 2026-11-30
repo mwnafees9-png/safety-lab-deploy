@@ -1,4 +1,4 @@
-/* report_writer.js v1.4 (10 Nov 2026: review comments go into Word as margin comments on their paragraph; images and captions centered, in Word and the PDF). v1.2 (6 Nov 2026: the titles of the CoFFE, MAC, MF&MS, independence principle and CCMR tables say what they are). v1.0 (31 Oct 2026): one writer for every report, Word and PDF (customer checklist items 20, 22, 24).
+/* report_writer.js v1.5 (30 Nov 2026: the program's own cover page, from cover_page.js, goes in front of every Word file). v1.4 (10 Nov 2026: review comments go into Word as margin comments on their paragraph; images and captions centered, in Word and the PDF). v1.2 (6 Nov 2026: the titles of the CoFFE, MAC, MF&MS, independence principle and CCMR tables say what they are). v1.0 (31 Oct 2026): one writer for every report, Word and PDF (customer checklist items 20, 22, 24).
  *
  * The report builders (reports.js: the dialog's section editor and the one-shot Reports.generate) describe a report
  * as a list of blocks; this writer turns the same list into a Word file and a PDF, so both formats always carry the
@@ -17,7 +17,7 @@
  */
 (function (root) {
     'use strict';
-    var VERSION = '1.2';
+    var VERSION = '1.5';
     function S(v) { return String(v == null ? '' : v); }
 
     // ---- table titles (a table token with no title here is named from its token) ---------------------------------
@@ -253,7 +253,14 @@
         var doc = new D.Document({ creator: 'Safety Lab Aero, Inc.', title: S(model.title), description: S(model.title) + (model.projectName ? ' for ' + model.projectName : ''),
             features: { updateFields: true }, styles: { default: { document: { run: { font: 'Arial', size: 22 } } } }, sections: docSections,
             comments: { children: (Array.isArray(model.comments) && D.CommentRangeStart ? model.comments : []).map(function (c) { return { id: c.id, author: S(c.author) || 'Reviewer', initials: S(c.author).split(/\s+/).map(function (w) { return w.charAt(0); }).join('').slice(0, 3).toUpperCase() || 'R', date: c.date instanceof Date ? c.date : new Date(), children: (c.lines || [S(c.text)]).map(function (l) { return new D.Paragraph({ children: [new D.TextRun(S(l))] }); }) }; }) } });
-        return D.Packer.toBlob ? D.Packer.toBlob(doc) : D.Packer.toBuffer(doc);
+        var out = D.Packer.toBlob ? await D.Packer.toBlob(doc) : await D.Packer.toBuffer(doc);
+        // 30 Nov 2026 (cover_page.js): the program's own cover page goes in front of every plan and report written to Word
+        var CP = root.SLCoverPage;
+        if (CP && CP.active() && model.coverPage !== false) {
+            try { out = await CP.apply(out, CP.valuesFrom(model)); }
+            catch (e) { var er = new Error('The program\'s cover page could not be put on this Word file (' + (e && e.message || e) + '). Replace the cover page, or stop using it, and write the file again.'); er.userFacing = true; throw er; }
+        }
+        return out;
     }
 
     // ---- PDF -----------------------------------------------------------------------------------------------------

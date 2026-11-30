@@ -47,7 +47,7 @@
     // geometry itself comes from the bundled STEP (demo/hl1_cad_step.js), which the 3D view reads the first time it is
     // needed on a computer, checked against the fingerprint like any re-opened file (cad_viewer.js, SLCadBundled).
     var CAD_DATA_SRC = 'demo/hl1_cad_data.js?v=1', CAD_STEP_SRC = 'demo/hl1_cad_step.js?v=1';
-    var APX_SRC = 'demo/hl1_apx.js?v=2', HF_SRC = 'demo/hl1_hf.js?v=1', PLANS_SRC = 'demo/hl1_plans.js?v=1';   // the Autopilot answers; bump each with every change to its file
+    var APX_SRC = 'demo/hl1_apx.js?v=2', HF_SRC = 'demo/hl1_hf.js?v=1', PLANS_SRC = 'demo/hl1_plans.js?v=2';   // the Autopilot answers; bump each with every change to its file
     function _loadScript(id, src) {
         return new Promise(function (resolve, reject) {
             var ex = document.getElementById(id);

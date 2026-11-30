@@ -969,9 +969,9 @@
             var shotSec = cur || (typeof spec.shotsFocus === 'function' ? safe(spec.shotsFocus, null) : null);
             var left = leftHtml(cur) + (shotSec ? shotPickerHtml(String(shotSec)) : ''), noun = tabSpec().noun || 'section';
             var bar = tabsOn()
-                ? (cur ? '<button type="button" data-cc-word="1" data-cc-wordsec="' + E(cur) + '" onclick="SLCcaReport.act(' + J(key) + ',\'word\')">Word (.docx)</button><button type="button" data-cc-print="1" onclick="SLCcaReport.act(' + J(key) + ',\'print\')">Print</button>'
+                ? (cur ? '<button type="button" data-cc-word="1" data-cc-wordsec="' + E(cur) + '" onclick="SLCcaReport.act(' + J(key) + ',\'word\')">Word (.docx)</button><button type="button" data-cc-print="1" onclick="SLCcaReport.act(' + J(key) + ',\'print\')">Print</button><button type="button" data-slcov-open="1" onclick="window.SLCoverPage&&SLCoverPage.ui.open()">Cover page</button>'
                     : '<button type="button" data-cc-wordall="1" onclick="SLCcaReport.act(' + J(key) + ',\'wordall\')">Export every report to Word</button>')
-                : '<button type="button" data-cc-word="1" onclick="SLCcaReport.act(' + J(key) + ',\'word\')">Word (.docx)</button><button type="button" data-cc-print="1" onclick="SLCcaReport.act(' + J(key) + ',\'print\')">Print</button>';
+                : '<button type="button" data-cc-word="1" onclick="SLCcaReport.act(' + J(key) + ',\'word\')">Word (.docx)</button><button type="button" data-cc-print="1" onclick="SLCcaReport.act(' + J(key) + ',\'print\')">Print</button><button type="button" data-slcov-open="1" onclick="window.SLCoverPage&&SLCoverPage.ui.open()">Cover page</button>';
             h.innerHTML = '<div class="ccr" data-ccr="' + E(key) + '"' + (tabsOn() ? ' data-cctab-open="' + E(cur || '') + '"' : '') + '>' + (spec.lead ? '<p class="ccr-lead">' + E(spec.lead) + '</p>' : '')
                 + (tabsOn() ? tabsHtml(list, cur) : '')
                 + (ui0.msg ? '<div class="ccr-msg' + (ui0.msg.err ? ' err' : '') + '">' + E(ui0.msg.text) + '</div>' : '')

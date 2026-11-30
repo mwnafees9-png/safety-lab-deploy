@@ -4330,9 +4330,11 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- Backlog #1 — AI confidence-tied-to-fidelity badges (born modular; deterministic verdicts from recorded provenance; decorates worksheets, feeds reports + evidence package). Loads BEFORE reports.js so final outputs pick up the labels. -->
     <script src="ai_badges.js?v=1.4" defer></script>
     <script src="autonomy_metrics.js?v=0.3" defer></script>
+    <!-- 30 Nov 2026: cover_page.js (SLCoverPage): the program's own cover page (one Word file) in front of every plan and report written to Word. Before fta_print.js and report_writer.js, which stay right before reports.js. -->
+    <script src="cover_page.js?v=1.0" defer></script>
     <!-- 31 Oct 2026: fta_print.js (SLFtaPrint: fault trees drawn for reports on landscape sheets, 7.5 pt text, split at transfers) and report_writer.js (SLReportWriter: the one Word and PDF writer: contents, lists of tables and figures, captions, cross references, significant figures). Right before reports.js. -->
     <script src="fta_print.js?v=1.1" defer></script>
-    <script src="report_writer.js?v=1.4" defer></script>
+    <script src="report_writer.js?v=1.5" defer></script>
     <!-- 6 Nov 2026: report_ai.js (SLReportAI): the AI drafts a report section's narrative only; tables, lists, appendices and figures are put back by the engine; no placeholders (docs/REPORT_AI_REBUILD_2026-11-06.md). -->
     <script src="report_ai.js?v=1.0" defer></script>
     <!-- 6 Nov 2026: markov_ai.js (SLMarkovAI): the AI drafts a Markov model's states and transitions; every rate is the sum of the project's own recorded rates it names. -->
@@ -4532,7 +4534,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- Demo-project picker — one chooser routing to every showcase loader. -->
     <!-- shared showcase authoring helpers; MUST load before any showcase builder runs -->
     <script src="demo_kit.js?v=3" defer></script>
-    <script src="hl1_showcase.js?v=13" defer></script>
+    <script src="hl1_showcase.js?v=14" defer></script>
     <script src="halcyon_showcase.js?v=7" defer></script>
     <script src="vayu_showcase.js?v=2" defer></script>
     <script src="demo_picker.js?v=7" defer></script>
@@ -4597,7 +4599,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- 6 Nov 2026: the HF Autopilot (SLHfAuto): the human factors work through the design cycle, one plain question at a time, written into the HF tables -->
     <script src="hf_autopilot.js?v=2.2" defer></script>
     <!-- 6 Nov 2026: the Plan Autopilot. After autopilot_ui.js (the shared look), objectives_matrix.js (the objectives) and program_plan.js (the lanes). -->
-    <script src="plan_autopilot.js?v=2.5" defer></script>
+    <script src="plan_autopilot.js?v=2.6" defer></script>
     <!-- 18 Oct 2026: the live state of every generated requirement, written beside the project for Sys Lab (requirement-states.json). -->
     <script src="requirement_states.js?v=1.1" defer></script>
     <script src="pra_report.js?v=1.6" defer></script>
