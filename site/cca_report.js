@@ -149,6 +149,9 @@
         warn: '#E9A94A', warnF: '#33270F', bad: '#FF8A80', badF: '#3A1A17', off: '#7C8490', offF: '#1E2229' };
     var C = LIGHT;
     function palette() { return C; }
+    // who an output goes to and who accepts it: a domain or discipline, never a person or a job title (Waqas, 30 Nov 2026).
+    // ROLES below stay for document control only (who prepares, reviews and approves a document).
+    var DISCIPLINES = ['Safety', 'Aircraft-level safety', 'System safety', 'Development assurance', 'Systems engineering', 'Systems engineering (requirements)', 'Reliability and maintainability', 'Human factors', 'Certification', 'Airworthiness', 'Design and development', 'Installation (zonal)', 'Configuration management', 'Verification'];
     var ROLES = ['Chief safety engineer', 'Aircraft safety lead', 'System safety engineer', 'Chief engineer', 'Certification manager', 'Head of airworthiness', 'Quality and process assurance', 'Design engineering lead', 'Installation and zonal lead', 'Program manager'];
     var DOC_STATUS = ['Draft', 'In review', 'Approved', 'Superseded'];
 
@@ -491,7 +494,7 @@
             var L = ins.map(function (i) { return boxSvg(0, 0, LW, i.what, 'From ' + i.from, 'plain'); }), Rr = outs.map(function (o) { return boxSvg(0, 0, RW, o.what, 'For ' + o.to, 'plain'); });
             var lT = L.reduce(function (t, x) { return t + x.h; }, 0) + GAP * Math.max(0, L.length - 1), rT = Rr.reduce(function (t, x) { return t + x.h; }, 0) + GAP * Math.max(0, Rr.length - 1);
             var rowH = Math.max(lT, rT, 90), body = '';
-            body += '<text x="16" y="24" font-size="14" font-weight="700" fill="' + C.ink + '">' + E('Inputs and outputs of the ' + lcFirst(spec.title)) + '</text><text x="16" y="41" font-size="11" fill="' + C.sub + '">Left: what it needs and where it comes from. Right: what it produces and who uses it. Click a box for more.</text>';
+            body += '<text x="16" y="24" font-size="14" font-weight="700" fill="' + C.ink + '">' + E('Inputs and outputs of the ' + lcFirst(spec.title)) + '</text><text x="16" y="41" font-size="11" fill="' + C.sub + '">Left: what it needs and where it comes from. Right: what it produces and the discipline or analysis that uses it. Click a box for more.</text>';
             body += '<text x="' + (LX + LW / 2) + '" y="58" font-size="10" font-weight="700" fill="' + C.sub + '" text-anchor="middle">NEEDS</text><text x="' + (CX + CW / 2) + '" y="58" font-size="10" font-weight="700" fill="' + C.sub + '" text-anchor="middle">ANALYSIS</text><text x="' + (RX + RW / 2) + '" y="58" font-size="10" font-weight="700" fill="' + C.sub + '" text-anchor="middle">PRODUCES</text>';
             var c = '<rect x="' + CX + '" y="' + y0 + '" width="' + CW + '" height="' + rowH + '" rx="9" fill="' + C.onF + '" stroke="' + C.on + '" stroke-width="1.5"/>';
             var nl = wrapText(spec.title, 24), dl = wrapText(io.does || '', 34), cy = y0 + rowH / 2 - (nl.length * 15 + dl.length * 12) / 2 + 12;
@@ -547,8 +550,8 @@
             var outs = outputs();
             if (outs.length) {
                 b.push(H(1, 'Outputs and acceptance'));
-                b.push(P('The analysis is complete when each output below has been produced and accepted against its criteria by the role named. The acceptance is recorded in Safety Lab with who accepted it and when; if an output changes after it is accepted, its acceptance is reopened. The signature columns are left blank here for signing.'));
-                b.push({ k: 'table', name: 'outputs', title: 'Outputs and how each is accepted', rows: outs.map(function (x, i) { return { '#': String(i + 1), Output: x.what, 'Accepted when': x.accept || '', 'Accepted by (role)': x.role || docCtl().appr || 'Chief safety engineer', Signature: '', Date: '' }; }), lead: '{N} lists every output and how each is accepted.' });
+                b.push(P('The analysis is complete when each output below has been produced and accepted against its criteria by the discipline named. The acceptance is recorded in Safety Lab with who accepted it and when; if an output changes after it is accepted, its acceptance is reopened. The signature columns are left blank here for signing.'));
+                b.push({ k: 'table', name: 'outputs', title: 'Outputs and how each is accepted', rows: outs.map(function (x, i) { return { '#': String(i + 1), Output: x.what, 'Accepted when': x.accept || '', 'Accepted by (discipline)': x.role || 'Safety', Signature: '', Date: '' }; }), lead: '{N} lists every output and how each is accepted.' });
             }
             return number(b);
         }
@@ -572,8 +575,8 @@
             var outs = outputs();
             if (outs.length) {
                 b.push(H(1, 'Outputs and acceptance'));
-                b.push(P('This report is complete when each output below has been produced and accepted against its criteria by the role named. The acceptance is recorded in Safety Lab with who accepted it and when; if an output changes after it is accepted, its acceptance is reopened.'));
-                b.push({ k: 'table', name: 'outputs', title: 'Outputs and how each is accepted', rows: outs.map(function (x, i) { return { '#': String(i + 1), Output: x.what, 'Accepted when': x.accept || '', 'Accepted by (role)': x.role || docCtl().appr || 'Chief safety engineer', Signature: '', Date: '' }; }), lead: '{N} lists the outputs and how each is accepted.' });
+                b.push(P('This report is complete when each output below has been produced and accepted against its criteria by the discipline named. The acceptance is recorded in Safety Lab with who accepted it and when; if an output changes after it is accepted, its acceptance is reopened.'));
+                b.push({ k: 'table', name: 'outputs', title: 'Outputs and how each is accepted', rows: outs.map(function (x, i) { return { '#': String(i + 1), Output: x.what, 'Accepted when': x.accept || '', 'Accepted by (discipline)': x.role || 'Safety', Signature: '', Date: '' }; }), lead: '{N} lists the outputs and how each is accepted.' });
             }
             return number(b);
         }
@@ -601,8 +604,8 @@
             var outs = outputs();
             if (outs.length) {
                 b.push(H(1, 'Outputs and acceptance'));
-                b.push(P('This report is complete when each output below has been produced and accepted against its criteria by the role named. The acceptance is recorded in Safety Lab with who accepted it and when; if an output changes after it is accepted, its acceptance is reopened.'));
-                b.push({ k: 'table', name: 'outputs', title: 'Outputs and how each is accepted', rows: outs.map(function (x, i) { return { '#': String(i + 1), Output: x.what, 'Accepted when': x.accept || '', 'Accepted by (role)': x.role || docCtl().appr || 'Chief safety engineer', Signature: '', Date: '' }; }), lead: '{N} lists the outputs and how each is accepted.' });
+                b.push(P('This report is complete when each output below has been produced and accepted against its criteria by the discipline named. The acceptance is recorded in Safety Lab with who accepted it and when; if an output changes after it is accepted, its acceptance is reopened.'));
+                b.push({ k: 'table', name: 'outputs', title: 'Outputs and how each is accepted', rows: outs.map(function (x, i) { return { '#': String(i + 1), Output: x.what, 'Accepted when': x.accept || '', 'Accepted by (discipline)': x.role || 'Safety', Signature: '', Date: '' }; }), lead: '{N} lists the outputs and how each is accepted.' });
             }
             var rs = secs.filter(function (x) { return x && r.sections.indexOf(x.id) >= 0; });
             // v2.1 (10 Nov 2026, the speed): the front on screen draws the front only; each appendix is drawn when it is picked
@@ -1183,13 +1186,13 @@
             return true;
         }
         Object.assign(R, { ridOf: ridOf, partOf: partOf, appxOf: appxOf, appxLetter: appxLetter, authored: authOf, authSave: authSave, authAi: authAi, authFacts: authFacts, reports: function () { return repList(); }, wordAll: wordAll, withRep: withRep, shotViews: shotViews, shotPicks: shotPicks, shotToggle: shotToggle, shotsReady: shotsReady, shotBlocks: shotBlocks, tab: tab, setTab: setTab, tabs: function () { return tabsOn() ? tabList(secsOf(ctxOf()) || []).map(function (t) { return { id: t.id, label: t.label }; }) : []; }, render: render, doc: doc, fullHtml: fullHtml, model: model, word: word, print: print, flash: flash, answered: answered, acceptance: acceptance, accept: accept, unaccept: unaccept,
-            docCtl: docCtl, setDoc: setDoc, issue: issue, rev: rev, act: act, mount: mount, outputs: outputs, ROLES: ROLES });
+            docCtl: docCtl, setDoc: setDoc, issue: issue, rev: rev, act: act, mount: mount, outputs: outputs, ROLES: ROLES, DISCIPLINES: DISCIPLINES });
         // v1.5: called from outside, document control and acceptance act on the open report (the series when none is open)
         ['acceptance', 'accept', 'unaccept', 'docCtl', 'setDoc', 'issue', 'rev'].forEach(function (n) { var f = R[n]; R[n] = function () { var a0 = arguments; return REP ? f.apply(null, a0) : withRep(tabsOn() ? tab() : null, function () { return f.apply(null, a0); }); }; });
         R.tabs = function () { return tabsOn() ? repList().map(function (r) { return { id: r.id, label: r.label }; }) : []; };
         return R;
     }
     function act(key, verb, a, b) { var R = REG[key]; if (R) R.act(verb, a, b); }
-    root.SLCcaReport = { VERSION: VERSION, define: define, get: get, act: act, palette: palette, nodeG: nodeG, E: E, ROLES: ROLES, LIGHT: LIGHT, DARK: DARK, wrapText: wrapText, svgWrap: function (w, h, body, title) { return svgWrap(w, h, body, title); }, box: boxSvg, flow: flow };
+    root.SLCcaReport = { VERSION: VERSION, define: define, get: get, act: act, palette: palette, nodeG: nodeG, E: E, ROLES: ROLES, DISCIPLINES: DISCIPLINES, LIGHT: LIGHT, DARK: DARK, wrapText: wrapText, svgWrap: function (w, h, body, title) { return svgWrap(w, h, body, title); }, box: boxSvg, flow: flow };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.SLCcaReport;
 })(typeof window !== 'undefined' ? window : globalThis);

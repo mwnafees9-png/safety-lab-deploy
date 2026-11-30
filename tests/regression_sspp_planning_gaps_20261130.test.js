@@ -34,6 +34,7 @@ const MUTS = {
   noasm: ["{ id: 'asm.back', what: 'Each assumption confirmed or corrected, sent back to the assessment that made it', to: (A('sspp.asm') === 'ssa' ? [] : [isSup() ? 'sfha' : 'afha', 'pssa']).concat(['ssa'])", "{ id: 'asm.back', what: 'Each assumption confirmed or corrected, sent back to the assessment that made it', to: ['ssa']"],
   noplans: ['        return r;\n    }\n    function standardsRows() {', '        return [];\n    }\n    function standardsRows() {'],
   noloop: ["s += poly([[X.sfha + 70, 130],", "s += ''; void ([[X.sfha + 70, 130],"],
+  nodisc: ['.concat(figDisc(key), ioProse(key).reduce(function (acc, para) { var a0 = assessmentOf(para.io); return acc.concat([para], a0 ? figDiscA(a0) : []); }, []), figIO(key)', '.concat(figDisc(key), ioProse(key), figIO(key)'],
   noneed: ["return v === 'life' && A('ramp.life') !== 'yes' ?", "return false ?"]
 };
 let file = SRC;
@@ -86,11 +87,60 @@ const proc = P.procRows('sspp'), row = n => proc.find(r => r.Process === n) || {
 check('W1 the FHA row says how effects are backed up, when it is done again, and how it is shown complete',
   /effects backed up by engineering evaluation by the system and safety engineers and pilot evaluation/.test(row('Aircraft functional hazard assessment')['How it will be done']) && /done again when a function, phase or operation changes and a failure condition or assumption is found later/.test(row('Aircraft functional hazard assessment')['Inputs, and when they are needed']) && /^Shown complete by a review across the disciplines/.test(row('Aircraft functional hazard assessment')['Checks before it is complete']), JSON.stringify(row('Aircraft functional hazard assessment')));
 check('W2 the PSSA row is done again when the architecture changes, sends new failure conditions back, and its requirements are accepted on the design side',
-  /done again when the architecture changes/.test(row('Preliminary system safety assessments')['Inputs, and when they are needed']) && /new failure conditions sent back to the FHAs/.test(row('Preliminary system safety assessments').Outputs) && /accepted on the design side by the requirements review board/.test(row('Preliminary system safety assessments')['Checks before it is complete']), JSON.stringify(row('Preliminary system safety assessments')));
+  /done again when the architecture changes/.test(row('Preliminary system safety assessments')['Inputs, and when they are needed']) && /new failure conditions sent back to the FHAs/.test(row('Preliminary system safety assessments').Outputs) && /accepted on the design side by systems engineering and the design disciplines together, at a requirements review/.test(row('Preliminary system safety assessments')['Checks before it is complete']), JSON.stringify(row('Preliminary system safety assessments')));
 const acc = P.outputsOf('sspp'), out = id => acc.find(o => o.id === id) || {};
 check('W3 what makes an output accepted follows the answers: the FHA reviewed as planned, the requirements accepted by the design side, DAL special cases handled',
-  /shown complete by a review across the disciplines, against the checklist/.test(out('afha.fc').accept) && /accepted on the design side by the requirements review board/.test(out('pssa.req').accept) && /special case handled as the plan sets out/.test(out('dal.levels').accept), [out('afha.fc').accept, out('pssa.req').accept, out('dal.levels').accept].join(' | '));
+  /shown complete by a review across the disciplines, against the checklist/.test(out('afha.fc').accept) && /accepted on the design side by systems engineering and the design disciplines together/.test(out('pssa.req').accept) && /special case handled as the plan sets out/.test(out('dal.levels').accept), [out('afha.fc').accept, out('pssa.req').accept, out('dal.levels').accept].join(' | '));
 check('W4 a pick-several answer reads as one phrase in the process table ("fault trees, dependence diagrams and Markov models")', /^Fault trees, dependence diagrams and Markov models/.test(row('Preliminary system safety assessments')['How it will be done']), row('Preliminary system safety assessments')['How it will be done']);
+
+// Waqas, 30 Nov 2026: "named receiver doesnt mean a person or a designation, it means domain or discipline, same applies for inputs"
+{ const TITLE = /\b(lead|engineer|manager|chief|head of|analyst|approver|person|officer|director)\b/i, bad = [];
+  ['sspp', 'hfp', 'ramp'].forEach(k => P.outputsOf(k).forEach(o => { if (TITLE.test(o.role || '')) bad.push(k + ' ' + o.id + ' accepted by ' + o.role); }));
+  P.assessments().forEach(a => { a.inputs.forEach(i => { if (TITLE.test(i[1])) bad.push(a.id + ' input from ' + i[1]); }); a.outputs.forEach(o => (o.to || []).forEach(t => { if (TITLE.test(t)) bad.push(a.id + ' output to ' + t); })); });
+  const src = f => fs.readFileSync(path.join(__dirname, '..', 'site', f), 'utf8');
+  for (const f of ['plan_autopilot.js', 'pasa_autopilot.js', 'pssa_autopilot.js', 'ssa_autopilot.js', 'asa_autopilot.js', 'pra_autopilot.js', 'cma_autopilot.js', 'zsa_autopilot.js', 'cca_report.js']) {
+    const s = src(f);
+    for (const m of s.matchAll(/\brole: '([^']+)'/g)) if (m[1] !== 'user' && m[1] !== 'assistant' && m[1] !== 'does' && TITLE.test(m[1])) bad.push(f + ' role ' + m[1]);
+    for (const m of s.matchAll(/\b(?:to|from): '([^']+)'/g)) if (TITLE.test(m[1])) bad.push(f + ' to/from ' + m[1]);
+    for (const m of s.matchAll(/var (?:ROLE_OF|ROLE_CLAIM|ROLE_REQ|NODE_NAMES|PROSE_NAMES)\s*=\s*([^;]+);/g)) for (const v of m[1].matchAll(/'([^']+)'/g)) if (TITLE.test(v[1])) bad.push(f + ' ' + v[1]);
+    if (/Accepted by \(role\)|by the role named/.test(s)) bad.push(f + ' still says accepted by a role');
+  }
+  check('F9 every input says the discipline it comes from, every output the discipline it goes to, and every acceptance the discipline that accepts it: never a person or a job title', !bad.length, bad.slice(0, 12).join(' | '));
+}
+
+// Waqas, 30 Nov 2026: "that data flow between different domains should be shown diagramatically in the plans"; "discipline flow diagrams highlight the information being exchanged between different domains"
+{ fill({ 'sspp.asm': 'ledger', 'hfp.need': 'full', 'ramp.need': 'full' });
+  const bad = [];
+  for (const k of ['sspp', 'hfp', 'ramp']) {
+    const f = P.doc(k).find(b => b.k === 'fig' && b.name === 'disc'); if (!f) { bad.push(k + ': no discipline flow diagram'); continue; }
+    const t = plain(f.svg).replace(/•/g, ' ').replace(/\s+/g, ' ');
+    // every exchange with another discipline is drawn, with the information it carries
+    const lines = [...f.svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"[^>]*data-disc-flow/g)].map(m => ({ x1: +m[1], y: +m[2], x2: +m[3] }));
+    const texts = [...f.svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" font-size="9.5" fill="[^"]*" xml:space="preserve">([^<]*)<\/text>/g)].map(m => ({ x: +m[1], y: +m[2], w: m[3].replace(/&#?\w+;/g, "x").length * 5.4, t: m[3] }));
+    for (const ln of lines) for (const tx of texts) if (tx.x < Math.max(ln.x1, ln.x2) && tx.x + tx.w > Math.min(ln.x1, ln.x2) && tx.y > ln.y - 2 && tx.y - 10 < ln.y) bad.push(k + ': "' + tx.t + '" runs over a flow line');
+    for (const tx of texts) if ((tx.x < 395 && tx.x + tx.w > 395) || (tx.x > 505 && tx.x + tx.w > 734)) bad.push(k + ': "' + tx.t + '" runs into a box');
+    if (!lines.length) bad.push(k + ': no flows drawn');
+    if (/\b(lead|engineer|manager|chief)\b/i.test(t)) bad.push(k + ': a job title on the diagram');
+    if (k === 'sspp' && !(/Each assumption, sent to the discipline that must confirm it/.test(t) && /Certification/.test(t) && /Development assurance/.test(t) && /Configuration management/.test(t))) bad.push('sspp: missing flows ' + t.slice(0, 200));
+  }
+  // and one for each artifact (Waqas, 30 Nov 2026: "it can be one per artifact, like one for AFHA, one for PASA, one for SFHA, PSSA etc")
+  for (const k of ['sspp', 'hfp', 'ramp']) {
+    const figs = P.doc(k).filter(b => b.k === 'fig' && /^disc-/.test(b.name)).map(b => b.name.slice(5));
+    for (const a of P.assessments().filter(a => a.plan === k)) if ((a.inputs.length || a.outputs.length) && !figs.includes(a.id)) bad.push(k + ': no diagram for ' + a.name);
+  }
+  for (const k of ['sspp', 'hfp', 'ramp']) for (const f of P.doc(k).filter(b => b.k === 'fig' && /^disc-/.test(b.name))) {
+    const lines = [...f.svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"[^>]*data-disc-flow/g)].map(m => ({ x1: +m[1], y: +m[2], x2: +m[3] }));
+    const texts = [...f.svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" font-size="9.5" fill="[^"]*" xml:space="preserve">([^<]*)<\/text>/g)].map(m => ({ x: +m[1], y: +m[2], w: m[3].replace(/&#?\w+;/g, 'x').length * 5.4, t: m[3] }));
+    for (const ln of lines) for (const tx of texts) if (tx.x < Math.max(ln.x1, ln.x2) && tx.x + tx.w > Math.min(ln.x1, ln.x2) && tx.y > ln.y - 2 && tx.y - 10 < ln.y) bad.push(f.name + ': "' + tx.t + '" runs over a flow line');
+    for (const tx of texts) if ((tx.x < 395 && tx.x + tx.w > 395) || (tx.x > 505 && tx.x + tx.w > 734)) bad.push(f.name + ': "' + tx.t + '" runs into a box');
+  }
+  { const f = P.doc('sspp').find(b => b.name === 'disc-afha'), t = f ? plain(f.svg) : '';
+    if (!/Aircraft FHA/.test(t) || !/Design and development/.test(t) || !/Human factors/.test(t) || !/to PASA, System FHAs/.test(t)) bad.push('afha: its diagram misses its disciplines or receivers ' + t.slice(0, 160)); }
+  fill({ 'sspp.asm': 'ssa' });
+  const t2 = plain((P.doc('sspp').find(b => b.k === 'fig' && b.name === 'disc') || {}).svg || '');
+  if (/Each assumption, sent to the discipline that must confirm it/.test(t2)) bad.push('sspp: the diagram did not follow the answer (assumptions gathered at the SSA)');
+  check('F10 each plan draws the information it exchanges with every other discipline: the disciplines as boxes, each arrow carrying the information itself, following the answers, no text over a line or a box', !bad.length, bad.slice(0, 8).join(' | '));
+}
 
 // ---------- [F] ----------
 fill({ 'sspp.asm': 'ledger', 'sspp.asmlevel': 'split', 'sspp.wear': 'life', 'ramp.need': 'full', 'ramp.life': 'yes', 'sspp.rates': 'ramp', 'hfp.need': 'full' });
@@ -114,7 +164,7 @@ check('F7 a supplier program sends its system failure conditions and DALs up to 
 P.answer('sspp.kind', 'new'); P.forget();
 const names = ['prs', 'afm', 'dap', 'suppliers'].map(id => P.assessments() && id);
 const ioTxt = txt(P.doc('sspp'));
-check('F8 the new places the work exchanges with are named in the plan\'s inputs and outputs', /Problem reports \(configuration management\)/.test(ioTxt) && /Flight manual and operating procedures/.test(ioTxt) && /Development assurance plan/.test(ioTxt), '');
+check('F8 the new places the work exchanges with are named in the plan\'s inputs and outputs', /Configuration management \(problem reports\)/.test(ioTxt) && /Flight operations \(flight manual and procedures\)/.test(ioTxt) && /Development assurance \(the DAP\)/.test(ioTxt), '');
 
 // ---------- [N] ----------
 fill({ 'sspp.combined': ['mac'], 'sspp.commonres': 'interdep', 'sspp.wear': 'life', 'ramp.life': 'no' });

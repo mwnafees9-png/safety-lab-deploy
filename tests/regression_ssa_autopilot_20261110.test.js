@@ -135,7 +135,7 @@ const within = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTi
             out.handQ = hand ? (document.querySelector('[data-paq="req.' + hand.internalId + '"]') || { innerText: '' }).innerText : '';
             out.leftAfter = B.fnLeft(sy, 'SF-20');
             out.aiFront = R.spec.aiReady('sys:sys-eps');
-            out.outputs = B.outputs('sys:sys-eps').map(o => o.role); out.ROLES = SLCcaReport.get('ssa').ROLES;
+            out.outputs = B.outputs('sys:sys-eps').map(o => o.role); out.ROLES = SLCcaReport.get('ssa').DISCIPLINES;
             // ---- [W] Word -------------------------------------------------------------------------------------------------
             const m = R.model({ report: 'sys:sys-eps' }); out.wordHeads = m.blocks.filter(b => b.k === 'h').map(b => b.text);
             return out;
@@ -170,7 +170,7 @@ const within = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTi
         check('Q6 the AI waits while requirements are open, and says which', r.leftAfter.length >= 1 && r.leftAfter.every(x => /^Which evidence closes /.test(x)));
 
         console.log('\n[O] outputs');
-        check('O1 every output is accepted by a role (never a person)', r.outputs.length === 3 && r.outputs.every(x => r.ROLES.indexOf(x) >= 0), JSON.stringify(r.outputs));
+        check('O1 every output is accepted by a discipline, never a person or a job title (Waqas, 30 Nov 2026)', r.outputs.length === 3 && r.outputs.every(x => r.ROLES.indexOf(x) >= 0), JSON.stringify(r.outputs));
 
         console.log('\n[W] Word');
         check('W1 Word: the front (purpose, the PSSA it verifies, method, budgets), then the appendices, SF-20 among them with its parts', r.wordHeads[0] === '1. Purpose and scope' && r.wordHeads.some(h => /The PSSA it verifies/.test(h)) && r.wordHeads.some(h => /Budgets against the design/.test(h)) && r.wordHeads.some(h => new RegExp('^Appendix ' + L + ': SF-20').test(h)) && r.wordHeads.some(h => new RegExp('^' + L + '\\.2\\.1 What is being verified').test(h)), JSON.stringify(r.wordHeads.slice(0, 12)));

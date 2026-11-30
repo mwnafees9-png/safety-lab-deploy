@@ -1131,7 +1131,8 @@
         _ui.sel = res.row.internalId; forget();
         return { ok: true, id: anchorOf(res.row) };
     }
-    var ROLE_CLAIM = 'Chief safety engineer', ROLE_REQ = 'Aircraft safety lead';
+    // accepted by a discipline, never a person or a job title (Waqas, 30 Nov 2026)
+    var ROLE_CLAIM = 'Safety', ROLE_REQ = 'Aircraft-level safety';
     function frameOutputs(rep) { return reportOutputs().filter(function (o) { if (!rep || !/^cma\.claim\./.test(o.id)) return true; var r = rowById(o.id.slice(10)); return !r || levelOf(r) === rep; }).map(function (o) { var fp = o.fp; return { id: o.id, what: o.what, to: o.to.join(' and '), accept: o.accept, role: o.id === 'cma.reqs' ? ROLE_REQ : ROLE_CLAIM, fp: function () { return fp; } }; }); }
     function frameIO() {
         var io = reportIO();

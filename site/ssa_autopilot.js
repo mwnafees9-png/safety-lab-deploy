@@ -325,9 +325,9 @@
         var sy = sysOfRep(rep); if (!sy || !P2()) return [];
         var grs = P2().candidates(sy);
         return [
-            { id: 'trees', what: 'Each fault tree worked out again with the real failure rates', accept: 'Every quantitative failure condition has its verification tree, with a rate on every event, within its budget and its objective', role: 'System safety engineer', fp: function () { return fpOf(grs.filter(isQuant).map(function (gr) { var v = verified(sy, gr); return [gr.fcId, v.row && v.row.achieved, v.filled]; })); } },
-            { id: 'req', what: 'Every requirement closed with its evidence', accept: 'Each requirement of the system names the evidence that closes it and is marked Passed', role: 'Chief safety engineer', fp: function () { return fpOf(arr(sy.req).filter(live).map(function (r) { return [r.internalId, r.verifStatus, r.verifEvidence]; })); } },
-            { id: 'concl', what: 'The conclusions', accept: 'Each appendix and the report as a whole concluded, by the engineer or from an accepted AI draft', role: 'Chief safety engineer', fp: function () { return fpOf((pc() && pc().ccaReports && pc().ccaReports.ssa && pc().ccaReports.ssa.authored) || {}); } }
+            { id: 'trees', what: 'Each fault tree worked out again with the real failure rates', accept: 'Every quantitative failure condition has its verification tree, with a rate on every event, within its budget and its objective', role: 'System safety', fp: function () { return fpOf(grs.filter(isQuant).map(function (gr) { var v = verified(sy, gr); return [gr.fcId, v.row && v.row.achieved, v.filled]; })); } },
+            { id: 'req', what: 'Every requirement closed with its evidence', accept: 'Each requirement of the system names the evidence that closes it and is marked Passed', role: 'Safety', fp: function () { return fpOf(arr(sy.req).filter(live).map(function (r) { return [r.internalId, r.verifStatus, r.verifEvidence]; })); } },
+            { id: 'concl', what: 'The conclusions', accept: 'Each appendix and the report as a whole concluded, by the engineer or from an accepted AI draft', role: 'Safety', fp: function () { return fpOf((pc() && pc().ccaReports && pc().ccaReports.ssa && pc().ccaReports.ssa.authored) || {}); } }
         ];
     }
 

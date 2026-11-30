@@ -929,7 +929,8 @@
             { k: 'p', text: 'Each part of the CAD model is placed in its zone and tied to its system. The tool then looks for fluid above electronics whose loss matters, units of one job sitting together, heat close to fuel or hydraulic fluid, and fluid with nowhere to drain, and an engineer decides each case. What one event in a zone loses is worked out from the aircraft model: the systems tied to the zone, what depends on them, and the minimum configuration rules and failure conditions that follow. Particular risks are assessed in the PRA report and named here where they reach a zone.' }
         ];
     }
-    var ROLE_OF = { 'zsa.findings': 'Chief safety engineer', 'zsa.changes': 'Design engineering lead', 'zsa.reqs': 'System safety engineer', 'zsa.evidence': 'Installation and zonal lead', 'zsa.cma': 'Aircraft safety lead', 'zsa.severity': 'Chief safety engineer' };
+    // accepted by a discipline, never a person or a job title (Waqas, 30 Nov 2026)
+    var ROLE_OF = { 'zsa.findings': 'Safety', 'zsa.changes': 'Design and development', 'zsa.reqs': 'System safety', 'zsa.evidence': 'Installation (zonal)', 'zsa.cma': 'Aircraft-level safety', 'zsa.severity': 'Safety' };
     function _frameIO() {
         var io = reportIO();
         return {

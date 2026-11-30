@@ -115,7 +115,7 @@ const within = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTi
             const rq = X.reqsOf(gr); out.rqIds = rq.map(x => x.id);
             const req = rq[0]; out.ev = req ? X.evidenceFor(req).map(e => e.id + '|' + e.label) : [];
             if (req) { req.verifStatus = 'Pending'; const e = X.evidenceFor(req).find(x => /^ssa:sys-prp/.test(x.id)); if (e) X.ui.pick('req.' + req.internalId, e.id); out.after = { st: req.verifStatus, ev: req.verifEvidence }; }
-            out.outputs = X.outputs().map(o => o.role); out.ROLES = R.ROLES;
+            out.outputs = X.outputs().map(o => o.role); out.ROLES = R.DISCIPLINES;
             out.lockSys = need.map(s => s.id);
             return out;
         }), 240000, 'the ASA run');
@@ -145,7 +145,7 @@ const within = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTi
         check('Q4 picking writes the register: the evidence named and Passed', r.after && r.after.st === 'Passed' && /^The SSA of the Propulsion/.test(r.after.ev), JSON.stringify(r.after));
 
         console.log('\n[O] the compliance summary');
-        check('O1 every output is accepted by a role', r.outputs.length === 5 && r.outputs.every(x => r.ROLES.indexOf(x) >= 0), JSON.stringify(r.outputs));
+        check('O1 every output is accepted by a discipline, never a person or a job title (Waqas, 30 Nov 2026)', r.outputs.length === 5 && r.outputs.every(x => r.ROLES.indexOf(x) >= 0), JSON.stringify(r.outputs));
         console.log('\n[H] the old checklist');
         check('H1 the old ASA checkpoint list is hidden behind the Autopilot', r.ckpt === 'none', r.ckpt);
     } finally { await browser.close(); srv.close(); }

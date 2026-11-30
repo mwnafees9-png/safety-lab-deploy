@@ -1094,19 +1094,19 @@
             { id: 'items', what: 'The items and the functions each performs', from: 'the Items page', tab: 'items' },
             { id: 'fha', what: 'The failure conditions and their severities', from: 'the aircraft and system FHAs', tab: 'ac-fha' },
             { id: 'mac', what: 'The minimum aircraft configuration rules', from: 'the PASA MAC model', tab: 'mac' },
-            { id: 'rotor', what: 'Disc mass and top speed for each engine', from: 'the engine maker', tab: '' }
+            { id: 'rotor', what: 'Disc mass and top speed for each engine', from: 'propulsion (the engine maker)', tab: '' }
         ],
         outputs: [
-            { id: 'pra.sections', what: 'A section for every particular risk: what it reaches, what is lost and what protects against it', to: 'the aircraft safety assessment (ASA)', tab: 'asa', role: 'Chief safety engineer',
+            { id: 'pra.sections', what: 'A section for every particular risk: what it reaches, what is lost and what protects against it', to: 'the aircraft safety assessment (ASA)', tab: 'asa', role: 'Safety',
                 accept: 'Every particular risk that applies to the aircraft has its section, with its zones, equipment and functions named',
                 fp: function () { return _hashOf(_rowsSorted().map(function (r) { return [r.praId, r.threat, _arr(r.affectedZones).slice().sort(), mitigationOf(r), sourceOf(r, _risksOf(r.praId))]; })); } },
-            { id: 'pra.choices', what: 'A recorded choice (protect, move or accept) for every set of lanes one event reaches together', to: 'the design team and the system safety assessments', tab: 'pra', role: 'Aircraft safety lead',
+            { id: 'pra.choices', what: 'A recorded choice (protect, move or accept) for every set of lanes one event reaches together', to: 'design and development, and the system safety assessments', tab: 'pra', role: 'Aircraft-level safety',
                 accept: 'No choice is left undecided, and every design change is closed or carried as an open item',
                 fp: function () { var res = compute(); return _hashOf(res ? res.risks.map(function (r) { return r.questions.map(function (q) { var o = optionOf(q); return q.id + '=' + (o ? o.id : ''); }); }) : []); } },
-            { id: 'pra.retention', what: 'Each catastrophic outcome carried by an accepted disposition', to: 'the zonal safety analysis (ZSA)', tab: 'zsa', role: 'Chief safety engineer',
+            { id: 'pra.retention', what: 'Each catastrophic outcome carried by an accepted disposition', to: 'the zonal safety analysis (ZSA)', tab: 'zsa', role: 'Safety',
                 accept: 'Every catastrophic failure condition a particular risk reaches has an accepted zonal disposition',
                 fp: function () { return _hashOf(_rowsSorted().map(function (r) { var d = _dyn(r.praId); return [r.praId, d ? d.retention : []]; })); } },
-            { id: 'pra.reqs', what: 'Protection requirements for the shields, separation and qualification chosen', to: 'the system requirements and the common mode analysis (CMA)', tab: 'ac-req', role: 'System safety engineer',
+            { id: 'pra.reqs', what: 'Protection requirements for the shields, separation and qualification chosen', to: 'the system requirements and the common mode analysis (CMA)', tab: 'ac-req', role: 'System safety',
                 accept: 'Each shield, move or qualification chosen is written as a requirement on the system that carries it',
                 fp: function () { return _hashOf(_rowsSorted().map(function (r) { return [r.praId, r.mitigation || '']; })); } }
         ]
