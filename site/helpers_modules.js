@@ -1,5 +1,5 @@
-// 1 Dec 2026 (v3.78): the AutoReq preview shows "Found, not written" (a missing aircraft parent, a system rated above its parent, a sentence that is already a requirement). See tests/regression_no_duplicate_reqs_20261201.test.js
 // 13 Sep 2026 (R19 hygiene): store writers announce their own writes with scheduleAutosave; see tests/regression_writers_announce.test.js
+// 1 Dec 2026 (v3.78): the AutoReq preview shows "Found, not written" (a missing aircraft parent, a system rated above its parent, a sentence that is already a requirement). See tests/regression_no_duplicate_reqs_20261201.test.js
 // 10 Nov 2026 (storage full, local_store.js): _writeAutosave and _writeLastGood keep the project in IndexedDB only (the small meta stays in localStorage, written through SLLocalStore.setItem so it never throws); the backend client keeps its sign-in token through SLLocalStore.authStorage; _initSupabaseClient builds no client in Files only or with no database address.
 // 10 Nov 2026: getNodeColors(d, dark) takes the theme as an optional second argument, so a picture of a tree drawn for Word or print (light) while the page is dark gets the canvas's light colors (cma_claims.js, the CMA report). Without it, the page's theme as before.
 // 16 Oct 2026 (AI Assistant page): renderAiAssistant draws the page (SLAiInputsPage.render, ai_inputs_page.js) above the AI settings.
