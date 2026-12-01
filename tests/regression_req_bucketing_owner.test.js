@@ -90,6 +90,8 @@ function world(opts) {
     function decideAnalysisDepth(){ return { mode: 'qual-quant', clause: '17(d)' }; }
     function findLinkedSysFhaForAcFc(){ return null; }
     function findAcFhaForSysFc(){ return null; }
+    // 1 Dec 2026: genFHA links a system row to its aircraft parent (or flags it) through these; none here
+    function findAllLinkedSysFhasForAcFc(){ return []; } function findAllAcFhasForSysFc(){ return []; } function _sysOfFha(){ return null; } function _sysFhaAcTraces(){ return []; } function _note(){}
     function moreRestrictiveSev(a){ return a; }
     function _missionHoursForNormalization(){ return 6.33; }
     const fp = (...a) => a.map(x => JSON.stringify(x)).join('|');

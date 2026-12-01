@@ -1,3 +1,4 @@
+// 1 Dec 2026 (v1.49, no duplicate requirements): a system FHA row links to its aircraft parent by internal id or FC code (it matched the code only, so most projects wrote the aircraft requirement again at system level); the system scope writes a probability requirement only when its target is stricter than its parent's, never an FDAL row, and flags a missing parent or a system rated above its parent; the aircraft requirement keeps the aircraft severity; aircraft FDAL sentences name the sub-function; generate() never offers a sentence that is already a live requirement and returns findings. See tests/regression_no_duplicate_reqs_20261201.test.js
 // 10 Nov 2026: a review comment keeps target.anchor (where the words it is on are in a report, report_comments.js).
 // 13 Oct 2026 (fix G): the SEQ gate is an independence gate (every input must fail) for the structure requirements. See tests/regression_fta_handbuild_20261013b.test.js
 // 13 Oct 2026 (math fixes 7 and 2): DALgebra rationale explains pending (claimed, not yet CMA-substantiated) reductions with the would-be DAL, the App P row-hold and row-floor rules and a Cert Lab compliance basis; the gate generator derives physical AND functional independence for every AND-family gate (k>=2 VOTING and SPARE included) and a no-single-failure requirement for every OR-family gate on a single-failure path; see tests/regression_dal_row_20261013.test.js and tests/regression_alloc_reqs_20261013.test.js
@@ -584,46 +585,77 @@ const AutoReq = (function(){
     // the array form first and fall back to the legacy scalar field.
     function _sysFhaAcTraces(sf){
         if (!sf) return [];
-        if (Array.isArray(sf.acTraces) && sf.acTraces.length) return sf.acTraces;
-        return sf.acTrace ? [sf.acTrace] : [];
+        // 1 Dec 2026: a scalar trace may name several aircraft rows ("FC-05, FC-26"), the way fc_auto_trees reads it
+        const raw = (Array.isArray(sf.acTraces) && sf.acTraces.length) ? sf.acTraces : (sf.acTrace ? [sf.acTrace] : []);
+        const out = [];
+        raw.forEach(v => String(v == null ? '' : v).split(/[,;]/).map(x => x.trim()).filter(Boolean).forEach(x => { if (out.indexOf(x) < 0) out.push(x); }));
+        return out;
+    }
+    // 1 Dec 2026: a trace names the aircraft row by its internal id (most projects, imports, demo data) or by its FC code
+    // (older projects): both count (model_links.js 'idOrCode'). Matching the FC code alone missed the link in most
+    // projects, so the system scope wrote its own copy of a requirement the aircraft scope already owns.
+    function _acFhaKeys(acFha){
+        if (!acFha) return [];
+        const k = [];
+        if (acFha.internalId != null) k.push(String(acFha.internalId));
+        (acFha._contributingIds || []).forEach(x => { if (x != null) k.push(String(x)); });
+        if (acFha.fcId) k.push(String(acFha.fcId).trim());
+        return k;
+    }
+    function _acFhaForTrace(t){
+        const s = String(t);
+        return acFhaData.find(a => a && a.internalId != null && String(a.internalId) === s)
+            || acFhaData.find(a => a && a.fcId && String(a.fcId).trim() === s)
+            || null;
     }
     // Locate the most-restrictive linked sys FHA for a given AC FHA. A sys FHA matches if
     // its acTraces array contains the AC FHA's fcId. Returns null when nothing links.
     function findLinkedSysFhaForAcFc(acFha){
-        if(!acFha || !acFha.fcId) return null;
-        let best = null;
+        return findAllLinkedSysFhasForAcFc(acFha).reduce((best, sf) => (!best || (SEV_ORDER[sf.severity] || 0) > (SEV_ORDER[best.severity] || 0)) ? sf : best, null);
+    }
+    function findAllLinkedSysFhasForAcFc(acFha){
+        const keys = _acFhaKeys(acFha);
+        if(!keys.length) return [];
+        const out = [];
         systemsData.forEach(sys => {
             (sys.fha || []).forEach(sf => {
-                if(_sysFhaAcTraces(sf).includes(acFha.fcId)){
-                    if(!best || (SEV_ORDER[sf.severity] || 0) > (SEV_ORDER[best.severity] || 0)) best = sf;
-                }
+                if(_sysFhaAcTraces(sf).some(t => keys.indexOf(t) >= 0)) out.push(sf);
             });
         });
-        return best;
+        return out;
     }
     // Reverse: locate every AC FHA that a sys FHA traces to (returns the most-conservative
     // when called via the legacy [0] callsite shape — but callers should iterate when they
     // want the full set).
+    function _sysOfFha(sf){ return systemsData.find(sys => (sys.fha || []).indexOf(sf) >= 0) || null; }
     function findAcFhaForSysFc(sysFha){
         const traces = _sysFhaAcTraces(sysFha);
         if (!traces.length) return null;
         // For backwards compat, return just the first matching AC FHA.
-        for (const fcId of traces) {
-            const hit = acFhaData.find(a => a.fcId === fcId);
+        for (const t of traces) {
+            const hit = _acFhaForTrace(t);
             if (hit) return hit;
         }
         return null;
     }
     function findAllAcFhasForSysFc(sysFha){
-        return _sysFhaAcTraces(sysFha)
-            .map(fcId => acFhaData.find(a => a.fcId === fcId))
-            .filter(Boolean);
+        const out = [];
+        _sysFhaAcTraces(sysFha).map(_acFhaForTrace).forEach(a => { if (a && out.indexOf(a) < 0) out.push(a); });
+        return out;
+    }
+    // 1 Dec 2026: what AutoReq found but did not write (a missing parent, a system rated above its parent, a repeated
+    // text). generate() returns them so the preview shows them; nothing here changes a requirement.
+    let _findings = [];
+    function _note(kind, scope, fcId, text){
+        const key = kind + '|' + scope + '|' + fcId + '|' + text;
+        if (!_findings.some(f => f.key === key)) _findings.push({ key, kind, scope, fcId: fcId || '', text });
     }
 
     // ----- Generator 1: FHA → safety + per-function DAL requirements -----
-    // Probabilistic reqs: one per failure condition (per FHA hazard). When the FHA is linked
-    // (sys ↔ ac via acTrace), the AC scope emits ONE combined req using the more-restrictive
-    // (severity, target) of the pair; the sys scope skips it.
+    // Probabilistic reqs: one per failure condition (per FHA hazard). A system row linked to its aircraft parent
+    // (acTrace / acTraces, by internal id or FC code) is covered by the aircraft requirement, which keeps the aircraft
+    // severity; the system scope writes its own only when its target is stricter (1 Dec 2026), and flags a row with no
+    // parent or rated above its parent.
     // FDAL reqs: one per sub-function (subId), with the MAX DAL across all hazards on that function.
     // Phase 53.18 — read the active certification basis from projectConfig.
     // Drives AC reference (1309-1B vs 1309-1E) and class-aware analysis depth.
@@ -887,15 +919,9 @@ const AutoReq = (function(){
                 if (mem.length > 1) _srcRowId = _canonicalizeFhaGroup(mem).internalId;
             } catch (_) {}
         }
-        // Effective severity mirrors genFHA's linkage rule (more restrictive wins),
-        // so the pair-trace gates on the same target the safety requirement carries.
+        // Effective severity mirrors genFHA: the failure condition's own severity (1 Dec 2026: a linked system row
+        // never tightens the aircraft one; a system rated above its parent is flagged as an FHA error instead).
         let effSev = best.fha.severity;
-        try {
-            if (best.home === 'ac' && typeof findLinkedSysFhaForAcFc === 'function') {
-                const ls = findLinkedSysFhaForAcFc(best.fha);
-                if (ls && ls.severity && typeof moreRestrictiveSev === 'function') effSev = moreRestrictiveSev(effSev, ls.severity);
-            }
-        } catch (_) {}
         let prob = null;
         try { const t = getSafetyTarget(effSev); if (t && t.prob != null) prob = t.prob; } catch (_) {}
         return {
@@ -970,19 +996,54 @@ const AutoReq = (function(){
             const depth = decideAnalysisDepth(fha, certBasis);
             if (depth.skip) return;
 
-            let linkedSysFha = null, linkedAcFha = null;
+            // 1 Dec 2026 (Waqas): a system failure condition never makes a requirement the aircraft owns. It links to
+            // the aircraft requirement, or is flagged when that parent is missing. It cannot be more severe than its
+            // parent (worst case the same); one that is gets flagged. A system requirement is written only when the
+            // system's own target is stricter than the parent's ("whichever target is more conservative of the two"),
+            // traced to the parent. The aircraft requirement takes its own severity: a linked system row never moves it.
+            let linkedSysFha = null, parents = [];
+            const fcName = fha.fcId || ('#' + fha.internalId);
             if(isAcScope){
                 linkedSysFha = findLinkedSysFhaForAcFc(fha);
+                findAllLinkedSysFhasForAcFc(fha).forEach(sf => {
+                    // a row feeding several aircraft failure conditions is held to the most severe of them
+                    const top = findAllAcFhasForSysFc(sf).reduce((m, a) => moreRestrictiveSev(m, a.severity), fha.severity);
+                    if ((SEV_ORDER[sf.severity] || 0) > (SEV_ORDER[top] || 0) && (SEV_ORDER[fha.severity] || 0) >= (SEV_ORDER[top] || 0)) {
+                        const sy = _sysOfFha(sf);
+                        _note('above-parent', scopeKey, fcName, `${sy ? sy.name + ' ' : ''}${sf.fcId || 'a system failure condition'} is rated ${sf.severity}, above the aircraft failure condition ${fcName} it traces to (${fha.severity}). A system failure condition cannot be more severe than its parent: correct the FHA. The aircraft requirement keeps the aircraft severity.`);
+                    }
+                });
             } else {
-                linkedAcFha = findAcFhaForSysFc(fha);
-                // Sys-side: if this FC is linked to an AC FC, the AC-scope generator owns the combined req. Skip it here.
-                if(linkedAcFha) return;
+                parents = findAllAcFhasForSysFc(fha);
+                if (!parents.length) {
+                    _note('no-parent', scopeKey, fcName, _sysFhaAcTraces(fha).length
+                        ? `${fcName} traces to ${_sysFhaAcTraces(fha).join(', ')}, which is not an aircraft failure condition in the aircraft FHA. No requirement was written: add the parent or fix the trace.`
+                        : `${fcName} does not trace to an aircraft failure condition. No requirement was written: trace it to its parent in the aircraft FHA.`);
+                    return;
+                }
             }
 
-            // Effective (more-restrictive) target for this hazard, accounting for linkage.
-            let effSev = fha.severity;
-            if(linkedSysFha) effSev = moreRestrictiveSev(fha.severity, linkedSysFha.severity);
+            const effSev = fha.severity;
             const t = getNormalizedSafetyTarget(effSev, fha.phases);
+            let parentT = null, parentRow = null;
+            if (!isAcScope) {
+                // the parent's target: the strictest of the aircraft failure conditions this one traces to (a row
+                // feeding several is held to the most severe of them, and is above its parent only if above that one)
+                let parentSev = null;
+                parents.forEach(a => {
+                    const g = acFhaData.filter(x => x && x.severity && (x === a || (a.fcId && x.fcId === a.fcId)));
+                    const sev = g.reduce((m, x) => moreRestrictiveSev(m, x.severity), null) || a.severity;
+                    parentSev = moreRestrictiveSev(parentSev, sev);
+                    const pt = getNormalizedSafetyTarget(sev, a.phases);
+                    if (pt && pt.prob != null && (!parentT || pt.prob < parentT.prob)) { parentT = pt; parentRow = a; }
+                });
+                if ((SEV_ORDER[effSev] || 0) > (SEV_ORDER[parentSev] || 0)) {
+                    const names = parents.map(a => a.fcId || '#' + a.internalId).join(', ');
+                    _note('above-parent', scopeKey, fcName, `${fcName} is rated ${effSev}, above the aircraft failure condition${parents.length > 1 ? 's' : ''} ${names} it traces to (${parentSev}${parents.length > 1 ? ' at most' : ''}). A system failure condition cannot be more severe than its parent: correct the FHA.`);
+                }
+                // linked, and the parent's target is as strict or stricter: the aircraft requirement covers it
+                if (!parentT || t.prob === null || !(t.prob < parentT.prob)) return;
+            }
 
             const fcLabelShort = fha.fcId ? `${fha.fcId} (${fha.fcDesc || 'failure condition'})` : (fha.fcDesc || 'the identified failure condition');
 
@@ -1016,9 +1077,13 @@ const AutoReq = (function(){
                 ? ` Milder in ${milder.map(m => m.phase + ' (' + m.severity + ')').join(', ')}: covered by this objective.`
                 : '';
             let linkRat = '';
-            if(linkedSysFha){
-                const winner = effSev === fha.severity ? 'AC' : 'System';
-                linkRat = ` It is linked to the system failure condition ${linkedSysFha.fcId}; the stricter of the aircraft (${fha.severity}) and system (${linkedSysFha.severity}) severities applies, here the ${winner} one.`;
+            if(isAcScope && linkedSysFha){
+                const L = findAllLinkedSysFhasForAcFc(fha).map(sf => sf.fcId).filter(Boolean);
+                linkRat = ` ${L.length > 1 ? 'The system failure conditions ' + L.join(', ') + ' trace' : 'The system failure condition ' + (L[0] || linkedSysFha.fcId) + ' traces'} to it and ${L.length > 1 ? 'are' : 'is'} covered by this requirement.`;
+            }
+            const parentName = parentRow ? (parentRow.fcId || '#' + parentRow.internalId) : '';
+            if(!isAcScope && parentRow){
+                linkRat = ` It traces to the aircraft failure condition ${parentName}, whose target is ${parentT.prob.toExponential(2)} per flight hour; this system target is stricter, so it is written here and traced to that parent.`;
             }
 
             // Top-event probability target is NOT normalized — the cert basis quotes 1e-9/FH
@@ -1066,6 +1131,7 @@ const AutoReq = (function(){
                 level: 'L1', type: 'Safety', analysis: 'Probabilistic',
                 verifMethod: 'Analysis',
                 traceId: fha.subId || '',
+                parentFcId: parentName || undefined,
                 reqSource: {
                     generator: 'fha-prob',
                     sourceId: `${scopeKey}:fha:prob:${fha.internalId}`,
@@ -1075,6 +1141,8 @@ const AutoReq = (function(){
                         effSeverity: effSev, dal: t.dal, prob: t.prob, scope: t.scope,
                         linkedSysFcId: linkedSysFha ? linkedSysFha.fcId : null,
                         linkedSysSeverity: linkedSysFha ? linkedSysFha.severity : null,
+                        parentFcId: parentName || null,
+                        parentProb: parentT ? parentT.prob : null,
                         // Phase normalization context — drives the stale-detection fingerprint so
                         // edits to phase durations / FHA phase list re-flag the requirement.
                         exposureRatio:   t.exposureRatio,
@@ -1123,12 +1191,17 @@ const AutoReq = (function(){
             if (fha.severity === 'Minor' || fha.severity === 'Negligible' || fha.severity === 'No Effect') return;
             const fnIds = (Array.isArray(fha.subIds) && fha.subIds.length) ? fha.subIds : (fha.subId ? [fha.subId] : []);
             if(!fnIds.length) return;
-            let effSev = fha.severity;
-            let linkedSysFha = isAcScope ? findLinkedSysFhaForAcFc(fha) : null;
-            let linkedAcFha = !isAcScope ? findAcFhaForSysFc(fha) : null;
-            if(linkedSysFha) effSev = moreRestrictiveSev(effSev, linkedSysFha.severity);
-            if(linkedAcFha){
-                // Sys-scope FDAL: skip if linked (covered by AC-side FDAL on the parent function).
+            // 1 Dec 2026 (Waqas): FDAL always just links. The aircraft function's FDAL is the requirement; a system
+            // function's failure condition links to it (no system FDAL row), or is flagged when it has no parent.
+            const effSev = fha.severity;
+            const linkedSysFha = isAcScope ? findLinkedSysFhaForAcFc(fha) : null;
+            if(!isAcScope){
+                if(!findAllAcFhasForSysFc(fha).length){
+                    const fcName = fha.fcId || ('#' + fha.internalId);
+                    _note('no-parent', scopeKey, fcName, _sysFhaAcTraces(fha).length
+                        ? `${fcName} traces to ${_sysFhaAcTraces(fha).join(', ')}, which is not an aircraft failure condition in the aircraft FHA. No requirement was written: add the parent or fix the trace.`
+                        : `${fcName} does not trace to an aircraft failure condition. No requirement was written: trace it to its parent in the aircraft FHA.`);
+                }
                 return;
             }
             fnIds.forEach(subId => {
@@ -1136,23 +1209,29 @@ const AutoReq = (function(){
                 const ent = bySub.get(subId);
                 ent.fhaList.push(fha);
                 ent.effSev = moreRestrictiveSev(ent.effSev, effSev);
-                if(linkedSysFha) ent.linkNotes.push(`${fha.fcId} ↔ ${linkedSysFha.fcId} (sys ${linkedSysFha.severity})`);
+                if(linkedSysFha) findAllLinkedSysFhasForAcFc(fha).forEach(sf => { const n = `${fha.fcId} ← ${sf.fcId}`; if (ent.linkNotes.indexOf(n) < 0) ent.linkNotes.push(n); });
             });
         });
 
+        // 1 Dec 2026: two functions with the same name would get the same sentence; the function id tells them apart
+        const _fnNameOf = subId => { const m = funcByKey.get(subId); return m ? ((isAcScope ? (m.subName || m.funcName) : (m.funcName || m.subName)) || '') : ''; };
+        const _fnNameCount = new Map();
+        bySub.forEach((ent, subId) => { if (!getSafetyTarget(ent.effSev).dal) return; const k = _fnNameOf(subId).toLowerCase(); if (k) _fnNameCount.set(k, (_fnNameCount.get(k) || 0) + 1); });
         bySub.forEach((ent, subId) => {
             const t = getSafetyTarget(ent.effSev);
             if(!t.dal) return;
             const fmeta = funcByKey.get(subId);
             // System-scope functions only carry funcName now (subName was dropped in Phase 24);
             // AC-scope keeps the legacy sub-* fields. Use whichever name field exists.
-            const funcName = fmeta ? (fmeta.funcName || fmeta.subName || '') : '';
+            // 1 Dec 2026: at aircraft scope the requirement is the sub-function's (funcName there is the parent
+            // function, shared by its sub-functions, which gave them all the same sentence)
+            const funcName = fmeta ? ((isAcScope ? (fmeta.subName || fmeta.funcName) : (fmeta.funcName || fmeta.subName)) || '') : '';
             const hazList = ent.fhaList.map(h => `${h.fcId} [${h.severity}]`).join(', ');
-            const linkRat = ent.linkNotes.length ? ` Linked FCs: ${ent.linkNotes.join('; ')}.` : '';
+            const linkRat = ent.linkNotes.length ? ` System failure conditions linked to it (covered here): ${ent.linkNotes.join('; ')}.` : '';
             // Phase 56.50 — the function is the subject; driving hazards, linkage,
             // and the cert-basis citation move to the rationale.
             const funcSubject = funcName
-                ? (/function/i.test(funcName) ? `The ${funcName}` : `The ${funcName} function`)
+                ? (/function/i.test(funcName) ? `The ${funcName}` : `The ${funcName} function`) + ((_fnNameCount.get(funcName.toLowerCase()) || 0) > 1 ? ` (${subId})` : '')
                 : `Function ${subId}`;
 
             out.push({
@@ -2924,6 +3003,7 @@ const AutoReq = (function(){
     function generate(opts, scope){
         scope = scope || 'ac';
         opts = opts || { fha:true, ftaEvent:true, dalgebra:true, gateIndependence:true, praZonal:true, zsaSeparation:true, hfOperational:true, fcimMonitor:true };
+        _findings = [];
 
         const candidates = [];
         if(opts.fha) candidates.push(...genFHA(fhaArrForScope(scope), scope));
@@ -2996,8 +3076,35 @@ const AutoReq = (function(){
             if(inScope && !candIds.has(r.reqSource.sourceId)) orphaned.push(r);
         });
 
+        // 1 Dec 2026 (Waqas): "we should never be creating duplicate requirements". A new requirement whose sentence is
+        // already a live requirement anywhere in the project (aircraft or any system), or another new one in this run,
+        // is not offered; the preview names it. A row about to be offered for removal (source gone) does not count.
+        const _norm = t => String(t || '').toLowerCase().replace(/\s+/g, ' ').replace(/[.\s]+$/, '').trim();
+        const _gone = new Set(orphaned);
+        const _live = new Map();
+        const _where = sc => sc === 'ac' ? 'the aircraft requirements' : (((systemsData.find(x => 'sys-' + x.id === sc) || {}).name || sc) + "'s requirements");
+        ['ac'].concat((systemsData || []).map(x => 'sys-' + x.id)).forEach(sc => {
+            (storeForScope(sc) || []).forEach(r => {
+                if (!r || r.deleted || r.status === 'archived' || (r.reqSource && r.reqSource.obsolete) || _gone.has(r)) return;
+                const k = _norm(r.text); if (k && !_live.has(k)) _live.set(k, { r, sc });
+            });
+        });
+        const _kept = [];
+        isNew.forEach(cand => {
+            const k = _norm(cand.text), hit = k ? _live.get(k) : null;
+            if (hit) {
+                _note('duplicate', scope, (cand.reqSource.context && cand.reqSource.context.fcId) || cand.traceId || '',
+                    `Not offered: "${cand.text}" is already ${hit.r.id ? hit.r.id + ' in ' : 'a requirement in '}${_where(hit.sc)}.`);
+                return;
+            }
+            if (k) _live.set(k, { r: cand, sc: scope });
+            _kept.push(cand);
+        });
+        isNew.length = 0; _kept.forEach(c => isNew.push(c));
+
         return { scope, isNew, isUpdated, unchanged, orphaned,
-                 migrations: migration.moves, migrationUnresolved: migration.unresolved };
+                 migrations: migration.moves, migrationUnresolved: migration.unresolved,
+                 findings: _findings.map(f => ({ kind: f.kind, scope: f.scope, fcId: f.fcId, text: f.text })) };
     }
 
     // Apply a merge to the store. Choices control what gets written.

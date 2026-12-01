@@ -1,4 +1,5 @@
 // pssa_autopilot.js (SLPssaAuto v2.2, 11 Nov 2026): the PSSA Autopilot. One Preliminary System Safety Assessment per system:
+// 1 Dec 2026 (v2.5, no duplicate requirements): a system failure condition covered by its aircraft parent has no system probability row, so an item row traces to the requirement the PASA flowed into the system for that aircraft failure condition, else to the aircraft requirement itself (acParentFor). See tests/regression_pssa_autopilot_20261110.test.js
 // the front of the report for the system (scope, the system, the method, its failure conditions, its requirement levels, what
 // the appendices found, the conclusion) and one appendix per function, holding every failure condition of that function rated
 // Minor or above.
@@ -178,6 +179,29 @@
         var AR = g('AutoReq'); var m = AR ? safe(function () { return AR.generate(undefined, 'sys-' + sy.id); }, null) : null;
         _rq = { k: k, merge: m }; return m;
     }
+    // 1 Dec 2026 (no duplicate requirements): the aircraft requirements, for an item row whose system failure condition is
+    // covered by its aircraft parent's requirement (AutoReq writes no system row for it then)
+    var _rqAc = { k: '', merge: null };
+    function acMerge() {
+        var dc = root.SLDataChange, G = dc && dc.gen ? dc.gen() : -1, k = String(G);
+        if (_rqAc.k === k && G !== -1 && _rqAc.merge) return _rqAc.merge;
+        var AR = g('AutoReq'); var m = AR ? safe(function () { return AR.generate({ fha: true }, 'ac'); }, null) : null;
+        _rqAc = { k: k, merge: m }; return m;
+    }
+    // the requirement an item row of this type traces to when its system has none: the one the PASA flowed into this system
+    // for a traced aircraft failure condition, else that failure condition's aircraft requirement (in the register, or the
+    // one AutoReq would write)
+    function acParentFor(sy, gr, type) {
+        var RT = root.SLReqTrace; if (!RT) return null;
+        var fl = flowedIn(sy, gr).filter(function (r) { return RT.typeOf(r) === type; })[0];
+        if (fl) return { r: fl, cand: fl, state: 'in', type: type, at: 'system', on: true, flowed: true };
+        var fcs = acRowsTraced(gr).map(function (a) { return S(a.fcId); });
+        var isFc = function (c) { return c && c.reqSource && /^fha-/.test(S(c.reqSource.generator)) && c.reqSource.context && fcs.indexOf(S(c.reqSource.context.fcId)) >= 0 && RT.typeOf(c) === type; };
+        var st = arr(g('acReqData')).filter(function (r) { return r && !r.deleted && isFc(r); })[0];
+        if (st) return { r: st, cand: st, state: 'in', type: type, at: 'aircraft', on: true };
+        var m = acMerge(), c = m ? arr(m.isNew).filter(isFc)[0] : null;
+        return c ? { r: c, cand: c, state: 'new', type: type, at: 'aircraft', on: true } : null;
+    }
     function stored(sy, sourceId) { return arr(sy.req).filter(function (r) { return r && r.reqSource && S(r.reqSource.sourceId) === S(sourceId) && !r.deleted; })[0] || null; }
     // the requirement levels of one system function, and what each requirement becomes at them: the system row (ticked
     // "systems", or nothing decided yet) and, ticked "items", the rows flowed down to each item in the tree
@@ -203,6 +227,7 @@
         });
         // the system row an item row is traced to: the one of its type written from the system FHA, else the first of its type
         mine.forEach(function (x) { if (x.at !== 'item') return; var ps = mine.filter(function (y) { return y.at === 'system' && y.type === x.type; }); x.parent = ps.filter(function (y) { return /^fha-/.test(S(y.cand.reqSource.generator)); })[0] || ps[0] || null; });
+        mine.forEach(function (x) { if (x.at === 'item' && !x.parent) x.parent = acParentFor(sy, gr, x.type); });
         var o = RT.TYPES.map(function (t) { return t.id; });
         return mine.sort(function (a, b) { return (o.indexOf(a.type) - o.indexOf(b.type)) || ((a.at === 'item') - (b.at === 'item')); });
     }
@@ -509,7 +534,12 @@
         mine().forEach(function (gr) { reqsFor(sy, gr).forEach(function (x) { if (!x.on) return; keep.push(S(x.cand.reqSource.sourceId)); if (x.at === 'item' && x.parent) kids.push(x); }); });
         var sub = { scope: m.scope || ('sys-' + sy.id), isNew: arr(m.isNew).filter(function (c) { return keep.indexOf(S(c.reqSource.sourceId)) >= 0; }), isUpdated: arr(m.isUpdated).filter(function (u) { return keep.indexOf(S(u.next.reqSource.sourceId)) >= 0; }), unchanged: [], orphaned: [], migrations: [], migrationUnresolved: [] };
         try { if (sub.isNew.length || sub.isUpdated.length) AR.applyMerge(sub, { acceptNew: true, acceptUpdates: true, acceptOrphanRemoval: false }); } catch (e) { return msg('Not added: ' + (e && e.message || e)); }
-        kids.forEach(function (x) { var c = stored(sy, x.cand.reqSource.sourceId), p = stored(sy, x.parent.cand.reqSource.sourceId); if (c && p) c.parentReqId = S(p.internalId); });
+        kids.forEach(function (x) {
+            var c = stored(sy, x.cand.reqSource.sourceId), sid = S(x.parent.cand.reqSource.sourceId);
+            // the parent is a system row, or (1 Dec 2026) the aircraft requirement once it is in the aircraft register
+            var p = x.parent.at === 'aircraft' ? arr(g('acReqData')).filter(function (r) { return r && !r.deleted && r.reqSource && S(r.reqSource.sourceId) === sid; })[0] : stored(sy, sid);
+            if (c && p) c.parentReqId = S(p.internalId);
+        });
         _rq.k = ''; RT.ensureIds(); RT.syncLevels();
         if (!again && mine().some(function (gr) { return reqsFor(sy, gr).some(function (x) { return x.on && x.state !== 'in'; }); })) return acceptReqs(key, true, fcId, before);
         var left = mine().reduce(function (a, gr) { return a + waitingFor(sy, gr); }, 0);

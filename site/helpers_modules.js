@@ -1,3 +1,4 @@
+// 1 Dec 2026 (v3.78): the AutoReq preview shows "Found, not written" (a missing aircraft parent, a system rated above its parent, a sentence that is already a requirement). See tests/regression_no_duplicate_reqs_20261201.test.js
 // 13 Sep 2026 (R19 hygiene): store writers announce their own writes with scheduleAutosave; see tests/regression_writers_announce.test.js
 // 10 Nov 2026 (storage full, local_store.js): _writeAutosave and _writeLastGood keep the project in IndexedDB only (the small meta stays in localStorage, written through SLLocalStore.setItem so it never throws); the backend client keeps its sign-in token through SLLocalStore.authStorage; _initSupabaseClient builds no client in Files only or with no database address.
 // 10 Nov 2026: getNodeColors(d, dark) takes the theme as an optional second argument, so a picture of a tree drawn for Word or print (light) while the page is dark gets the canvas's light colors (cma_claims.js, the CMA report). Without it, the page's theme as before.
@@ -12496,6 +12497,12 @@ function autoReqPreview(){
             + `<div><strong>${esc(mv.traceId)}</strong> &middot; ${esc(AutoReq.bucketLabel(mv.from))} &rarr; <strong>${esc(AutoReq.bucketLabel(mv.to))}</strong></div>`
             + `<div style="font-size:0.85em; margin-top:4px;">${esc(String(mv.text).slice(0, 220))}</div>`
             + costLine + `</div>`;
+    });
+    // 1 Dec 2026: what was found and not written (a missing aircraft parent, a system rated above its parent, a sentence
+    // that is already a requirement). Nothing to accept here: each one is fixed in the FHA or the trace.
+    const FKIND = { 'no-parent': 'No aircraft parent', 'above-parent': 'More severe than its parent', 'duplicate': 'Already a requirement' };
+    html += sectionHtml('Found, not written', merge.findings || [], f => {
+        return `<div class="ar-preview-item ar-finding" data-kind="${esc(f.kind)}" style="border-left:3px solid #b45309;"><div><strong>${esc(FKIND[f.kind] || f.kind)}</strong>${f.fcId ? ' &middot; ' + esc(f.fcId) : ''}</div><div style="font-size:0.85em; margin-top:4px;">${esc(f.text)}</div></div>`;
     });
     if((merge.migrationUnresolved || []).length){
         html += `<p style="color:#b45309; font-size:0.85em; margin-top:8px;">${merge.migrationUnresolved.length} requirement(s) could not be re-filed — see the orphan list.</p>`;

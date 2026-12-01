@@ -126,7 +126,12 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
             U.level('dal', 'item', out.fn); U.level('dal', 'system', out.fn);
             out.fnOverride = JSON.stringify(RT.pssaLevels('dal', 'sys-eps', out.fn).levels) === '["system","item"]' && RT.pssaLevels('dal', 'sys-eps', out.fn).from === 'function';
             U.levelReset('dal', out.fn); U.level('dal', 'system'); out.fnReset = RT.pssaLevels('dal', 'sys-eps', out.fn).from === 'system';
-            out.itemsOn = A.reqsFor(sy, gr).filter(x => x.type === 'prob' && x.at === 'item').length >= 2 && A.reqsFor(sy, gr).filter(x => x.type === 'prob' && x.at === 'item').every(x => x.on && x.parent && x.parent.at === 'system');
+            out.itemsOn = A.reqsFor(sy, gr).filter(x => x.type === 'prob' && x.at === 'item').length >= 2 && A.reqsFor(sy, gr).filter(x => x.type === 'prob' && x.at === 'item').every(x => x.on && x.parent && (x.parent.at === 'system' || x.parent.at === 'aircraft'));
+            // 1 Dec 2026 (no duplicate requirements): FC-EPS01 (Catastrophic) is covered by its aircraft parent FC-26
+            // (Catastrophic), so AutoReq writes no system probability row for it; the item rows trace to FC-26's aircraft
+            // requirement (not in the register yet here: the one AutoReq would write)
+            out.itemsOnAc = A.reqsFor(sy, gr).filter(x => x.type === 'prob' && x.at === 'item').every(x => x.on && x.parent && x.parent.at === 'aircraft' && x.parent.state === 'new' && x.parent.cand.reqSource.context.fcId === 'FC-26')
+                && !A.reqsFor(sy, gr).some(x => x.type === 'prob' && x.at === 'system');
             out.dalItemsOff = A.reqsFor(sy, gr).filter(x => x.type === 'dal' && x.at === 'item').every(x => !x.on);
             R.setTab('sys:sys-eps::fn:' + out.fn); await wait(800);
             t0 = performance.now(); R.render(); out.msFn = performance.now() - t0;
@@ -173,6 +178,10 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
             const rq = sec2.find(b => b.k === 'table' && b.name === 'req-FC-EPS01'), pth = sec2.find(b => b.k === 'table' && b.name === 'path-FC-EPS01');
             out.reqRows = rq ? rq.rows : []; out.pathRows = pth ? pth.rows : [];
             // into the register: the item rows traced to their system row
+            // the aircraft requirement for FC-26 goes in the aircraft register (the PASA's job), then the item rows trace to it
+            { const m = AutoReq.generate({ fha: true }, 'ac'); const c = m.isNew.filter(c => c.reqSource.generator === 'fha-prob' && c.reqSource.context.fcId === 'FC-26');
+              AutoReq.applyMerge({ scope: 'ac', isNew: c, isUpdated: [], unchanged: [], orphaned: [], migrations: [], migrationUnresolved: [] }, { acceptNew: true, acceptUpdates: false, acceptOrphanRemoval: false });
+              out.acParent = c.length === 1 && c[0].internalId != null ? String(c[0].internalId) : null; if (window.SLDataChange && SLDataChange.bump) SLDataChange.bump(); }
             U.acceptReqs(out.fn); await wait(300);
             const after = A.reqsFor(sy, gr).filter(x => x.on);
             out.accepted = after.map(x => ({ at: x.at, type: x.type, state: x.state, id: x.r.id, lvl: x.r.level, parent: x.r.parentReqId, pIid: x.parent ? String(x.parent.r.internalId) : null }));
@@ -206,8 +215,9 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
         console.log('\n[L] levels');
         check('L1 the PASA\'s systems tick shows for the system; the system ticks systems and items together, another system keeps the PASA\'s', r.fromPasa && r.lvl);
         check('L2 a function overrides the system\'s levels and goes back to them when reset', r.fnOverride && r.fnReset);
-        check('L3 item rows are taken only when items are ticked; each is traced to the system row of its type', r.itemsOffBefore && r.itemsOn && r.dalItemsOff);
-        check('L4 into the register: the system row at L2, the item rows at L3 with parentReqId set to the system row', r.accepted.length >= 3 && r.accepted.every(x => x.state === 'in' && x.id) && r.accepted.every(x => x.at === 'item' || x.lvl === 'L2') && r.accepted.filter(x => x.at === 'item').length >= 2 && r.accepted.filter(x => x.at === 'item').every(x => x.lvl === 'L3' && (x.pIid == null || x.parent === x.pIid)) && r.accepted.filter(x => x.at === 'item' && x.type === 'prob').every(x => x.parent && x.parent === x.pIid), JSON.stringify(r.accepted.filter(x => !(x.state === 'in' && x.id && (x.at === 'item' ? x.lvl === 'L3' && (x.pIid == null || x.parent === x.pIid) : x.lvl === 'L2'))).slice(0, 4)));
+        check('L3 item rows are taken only when items are ticked; each is traced to the system row of its type, or (1 Dec 2026) to the aircraft requirement when the system has none', r.itemsOffBefore && r.itemsOn && r.dalItemsOff);
+        check('L3b FC-EPS01 has no system probability row (its aircraft parent FC-26 is as severe); its item rows trace to FC-26\'s aircraft requirement', r.itemsOnAc);
+        check('L4 into the register: the system row at L2, the item rows at L3 with parentReqId set to the system row', r.accepted.length >= 3 && r.accepted.every(x => x.state === 'in' && x.id) && r.accepted.every(x => x.at === 'item' || x.lvl === 'L2') && r.accepted.filter(x => x.at === 'item').length >= 2 && r.accepted.filter(x => x.at === 'item').every(x => x.lvl === 'L3' && (x.pIid == null || x.parent === x.pIid)) && r.accepted.filter(x => x.at === 'item' && x.type === 'prob').every(x => x.parent && x.parent === x.pIid && x.parent === r.acParent), JSON.stringify(r.accepted.filter(x => !(x.state === 'in' && x.id && (x.at === 'item' ? x.lvl === 'L3' && (x.pIid == null || x.parent === x.pIid) : x.lvl === 'L2'))).slice(0, 4)));
         check('L5 the appendix lists each item row under its system row', r.reqRowsAfter.some(x => x['Written at'] === 'Item' && /^↳ REQ-/.test(x.ID)) && r.reqRowsAfter.some(x => x['Written at'] === 'System'), JSON.stringify(r.reqRowsAfter.map(x => x.ID + ' ' + x['Written at']).slice(0, 8)));
 
         console.log('\n[V] speed');
