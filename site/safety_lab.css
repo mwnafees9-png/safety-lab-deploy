@@ -6098,3 +6098,18 @@ tr.sl-row-flash > td { background: rgba(255, 210, 80, .28) !important; transitio
 .sl-find-scope { flex-basis: 100%; font-size: 11.5px; }
 mark.sl-find-hit { background: #FFE27A; color: inherit; border-radius: 2px; padding: 0 1px; }
 tr.sl-find-row > td { box-shadow: inset 0 0 0 9999px rgba(255, 226, 122, .18); }
+
+/* 2 Dec 2026 (Waqas: "why has this gotten so thick", "appearance needs to be premium"): the fault tree picker row.
+   It grew to 54px because the two later buttons had no nowrap and shrank until their words wrapped onto three lines,
+   and the row stretched every control to match. Now one 36px line: the picker takes the room, every button keeps its
+   words on one line, the home's + New is the one filled button and the other two are quiet outline buttons. */
+.fta-tree-pick-host { align-items: center; flex-wrap: nowrap; }
+.fta-tree-pick-host > select, .fta-tree-pick-host > button { height: 36px; box-sizing: border-box; margin: 0; }
+#fta-tree-pick { min-width: 240px; padding: 0 10px; }
+.fta-tree-pick-host > button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; white-space: nowrap;
+    padding: 0 14px; font-size: 13px; font-weight: 600; line-height: 1; border-radius: var(--r-sm, 6px); }
+#fta-tree-new { background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-purple) 100%) !important; color: #FFFFFF !important; border: 1px solid transparent !important; }
+#fta-tree-new:hover:not(:disabled) { filter: brightness(1.06); }
+#fta-tree-integrated, #fta-tree-exchange, #fta-tree-delete, #fta-tree-promote { background: var(--color-surface-1) !important; background-image: none !important;
+    color: var(--color-text-primary) !important; border: 1px solid var(--color-border-hair) !important; box-shadow: none !important; }
+#fta-tree-integrated:hover, #fta-tree-exchange:hover, #fta-tree-delete:hover, #fta-tree-promote:hover { background: var(--color-surface-2) !important; }

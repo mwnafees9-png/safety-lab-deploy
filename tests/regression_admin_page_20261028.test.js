@@ -111,8 +111,9 @@ function read(p) {
       await pg.goto('http://127.0.0.1:' + srv.address().port + '/?ai=1'); await new Promise(r => setTimeout(r, 3500));
       await pg.evaluate(() => { const g = document.getElementById('sl-auth-gate'); if (g) g.remove(); document.documentElement.classList.remove('sl-auth-gate-blocked'); document.querySelectorAll('.modal-overlay.show').forEach(m => { m.classList.remove('show'); m.style.display = 'none'; }); });
       await pg.evaluate(async () => { await loadSampleProject(); }); await new Promise(r => setTimeout(r, 3000));
-      const tabs = await pg.evaluate(() => { SLNavAreas.open('admin'); return Array.from(document.querySelectorAll('#sl-areabar a, #sl-areabar button')).map(x => x.textContent.trim()); });
-      check('[D] the Admin section shows its three pages as tabs', JSON.stringify(tabs) === JSON.stringify(['Connections', 'Workspaces and locks', 'Seats and license']), JSON.stringify(tabs));
+      // 2 Dec 2026: the section's pages are the options of its dropdown (nav_areas.js 2.5)
+      const tabs = await pg.evaluate(() => { SLNavAreas.open('admin'); return Array.from(document.querySelectorAll('#sl-areabar .sl-ab-opt')).map(x => x.textContent.trim()); });
+      check('[D] the Admin section shows its three pages in its dropdown', JSON.stringify(tabs) === JSON.stringify(['Connections', 'Workspaces and locks', 'Seats and license']), JSON.stringify(tabs));
       const reqTabs = await pg.evaluate(() => { SLNavAreas.open('req'); return Array.from(document.querySelectorAll('#sl-areabar a, #sl-areabar button')).map(x => x.textContent.trim()); });
       check('[D] Requirements no longer lists Connections', reqTabs.length > 3 && reqTabs.indexOf('Connections') < 0, JSON.stringify(reqTabs));
       const vis = () => pg.evaluate(() => ['view-conn', 'view-admin-ws', 'view-admin-lic', 'view-dashboard'].map(id => { const e = document.getElementById(id); return e && e.style.display !== 'none' ? 1 : 0; }).join(''));

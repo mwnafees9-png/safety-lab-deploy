@@ -1,3 +1,4 @@
+// nav_areas.js v2.5 (2 Dec 2026): the section's pages are one dropdown, a page's own row of sub-pages folded into it (Waqas: "drop downs for those top level lists").
 // ============================================================================
 // nav_areas.js v1.7 (8 Nov 2026): the CAD Model page is a row of its own under Plan and basis, next to Flight Phases
 // (it was a pill of the ZSA area; the ZSA, PRA, routing, physical hazards and MSG-3 zonal pages link to it).
@@ -50,7 +51,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '2.4';   // 2.4 24 Nov 2026: the Interdependence, MAC and CoFFE Autopilots' link (snav-apx) in the PASA section; interdep, coffe and mac belong to it   // 1.9 10 Nov 2026: the system's SSA link opens its SSA Autopilot (ssa_autopilot.js);   // 1.8 10 Nov 2026: interdependence and CoFFE live in the PASA Autopilot; MAC, MF&MS and resources beside the fault trees (cascading effects too, its link staying in Common cause); the system PSSA tab is the PSSA Autopilot
+    var VERSION = '2.5';   // 2.5 2 Dec 2026: the section's pages, and a page's own row of sub-pages, as one dropdown (the rows stay, hidden)   // 2.4 24 Nov 2026: the Interdependence, MAC and CoFFE Autopilots' link (snav-apx) in the PASA section; interdep, coffe and mac belong to it   // 1.9 10 Nov 2026: the system's SSA link opens its SSA Autopilot (ssa_autopilot.js);   // 1.8 10 Nov 2026: interdependence and CoFFE live in the PASA Autopilot; MAC, MF&MS and resources beside the fault trees (cascading effects too, its link staying in Common cause); the system PSSA tab is the PSSA Autopilot
     // A section: key, label, icon, scope ('aircraft' | 'system' | 'foot'), items (menu link ids, or a group
     // { group, label, ids }), and pages: every page (switchTab id) that belongs to it, with the link that stands
     // for it in the bar (a page that has no link of its own, such as the AFHA's Functions tab, lights its area's link).
@@ -281,7 +282,8 @@
         });
         // the bar above the page
         var bar = document.createElement('div'); bar.id = 'sl-areabar'; bar.className = 'sl-areabar'; bar.setAttribute('role', 'navigation'); bar.setAttribute('aria-label', 'Pages of this section');
-        bar.innerHTML = '<div class="sl-ab-crumb"></div><div class="sl-ab-row" id="sl-ab-row1"></div><div class="sl-ab-row sl-ab-sub" id="sl-ab-row2"></div>';
+        bar.innerHTML = '<div class="sl-ab-crumb"></div><div class="sl-ab-pick" id="sl-ab-pick"></div><div class="sl-ab-row" id="sl-ab-row1"></div><div class="sl-ab-row sl-ab-sub" id="sl-ab-row2"></div>';
+        _pickWire(bar.querySelector('.sl-ab-pick'));
         anchor.parentNode.insertBefore(bar, anchor);
         _el('sl-scope-pick').addEventListener('change', function (e) { pickScope(e.target.value); });
         _indexPages();
@@ -312,7 +314,7 @@
     function _fill(a, cur) {
         var pool = _el('sl-nav-pool'), r1 = _el('sl-ab-row1'), r2 = _el('sl-ab-row2'), bar = _el('sl-areabar');
         if (!pool || !r1) return;
-        if (!a) { _rowIs(r1, []); _rowIs(r2, []); _cls(bar, 'sl-ab-off', true); return; }
+        if (!a) { _rowIs(r1, []); _rowIs(r2, []); _cls(bar, 'sl-ab-off', true); _menu(null); return; }
         var _w = _where(cur), link = _w ? _w.link : null, openGroup = null, want1 = [], want2 = [];
         a.items.forEach(function (it) {
             if (typeof it === 'string') { var x = _el(it); if (x) { want1.push(x); _cls(x, 'sl-ab-on', it === link); } return; }
@@ -331,7 +333,92 @@
         var crumb = bar.querySelector('.sl-ab-crumb'), text = (where ? where + ' · ' : '') + a.label;
         if (crumb.textContent !== text) crumb.textContent = text;
         _cls(bar, 'sl-ab-off', false);
+        _menu(a, cur);
     }
+
+    // ---- the section's pages as one dropdown (2 Dec 2026) ---------------------------------------------
+    // Waqas, 2 Dec 2026: "drop downs for those top level lists" (the AFHA step dropdown, the same everywhere), "make sure
+    // everything that is created is lined up and not overly thick", "appearance needs to be premium". The rows above stay
+    // in the page, hidden, so every link keeps its handler, gate and id; the menu lists what they hold and clicks the one
+    // picked. A page with its own row of sub-pages (the AFHA steps, the Prove pages, the fault tree tools, the ZSA pages,
+    // a system's SFHA tabs, the pages beside the PASA's fault trees) has that row folded into the same menu, under the
+    // page's name, and the row itself is hidden: one control per section.
+    var SUBNAV = [':scope > .prove-tabbar', ':scope > .sys-workspace-nav:not(#ws-pssa-subnav)', ':scope > [data-pasa-beside]'];
+    function _label(el) { var l = el && el.querySelector && el.querySelector('.asb-lbl'); return String((l ? l.textContent : (el && el.textContent)) || '').replace(/\s+/g, ' ').replace(/^[☀-➿️\s]+/, '').replace(/\s*▾$/, '').trim(); }
+    function _subnavs(cur) {
+        var v = _el(cur === 'sys-workspace' ? 'view-sys-workspace' : 'view-' + cur); if (!v) return [];
+        var rows = [];
+        SUBNAV.forEach(function (sel) { Array.prototype.forEach.call(v.querySelectorAll(sel), function (r) { if (r.style.display === 'none' || rows.indexOf(r) >= 0) return; rows.push(r); }); });
+        return rows;
+    }
+    function _subItems(row) {
+        return Array.prototype.filter.call(row.querySelectorAll('button, [role="tab"]'), function (b) {
+            if (b.disabled || b.hidden || b.style.display === 'none') return false;
+            try { if (root.getComputedStyle && root.getComputedStyle(b).display === 'none') return false; } catch (_) {}
+            return true;
+        }).map(function (b) { return { el: b, label: _label(b), on: b.classList.contains('active') || b.getAttribute('aria-selected') === 'true' }; });
+    }
+    var _pickSig = '', _pickItems = [];
+    function _menu(a, cur) {
+        var host = _el('sl-ab-pick'); if (!host) return;
+        if (!a) { if (host.innerHTML) host.innerHTML = ''; _pickSig = ''; return; }
+        var r1 = _el('sl-ab-row1'), entries = [], flat = [];
+        var add = function (it) { it.i = flat.length; flat.push(it); return it; };
+        var subs = _subnavs(cur || _cur()), subRows = [];
+        subs.forEach(function (r) { _cls(r, 'sl-ab-merged', true); var its = _subItems(r); if (its.length) subRows.push(its); });
+        var subFlat = []; subRows.forEach(function (its) { its.forEach(function (x) { if (!subFlat.some(function (y) { return y.label.toLowerCase() === x.label.toLowerCase(); })) subFlat.push(x); }); });
+        if (subFlat.length && !subFlat.some(function (x) { return x.on; })) subFlat[0].on = true;
+        var tops = Array.prototype.filter.call(r1 ? r1.children : [], function (x) { return x.style.display !== 'none'; });
+        tops.forEach(function (x) {
+            var on = x.classList.contains('sl-ab-on');
+            if (x.classList.contains('sl-ab-grp')) {
+                var g = null; a.items.forEach(function (it) { if (typeof it !== 'string' && it.group === x.getAttribute('data-group')) g = it; });
+                var its = g ? g.ids.map(_el).filter(_shown).map(function (e) { return add({ el: e, label: _label(e), on: e.classList.contains('sl-ab-on') }); }) : [];
+                if (its.length) entries.push({ head: _label(x), items: its });
+                return;
+            }
+            if ((on || tops.length === 1) && subFlat.length) {
+                var its2 = subFlat.map(function (y) { return add({ el: y.el, label: y.label, on: y.on }); });
+                if (tops.length > 1) entries.push({ head: _label(x), items: its2 }); else its2.forEach(function (y) { entries.push(y); });
+                return;
+            }
+            entries.push(add({ el: x, label: _label(x), on: on }));
+        });
+        var cads = []; subs.forEach(function (r) { Array.prototype.forEach.call(r.querySelectorAll('a[data-cad-link], a.prove-tab-cad'), function (l) { cads.push(l); }); });
+        var curItem = flat.filter(function (x) { return x.on; })[0] || null;
+        var row = function (x) { return '<div class="sl-ab-opt' + (x.on ? ' on' : '') + '" role="option" tabindex="-1" aria-selected="' + (x.on ? 'true' : 'false') + '" data-i="' + x.i + '">' + _esc(x.label) + '</div>'; };
+        var list = entries.map(function (e) { return e.head ? '<div class="sl-ab-head" role="presentation">' + _esc(e.head) + '</div>' + e.items.map(row).join('') : row(e); }).join('');
+        // a section of one page with no row of its own: the name beside it says it all
+        var sig = flat.length < 2 ? 'none' : (curItem ? curItem.label : '') + '|' + list + '|' + cads.length;
+        _pickItems = flat;
+        if (sig === _pickSig) return;
+        _pickSig = sig;
+        if (flat.length < 2) { host.innerHTML = ''; return; }
+        host.innerHTML = '<button type="button" class="sl-ab-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Page in this section"><span class="sl-ab-cur">' + _esc(curItem ? curItem.label : 'Choose a page') + '</span><span class="sl-ab-chev" aria-hidden="true"></span></button>' +
+            '<div class="sl-ab-list" role="listbox" aria-label="Pages in this section">' + list + '</div>';
+        cads.forEach(function (l) { var c = l.cloneNode(true); c.className = 'sl-ab-link'; c.removeAttribute('style'); c.addEventListener('click', function (e) { e.preventDefault(); l.click(); }); host.appendChild(c); });
+    }
+    function _pickOpen(host, open) {
+        var btn = host.querySelector('.sl-ab-btn'); if (!btn) return;
+        _cls(host, 'open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) { var on = host.querySelector('.sl-ab-opt.on') || host.querySelector('.sl-ab-opt'); if (on) { on.focus(); try { on.scrollIntoView({ block: 'nearest' }); } catch (_) {} } }
+    }
+    function _pickGo(i) { var x = _pickItems[i]; if (!x || !x.el) return; try { x.el.click(); } catch (_) {} setTimeout(function () { _pickSig = ''; sync(); }, 0); }
+    function _pickWire(host) {
+        if (!host || host._wired) return; host._wired = true;
+        host.addEventListener('click', function (e) {
+            var o = e.target.closest('.sl-ab-opt'); if (o) { _pickOpen(host, false); _pickGo(+o.getAttribute('data-i')); return; }
+            if (e.target.closest('.sl-ab-btn')) _pickOpen(host, !host.classList.contains('open'));
+        });
+        host.addEventListener('keydown', function (e) {
+            var opts = Array.prototype.slice.call(host.querySelectorAll('.sl-ab-opt')), i = opts.indexOf(document.activeElement);
+            if (e.key === 'Escape') { _pickOpen(host, false); var b = host.querySelector('.sl-ab-btn'); if (b) b.focus(); return; }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!host.classList.contains('open')) { _pickOpen(host, true); return; } var n = opts[Math.max(0, Math.min(opts.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; if (n) n.focus(); return; }
+            if ((e.key === 'Enter' || e.key === ' ') && i >= 0) { e.preventDefault(); _pickOpen(host, false); _pickGo(+opts[i].getAttribute('data-i')); }
+        });
+        document.addEventListener('click', function (e) { if (host.classList.contains('open') && !host.contains(e.target)) _pickOpen(host, false); });
+    }
+
     function _sysName(id) { var s = _systems().find(function (x) { return x && String(x.id) === String(id); }); return s ? (s.name || s.id) : ''; }
 
     // ---- keeping everything in step with the page on screen --------------------------------------
@@ -415,9 +502,27 @@
             '.asb-scope select option{color:#101216;background:#FFFFFF}',
             '.asb-sep{height:1px;background:var(--color-border-hair);margin:8px 6px}',
             'body.nav-sidebar.nav-rail .asb-scope{display:none}',
-            '.sl-areabar{margin:0 0 14px;padding:0 0 2px;border-bottom:1px solid var(--color-border-thin)}',
+            '.sl-areabar{display:flex;align-items:center;gap:12px;min-height:36px;margin:0 0 16px;padding:0 0 12px;border-bottom:1px solid var(--color-border-thin)}',
+            '#sl-areabar .sl-ab-row{display:none !important}',
+            '.sl-ab-merged,.sl-ab-merged + .sl-pm{display:none !important}',
+            '.sl-ab-pick{position:relative;display:inline-flex;align-items:center;gap:12px}',
+            '.sl-ab-btn{display:inline-flex;align-items:center;justify-content:space-between;gap:12px;height:36px;min-width:280px;max-width:520px;padding:0 12px 0 14px;font:inherit;font-size:13.5px;font-weight:600;line-height:1;color:var(--color-text-primary) !important;background:var(--color-surface-1) !important;background-image:none !important;border:1px solid var(--color-border-hair) !important;border-radius:8px !important;box-shadow:0 1px 2px rgba(16,18,22,.05) !important;cursor:pointer;white-space:nowrap;text-transform:none;letter-spacing:normal}',
+            '.sl-ab-btn:hover,.sl-ab-pick.open .sl-ab-btn{border-color:var(--color-accent) !important}',
+            '.sl-ab-btn:focus-visible,.sl-ab-opt:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}',
+            '.sl-ab-cur{overflow:hidden;text-overflow:ellipsis}',
+            '.sl-ab-chev{flex:none;width:7px;height:7px;margin-top:-3px;border-right:2px solid var(--color-text-secondary);border-bottom:2px solid var(--color-text-secondary);transform:rotate(45deg);transition:transform .12s}',
+            '.sl-ab-pick.open .sl-ab-chev{transform:rotate(225deg);margin-top:3px}',
+            '.sl-ab-list{display:none;position:absolute;top:42px;left:0;z-index:60;min-width:100%;max-width:520px;max-height:min(440px,70vh);overflow:auto;padding:6px;background:var(--color-surface-1);border:1px solid var(--color-border-hair);border-radius:10px;box-shadow:0 12px 32px rgba(16,18,22,.14),0 2px 6px rgba(16,18,22,.06)}',
+            '.sl-ab-pick.open .sl-ab-list{display:block}',
+            '.sl-ab-head{padding:10px 10px 4px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-tertiary)}',
+            '.sl-ab-opt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:6px;font-size:13.5px;line-height:1.3;color:var(--color-text-primary);cursor:pointer;white-space:nowrap}',
+            '.sl-ab-opt:hover{background:var(--color-surface-2)}',
+            '.sl-ab-opt.on{background:var(--color-accent-soft);color:var(--color-accent);font-weight:600}',
+            '.sl-ab-opt.on::after{content:"";flex:none;width:4px;height:9px;margin-right:4px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}',
+            '.sl-ab-link{font-size:12.5px;color:var(--color-accent);text-decoration:none;white-space:nowrap}',
+            '.sl-ab-link:hover{text-decoration:underline}',
             '.sl-areabar.sl-ab-off{display:none}',
-            '.sl-ab-crumb{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--color-text-primary);margin:0 0 6px}',
+            '.sl-ab-crumb{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-secondary);margin:0;white-space:nowrap}',
             '.sl-ab-row{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}',
             '.sl-ab-sub{padding-left:12px;border-left:2px solid var(--color-border-thin)}',
             // the menu's links keep the sidebar's skin rules (some with !important); in the bar they are tabs on a light page
@@ -473,7 +578,8 @@
         });
     }
 
-    var api = { VERSION: VERSION, AREAS: AREAS, PINS: PINS, areaOf: areaOf, sync: sync, open: open, scope: scope, pickScope: pickScope, goto: goto, _build: build };
+    function menu() { _pickSig = ''; try { sync(); } catch (_) {} }
+    var api = { VERSION: VERSION, AREAS: AREAS, PINS: PINS, areaOf: areaOf, sync: sync, open: open, scope: scope, pickScope: pickScope, goto: goto, menu: menu, _build: build };
     try { root.SLNavAreas = api; } catch (_) {}
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

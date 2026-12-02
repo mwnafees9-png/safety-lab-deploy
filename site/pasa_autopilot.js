@@ -1106,6 +1106,7 @@
             var wrap = document.createElement('div'); wrap.innerHTML = besideBar(b.id);
             var bar = wrap.firstChild; if (head && head.nextSibling) v.insertBefore(bar, head.nextSibling); else v.insertBefore(bar, v.firstChild);
         });
+        try { if (root.SLNavAreas && typeof root.SLNavAreas.menu === 'function') root.SLNavAreas.menu(); } catch (_) {}   // 2 Dec 2026: the section dropdown lists these
     }
     (function wrapNav(tries) {
         if (typeof root.switchTab !== 'function') { if (tries > 0) setTimeout(function () { wrapNav(tries - 1); }, 100); return; }

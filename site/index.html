@@ -27,7 +27,7 @@
     <!-- Phase 53.8 — cache-busting query string. Chrome caches file:// resources
          aggressively even with DevTools "Disable cache" on; bumping this string
          forces a re-fetch. Update the number when CSS/JS changes need to land. -->
-    <link rel="stylesheet" href="safety_lab.css?v=65.82">
+    <link rel="stylesheet" href="safety_lab.css?v=65.83">
     <!-- Phase 56.30 — Boot splash. Hides the app shell behind a brand-mark
          overlay until auth_gate.js (or safety_lab.js, for already-signed-in
          users) calls window.__slDismissBootSplash(). Prevents the app from
@@ -4665,10 +4665,10 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="tree_homes.js?v=1.2" defer></script>
     <!-- 24 Oct 2026: verify_sync.js (SLVerifySync): every top-down tree gets its verification tree, kept in step with it; removed branches and deleted trees are asked about. After tree_homes.js. -->
     <script src="verify_sync.js?v=1.2" defer></script>
-    <script src="prove_tabs.js?v=1.9" defer></script>
+    <script src="prove_tabs.js?v=1.10" defer></script>
     <!-- 24 Oct 2026: nav_areas.js (SLNavAreas) lays the left menu out the way Sys Lab does: a Working on picker, sections, and each section's pages as tabs above the page. After support_modules.js, helpers_modules.js, program_plan.js and prove_tabs.js. -->
     <script src="level_view.js?v=1.2" defer></script>
-    <script src="nav_areas.js?v=2.4" defer></script>
+    <script src="nav_areas.js?v=2.5" defer></script>
     <script src="fta_tree_picker.js?v=1.6" defer></script>
     <!-- 25 Aug 2026 — the way back from a golden-thread jump (reviewer: "to go
          back you have to click on the golden thread"). Wraps _gtvShowEco /
@@ -4725,7 +4725,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="apx_mac.js?v=1.4" defer></script>
     <script src="apx_coffe.js?v=1.9" defer></script>
     <script src="apx_bridge.js?v=1.9" defer></script>
-    <script src="pasa_autopilot.js?v=2.8" defer></script>
+    <script src="pasa_autopilot.js?v=2.9" defer></script>
     <!-- 26 Nov 2026: apx_trees.js (SLApxTrees): a PASA tree with nothing built under its top gets its layers from what the CoFFE (or, without one, the MAC) Autopilot sent: the CoFFE gate, one AND per combination, the system FHA lines as shared nodes with their resource failures; it stops there (ARP4761A Figure Q.4-1). A system tree gets its change-over layer. Generated nodes change only through the Autopilot; a baselined area waits for a PR. After fc_auto_trees.js, apx_bridge.js, pasa_autopilot.js and fta_canvas_edit.js. -->
     <script src="apx_trees.js?v=1.0" defer></script>
     <script src="pssa_autopilot.js?v=2.5" defer></script>

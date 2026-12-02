@@ -93,7 +93,7 @@ function load() { const G = {}; vm.runInNewContext(SRC, { globalThis: G, Math, N
                 const bar = document.querySelector('#view-zsa > .prove-tabbar'), box = bar && bar.nextElementSibling;
                 const sel = box && box.querySelector('select.sl-pm-sel');
                 return { hidden: !!bar && getComputedStyle(bar).display === 'none', menu: !!sel, label: box && box.querySelector('.sl-pm-l') ? box.querySelector('.sl-pm-l').textContent : '',
-                    opts: sel ? [...sel.options].map(o => o.text) : [], chosen: sel ? sel.options[sel.selectedIndex].text : '', cad: !!(box && box.querySelector('[data-cad-link]') && box.querySelector('[data-cad-link]').offsetParent),
+                    opts: sel ? [...sel.options].map(o => o.text) : [], chosen: sel ? sel.options[sel.selectedIndex].text : '', cad: !!(document.querySelector('#sl-areabar [data-cad-link]') && document.querySelector('#sl-areabar [data-cad-link]').offsetParent),   // 2 Dec 2026: the ZSA pages are in the section dropdown (nav_areas.js 2.5), the CAD link beside it
                     tabs: bar ? bar.querySelectorAll('[data-prove-tab]').length : 0 };
             });
             check('E1 the ZSA tabs are one drop-down, labeled; the row is hidden', E1.hidden && E1.menu && E1.label === 'ZSA' && E1.opts.length === E1.tabs && E1.tabs > 3, JSON.stringify(E1));

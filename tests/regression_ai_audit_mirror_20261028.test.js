@@ -30,7 +30,8 @@ const MUTATIONS = {
   clean:  ['site/ai_audit.js', "        var cleaned = _dropMirrorEdits(row);", "        var cleaned = 0;"],
   audit:  ['site/change_ack.js', "LAYOUT_FIELDS[k] || AUDIT_FIELDS[k] || ", "LAYOUT_FIELDS[k] || "],
   person: ['site/ai_audit.js', "sweep({ local: _personNow() })", "sweep({ local: true })"],
-  css:    ['site/safety_lab.css', "body.nav-sidebar.nav-rail .app-sidebar .asb-lbl,", "body.nav-sidebar.nav-rail .asb-lbl,"]
+  // 2 Dec 2026: the bar is a dropdown now and names its page in .sl-ab-cur, not in a pill's .asb-lbl: a rail rule that reached it would blank it
+  css:    ['site/nav_areas.js', "'body.nav-sidebar.nav-rail .asb-scope{display:none}',", "'body.nav-sidebar.nav-rail .asb-scope,body.nav-sidebar.nav-rail .sl-ab-cur{display:none}',"]
 };
 const MUT = process.env.MUTATE || '';
 function read(p) {
@@ -144,13 +145,14 @@ const ROW = () => ({ internalId: 'r1', fcId: 'SF-001-M', subId: 'SF-001', fcDesc
       const c = await pg.evaluate(() => {
         if (!document.body.classList.contains('nav-rail')) toggleNavRail();
         SLNavAreas.open('admin');
-        const pills = Array.from(document.querySelectorAll('#sl-areabar .asb-item, #sl-areabar .sl-ab-grp'));
-        const out = { n: pills.length, blank: pills.filter(p => p.getBoundingClientRect().width < 40 || !p.innerText.trim()).map(p => p.id || p.className), names: pills.map(p => p.innerText.trim()) };
+        // 2 Dec 2026: the section's pages are one dropdown (nav_areas.js 2.5): its button keeps its width and name, its options their names
+        const btn = document.querySelector('#sl-areabar .sl-ab-btn'), pills = Array.from(document.querySelectorAll('#sl-areabar .sl-ab-opt'));
+        const out = { n: pills.length, blank: (btn && btn.getBoundingClientRect().width >= 200 && btn.innerText.trim() ? [] : ['the dropdown button']).concat(pills.filter(p => !p.textContent.trim()).map(p => p.textContent)), names: pills.map(p => p.textContent.trim()) };
         const side = Array.from(document.querySelectorAll('.app-sidebar .asb-nav > .asb-item .asb-lbl, .app-sidebar .asb-nav > .asb-grp > summary .asb-lbl'));
         out.sideShown = side.filter(l => l.getBoundingClientRect().width > 0).length; out.side = side.length;
         toggleNavRail(); return out;
       });
-      check('C the page pills keep their names with the menu collapsed', c.n === 3 && !c.blank.length && c.names.join('|') === 'Connections|Workspaces and locks|Seats and license', JSON.stringify(c));
+      check('C the section dropdown keeps its names with the menu collapsed', c.n === 3 && !c.blank.length && c.names.join('|') === 'Connections|Workspaces and locks|Seats and license', JSON.stringify(c));
       check('C the collapsed menu still hides its own labels', c.side >= 1 && c.sideShown === 0, JSON.stringify(c));
       check('no page errors', errs.length === 0, errs.join(' | '));
     } finally { await b.close(); srv.close(); }

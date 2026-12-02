@@ -145,7 +145,8 @@ async function partB() {
             PROGRAM_PLAN.setLane('cea', false); switchTab('zsa'); await wait(400);
             const off = { tab: document.getElementById('snav-cea').style.display === 'none', inBar: !!document.getElementById('snav-cea').closest('#sl-areabar') };
             PROGRAM_PLAN.setLane('cea', true); switchTab('zsa'); await wait(400);
-            const on = document.getElementById('snav-cea').style.display !== 'none' && !!document.getElementById('snav-cea').offsetParent;
+            // 2 Dec 2026: the section's pages are its dropdown's options (nav_areas.js 2.5)
+            const on = document.getElementById('snav-cea').style.display !== 'none' && [...document.querySelectorAll('#sl-areabar .sl-ab-opt')].some(o => o.textContent.trim() === document.getElementById('snav-cea').textContent.trim());
             return { off, on };
         });
         check('[B] a lane switched off hides its tab', gate.off.tab && gate.off.inBar);

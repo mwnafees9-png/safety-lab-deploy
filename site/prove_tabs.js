@@ -184,6 +184,8 @@
         // v1.4 — hold the top slot against anything that mounts later.
         _keepFirst(view, bar);
         _observe(view, bar);
+        // 2 Dec 2026: the section dropdown (nav_areas.js 2.5) lists these pages; tell it the row changed
+        try { if (window.SLNavAreas && typeof SLNavAreas.menu === 'function') SLNavAreas.menu(); } catch (_) {}
     }
 
     if (typeof window !== 'undefined') {
