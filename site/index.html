@@ -4262,11 +4262,13 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="system_admin.js?v=1.0" defer></script>
     <script src="data_ops_modules.js?v=66.68" defer></script>
     <!-- P2 batch 3 — cross-cutting support layer (DALgebra, phase math, virtual tables, switchTab, trace/FMEA/library helpers), moved verbatim from safety_lab.js. -->
-    <script src="support_modules.js?v=66.66" defer></script>
+    <!-- 3 Dec 2026: the program plan's decisions, read by the tools they drive (AutoReq, the DAL allocator, the failure condition trees, the Autopilots) -->
+    <script src="plan_policy.js?v=1.0" defer></script>
+    <script src="support_modules.js?v=66.67" defer></script>
     <!-- P2 batch 4 — bulk runtime-helper layer (125 machine-validated segments, 426 functions), moved verbatim from safety_lab.js. NOTE: contains two historical _stableStringify defs in original order — later one wins, same as in the monolith. -->
     <!-- 12 Nov 2026 (live team data): content_guard.js (SLContentGuard) is the one rule every writer asks before a save: would this remove a large part of the project? -->
     <script src="content_guard.js?v=1.0" defer></script>
-    <script src="helpers_modules.js?v=3.78" defer></script>
+    <script src="helpers_modules.js?v=3.79" defer></script>
     <script src="cloud_writer.js?v=1.5" defer></script>
     <script src="severity_axes.js?v=1.36" defer></script>
     <!-- 5 Sep 2026 — levers 2 + 3: escapes per phase; aircraft / crew levels derived from the MAC and the Task Analysis. -->
@@ -4325,7 +4327,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="design_baseline.js?v=1.0" defer></script>
     <!-- Phase 76 — these modules read safety_lab.js constants at definition time (or are only referenced at runtime), so they load AFTER the monolith. None are referenced at the monolith's top level. -->
     <script src="req_taxonomy.js?v=1.1" defer></script>
-    <script src="assurance_modules.js?v=1.49" defer></script>
+    <script src="assurance_modules.js?v=1.50" defer></script>
     <script src="engine_modules.js?v=1.4" defer></script>
     <!-- Backlog #1 — AI confidence-tied-to-fidelity badges (born modular; deterministic verdicts from recorded provenance; decorates worksheets, feeds reports + evidence package). Loads BEFORE reports.js so final outputs pick up the labels. -->
     <script src="ai_badges.js?v=1.4" defer></script>
@@ -4481,7 +4483,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
          per-table citations; the engine refuses without it. -->
     <script src="ram_predict_data.js?v=0.1" defer></script>
     <script src="ram_predict.js?v=0.7" defer></script>
-    <script src="ram_hub.js?v=1.3" defer></script>
+    <script src="ram_hub.js?v=1.4" defer></script>
     <script src="engine_selftest.js?v=1.1" defer></script>
     <script src="ram_trace.js?v=1.12" defer></script>
     <script src="model_checks.js?v=1.06" defer></script>
@@ -4534,7 +4536,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- Demo-project picker — one chooser routing to every showcase loader. -->
     <!-- shared showcase authoring helpers; MUST load before any showcase builder runs -->
     <script src="demo_kit.js?v=3" defer></script>
-    <script src="hl1_showcase.js?v=14" defer></script>
+    <script src="hl1_showcase.js?v=15" defer></script>
     <script src="halcyon_showcase.js?v=7" defer></script>
     <script src="vayu_showcase.js?v=2" defer></script>
     <script src="demo_picker.js?v=7" defer></script>
@@ -4546,7 +4548,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- THE PLAN DRIVES THE NAV — program-scope catalogue, lane gating, signed tailoring.
          Loads after the panels whose tabs it gates; wraps switchTab last-ish so its guard
          sits outermost on the chain. -->
-    <script src="program_plan.js?v=2.9" defer></script>
+    <script src="program_plan.js?v=2.10" defer></script>
     <!-- Rev C nav services: per-system rail directories, open-state persistence,
          and the SILENT ⌘K palette (23 Aug: the catalogue service and its residue
          are deleted — see nav_rail.js v1.2). Loads AFTER program_plan.js (reads
@@ -4594,12 +4596,12 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="autopilot_ui.js?v=1.6" defer></script>
     <script src="cca_report.js?v=2.2" defer></script>
     <script src="zsa_type_hazards.js?v=1.0" defer></script>
-    <script src="zsa_autopilot.js?v=1.11" defer></script>
-    <script src="pra_autopilot.js?v=2.11" defer></script>
+    <script src="zsa_autopilot.js?v=1.12" defer></script>
+    <script src="pra_autopilot.js?v=2.12" defer></script>
     <!-- 6 Nov 2026: the HF Autopilot (SLHfAuto): the human factors work through the design cycle, one plain question at a time, written into the HF tables -->
-    <script src="hf_autopilot.js?v=2.2" defer></script>
+    <script src="hf_autopilot.js?v=2.3" defer></script>
     <!-- 6 Nov 2026: the Plan Autopilot. After autopilot_ui.js (the shared look), objectives_matrix.js (the objectives) and program_plan.js (the lanes). -->
-    <script src="plan_autopilot.js?v=2.6" defer></script>
+    <script src="plan_autopilot.js?v=2.7" defer></script>
     <!-- 18 Oct 2026: the live state of every generated requirement, written beside the project for Sys Lab (requirement-states.json). -->
     <script src="requirement_states.js?v=1.1" defer></script>
     <script src="pra_report.js?v=1.6" defer></script>
@@ -4693,7 +4695,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="fha_phase_cover.js?v=1.0" defer></script>
     <script src="fc_tree_flow.js?v=1.05" defer></script>
     <!-- 24 Oct 2026: fc_auto_trees.js (SLFcTrees): every Major-or-worse failure condition the 1309 chart sends to a quantitative analysis (or whose chart is not answered) gets its PASA or PSSA tree, its top event filled in; a system tree takes the stricter of the aircraft allocation and its class target. After fc_tree_flow.js. -->
-    <script src="fc_auto_trees.js?v=2.1" defer></script>
+    <script src="fc_auto_trees.js?v=2.2" defer></script>
     <!-- 30 Oct 2026: fc_link.js (SLFcLink): a PASA or PSSA tree's link always comes from the failure condition it was made for; picking another condition opens that condition's own tree (no question); hand-built trees live in Standalone; old wrong links are fixed quietly with a change-log note; ANEM gets each condition's FCIM mode and fills the empty tree. After fc_auto_trees.js. -->
     <script src="fc_link.js?v=2.0" defer></script>
     <!-- 8 Nov 2026 (live student data): fta_dedupe.js (SLFtaDedupe) cleans up duplicate auto trees once per project load, before the first sweep (copies with nothing extra are kept aside in projectConfig.retiredDuplicateTrees, extra events merged into the original, real work left flagged for review). stale_revive.js (SLStaleRevive) relinks rows marked stale when their function or failure condition comes back (asks when the name changed) and clears aircraft trees a system change wrongly flagged obsolete. After fc_auto_trees.js, rename_guard.js and safety_lab.js; fta_dedupe.js before stale_revive.js. -->
@@ -4716,19 +4718,19 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="cma_autopilot.js?v=1.8" defer></script>
     <!-- 10 Nov 2026: pasa_autopilot.js (SLPasaAuto): the PASA Autopilot, one report for the aircraft with an appendix per function (cca_report.js 2.1 frame). After cma_claims.js (the tree pictures), req_trace.js and assurance_modules.js (AutoReq). -->
     <!-- 10 Nov 2026: req_trace.js (SLReqTrace): requirement IDs, the level of each requirement type, where each requirement is driven from. After assurance_modules.js (AutoReq) and req_basis.js; the Autopilots below use it. -->
-    <script src="req_trace.js?v=1.2" defer></script>
+    <script src="req_trace.js?v=1.3" defer></script>
     <!-- 15 Nov 2026: apx_engine.js (SLApx): the math under the Interdependence, MAC and CoFFE Autopilots (cases, the one order that carries an answer to other mixes, the next question, the summary, the fault tree gate, the common resource pairs). Pure, no page parts. Before pasa_autopilot.js. -->
     <script src="apx_engine.js?v=1.0" defer></script>
     <!-- 15 Nov 2026: apx_autopilots.js (SLApxAuto): the Interdependence Autopilot (the MAC and CoFFE Autopilots join it). On for everyone since 24 Nov 2026; saves in its own place (projectConfig.apx). After apx_engine.js. -->
-    <script src="apx_autopilots.js?v=1.8" defer></script>
+    <script src="apx_autopilots.js?v=1.9" defer></script>
     <!-- 15 Nov 2026: the MAC and CoFFE Autopilots register on that page; apx_bridge.js carries what is sent to the PASA and to the files that read today's stores. -->
     <script src="apx_mac.js?v=1.4" defer></script>
     <script src="apx_coffe.js?v=1.9" defer></script>
     <script src="apx_bridge.js?v=1.9" defer></script>
-    <script src="pasa_autopilot.js?v=2.9" defer></script>
+    <script src="pasa_autopilot.js?v=2.10" defer></script>
     <!-- 26 Nov 2026: apx_trees.js (SLApxTrees): a PASA tree with nothing built under its top gets its layers from what the CoFFE (or, without one, the MAC) Autopilot sent: the CoFFE gate, one AND per combination, the system FHA lines as shared nodes with their resource failures; it stops there (ARP4761A Figure Q.4-1). A system tree gets its change-over layer. Generated nodes change only through the Autopilot; a baselined area waits for a PR. After fc_auto_trees.js, apx_bridge.js, pasa_autopilot.js and fta_canvas_edit.js. -->
     <script src="apx_trees.js?v=1.0" defer></script>
-    <script src="pssa_autopilot.js?v=2.5" defer></script>
+    <script src="pssa_autopilot.js?v=2.6" defer></script>
     <!-- 10 Nov 2026: ssa_autopilot.js (SLSsaAuto): the SSA Autopilot, per system, locked until its PSSA is baselined. asa_autopilot.js (SLAsaAuto): the ASA Autopilot, locked until the PASA and every SSA are baselined. After pssa_autopilot.js. -->
     <script src="ssa_autopilot.js?v=1.1" defer></script>
     <script src="asa_autopilot.js?v=1.1" defer></script>

@@ -1,4 +1,4 @@
-// pra_autopilot.js (SLPraAuto v2.11, 23 Nov 2026: a broken MAC rule is written once. 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js (a member may be a system function or an item; a MAC Autopilot rule is its named combinations); v2.9, 11 Nov 2026: a risk's section is written when it is first read; v2.8, 10 Nov 2026: the AI drafts only once the questions are answered; v2.7 9 Nov 2026; v2.6 v2.5 v2.4 v2.3 9 Nov 2026; v2.2 9 Nov 2026; v2.1 8 Nov 2026): the PRA page.
+// pra_autopilot.js (SLPraAuto v2.12, 3 Dec 2026: only the particular risks the safety program plan picks. v2.11 23 Nov 2026: a broken MAC rule is written once. 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js (a member may be a system function or an item; a MAC Autopilot rule is its named combinations); v2.9, 11 Nov 2026: a risk's section is written when it is first read; v2.8, 10 Nov 2026: the AI drafts only once the questions are answered; v2.7 9 Nov 2026; v2.6 v2.5 v2.4 v2.3 9 Nov 2026; v2.2 9 Nov 2026; v2.1 8 Nov 2026): the PRA page.
 // v2.3, Waqas, 9 Nov 2026: "I want the PRA reports to explain their methods their basis, the math, where we have multiple
 // impact zones, we should have 1 image per cone like in the rotor burst PRA 1 per engine and the cones be different distinct
 // colors, show the calculations, tell the whole story please"; "yeah needs to look clean and legible". Each risk the CAD model
@@ -51,7 +51,7 @@
 // Answers: projectConfig.praAuto = { v:1, answers: { qid: { pick, by, at } }, signed: { riskKey: { by, at } } }.
 (function (root) {
     'use strict';
-    var VERSION = '2.11';   // 2.11 23 Nov 2026: a broken MAC rule is written once, however many of its named combinations the event breaks. 2.10 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js. 2.9 11 Nov 2026: a risk's section is written when it is first read. 2.8 10 Nov 2026: the AI drafts a risk's parts only once its questions are answered (aiReady);   // 2.7 9 Nov 2026: the loss figure drawn with squared connectors in their own lanes (SLCcaReport.flow);   // 2.6 9 Nov 2026: proposed mitigations, path to compliance and conclusion are the engineer's (written or AI drafted and accepted); the tool's part is the summary of results;   // 2.5 9 Nov 2026: the burst bands table names each kind of piece's color in the pictures;   // 2.4 9 Nov 2026: every particular risk its own report, picked from a dropdown, with a register;   // 2.3 9 Nov 2026: each section tells the whole story (method, basis, calculations per danger source, one 3D picture per source); 2.2: 3D model pictures per risk
+    var VERSION = '2.12';   // 2.12 3 Dec 2026: only the particular risks the safety program plan picks (sspp.pra). 2.11 23 Nov 2026: a broken MAC rule is written once, however many of its named combinations the event breaks. 2.10 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js. 2.9 11 Nov 2026: a risk's section is written when it is first read. 2.8 10 Nov 2026: the AI drafts a risk's parts only once its questions are answered (aiReady);   // 2.7 9 Nov 2026: the loss figure drawn with squared connectors in their own lanes (SLCcaReport.flow);   // 2.6 9 Nov 2026: proposed mitigations, path to compliance and conclusion are the engineer's (written or AI drafted and accepted); the tool's part is the summary of results;   // 2.5 9 Nov 2026: the burst bands table names each kind of piece's color in the pictures;   // 2.4 9 Nov 2026: every particular risk its own report, picked from a dropdown, with a register;   // 2.3 9 Nov 2026: each section tells the whole story (method, basis, calculations per danger source, one 3D picture per source); 2.2: 3D model pictures per risk
     var D2R = Math.PI / 180;
     function U() { return root.SLAutopilotUI; }
     function C() { return root.SLCadZonal; }
@@ -84,13 +84,16 @@
     var RANGE = 40000;   // mm: fragment range for the hit list (the PRA panel's sweep has no range limit)
 
     // ---- the risks on this model ---------------------------------------------------------------------------
+    // the plan's risks (plan_policy.js: null = not applied, every risk the model shows)
+    var PLAN_KIND = { ROTOR: 'rotor', TIRE: 'tire', FIRE: 'fire', BIRD: 'bird', LIGHT: 'hirf' };
+    function _planRisks() { try { var P = root.SLPlanPolicy; return P && P.praRisks ? P.praRisks() : null; } catch (_) { return null; } }
     var _cache = null;
     function compute() {
         var CZ = C(); if (!CZ || !ZA()) return null;
         var cadId = CZ.latestCadId && CZ.latestCadId(); if (!cadId) return null;
         var m = CZ.model(cadId); if (!m) return null;
         var parts = (CZ.partsOf ? CZ.partsOf(cadId) : m.parts) || [];
-        var key = cadId + '|' + parts.length + '|' + !!(_peekStore().settings || {}).alternate + '|' + (CZ.riskVolumes() || []).length + '|' + JSON.stringify(_rotorRecs());
+        var key = cadId + '|' + parts.length + '|' + !!(_peekStore().settings || {}).alternate + '|' + (CZ.riskVolumes() || []).length + '|' + JSON.stringify(_rotorRecs()) + '|' + JSON.stringify(_planRisks());
         if (_cache && _cache.key === key) return _cache.res;
         var links = CZ.confirmed ? CZ.confirmed(cadId) : {};
         var units = [], runs = [];
@@ -167,6 +170,8 @@
                 what: 'Lightning attaches at the nose, a wing tip, a fin tip or an engine front and runs through the structure. Units and wiring close to those points get the strongest currents.',
                 shapes: lsh, units: units, runs: runs, reachFor: function (u) { return _nearOf(lsh, _center(u.bbox)) ? { id: 'near' } : null; }, zoneOf: zoneOf, topCode: topCode, sources: lightSrc }));
         }
+        // 3 Dec 2026 (Waqas, wire-first item 2): only the particular risks the safety program plan picks (sspp.pra, as applied)
+        var pr = _planRisks(); if (pr) risks = risks.filter(function (r) { return pr.indexOf(PLAN_KIND[r.kind] || '') >= 0; });
         var res = { cadId: cadId, risks: risks, byKey: {}, units: units, runs: runs, zoneOf: zoneOf };   // 8 Nov 2026: units, runs and zones for the report
         risks.forEach(function (r) { res.byKey[r.key] = r; });
         _cache = { key: key, res: res };

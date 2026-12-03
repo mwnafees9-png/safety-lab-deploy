@@ -663,6 +663,18 @@ function allocateDAL(node, parentDal, visited, cmaSet, ctx, _row, _pass) {
         // Top-level call: parentDal IS the failure condition's starting DAL from the cert basis.
         const basis = (typeof dalRowComplianceBasis === 'function') ? dalRowComplianceBasis(parentDal, ctx) : null;
         const row = { start: parentDal, floorLevels: basis ? basis.floorLevels : 2, basisId: basis ? basis.id : null };
+        // 3 Dec 2026 (Waqas, wire-first item 3): the safety program plan, as applied (plan_policy.js). "No DAL is lowered"
+        // (sspp.dal) holds every member of every tree at the incoming level; "each item takes its function's DAL" (sspp.idal)
+        // does so in the system trees. Protection functions get at least DAL C (sspp.dalspecial protect).
+        try {
+            const P = (typeof window !== 'undefined' ? window : globalThis).SLPlanPolicy;
+            if (P) {
+                const pg = (typeof ftaPages !== 'undefined' && Array.isArray(ftaPages)) ? ftaPages.find(p => p && p.root === node) : null;
+                const pr = P.dalRow(pg);
+                if (pr) { row.floorLevels = 0; row.basisId = 'Safety Program Plan'; row.plan = pr.plan; row.planWhy = pr.why; }
+                if (P.dalSpecial('protect')) row.protect = true;
+            }
+        } catch (_) {}
         const visitedPotential = new Set(visited);
         allocateDAL(node, parentDal, visited, cmaSet, ctx, row, 'actual');
         allocateDAL(node, parentDal, visitedPotential, cmaSet, ctx, row, 'potential');
@@ -695,7 +707,10 @@ function allocateDAL(node, parentDal, visited, cmaSet, ctx, _row, _pass) {
         if (linkedId && !visited.has(linkedId)) {
             visited.add(linkedId);
             const linked = ftaPages.find(p => p.id === linkedId);
-            if (linked && linked.root) down(linked.root, parentDal);
+            // 3 Dec 2026: a system tree reached through a transfer follows the plan's item DAL rule too (sspp.idal = fdal)
+            let r2 = null;
+            try { const P = (typeof window !== 'undefined' ? window : globalThis).SLPlanPolicy; const pr = P ? P.dalRow(linked) : null; if (pr && _row.floorLevels !== 0) r2 = Object.assign({}, _row, { floorLevels: 0, basisId: 'Safety Program Plan', plan: pr.plan, planWhy: pr.why }); } catch (_) {}
+            if (linked && linked.root) { if (r2) allocateDAL(linked.root, parentDal, visited, cmaSet, ctx, r2, _pass); else down(linked.root, parentDal); }
         }
         // For pure TRANSFER, the gate has no local children — return.
         // For a logical gate with transferOutTo, the local children are intentionally empty too
@@ -818,6 +833,11 @@ function allocateDAL(node, parentDal, visited, cmaSet, ctx, _row, _pass) {
             plan[ci] = (rank < keepCount) ? { dal: propagateDal, role: (below === 0 ? 'top' : 'held') } : { dal: floorDal, role: 'reduced' };
         });
     }
+    // 3 Dec 2026: a function protecting against an outside event (an AND with a house event: the event and the loss of the
+    // protection together) keeps at least DAL C where the failure condition is Catastrophic or Hazardous (DAL A or B)
+    if (row.protect && (row.start === 'A' || row.start === 'B') && (node.gateType === 'AND' || node.gateType === 'INHIBIT') && kids.some(c => c && c.type === 'house')) {
+        kids.forEach((c, i) => { if (c && c.type !== 'house' && plan[i] && dalMax(plan[i].dal, 'C') !== plan[i].dal) { plan[i] = { dal: 'C', role: plan[i].role, protect: true }; } });
+    }
     const reducible = plan.some(p => p.dal !== propagateDal);
     // A claim takes the reduction (6 Nov 2026); the second pass counts only substantiated independence: the DAL a
     // member reverts to if the claim is not shown.
@@ -827,6 +847,8 @@ function allocateDAL(node, parentDal, visited, cmaSet, ctx, _row, _pass) {
         const d = { basis: basis, option: optLabel, independence: indep, role: p.role, row: row.start, rule: rule };
         if (isF3061) { d.level = ctx.level; d.severity = ctx.severity; }
         if (row.basisId) d.complianceBasis = row.basisId;
+        if (row.plan && rule === 'basis-no-reduction') { d.plan = row.plan; d.planWhy = row.planWhy; }   // 3 Dec 2026: the plan holds it
+        if (p.protect) d.protectFloor = true;
         if (node.gateType === 'VOTING') d.votingK = kNeed;
         return d;
     };

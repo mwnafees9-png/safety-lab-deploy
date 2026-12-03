@@ -1,4 +1,4 @@
-// zsa_autopilot.js (SLZsaAuto v1.11, 23 Nov 2026: a broken MAC rule is listed once. 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js (a member may be a system function or an item; a MAC Autopilot rule is its named combinations); v1.9, 10 Nov 2026: what each kind of equipment and material in a zone brings, and what that does to the equipment around it and the aircraft; v1.8 9 Nov 2026; v1.7 v1.6 v1.5 9 Nov 2026; v1.4 8 Nov 2026; v1.0 4 Nov 2026): the ZSA Autopilot on the ZSA page.
+// zsa_autopilot.js (SLZsaAuto v1.12, 3 Dec 2026: from a zone list when the safety program plan says so, not from CAD. v1.11 23 Nov 2026: a broken MAC rule is listed once. 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js (a member may be a system function or an item; a MAC Autopilot rule is its named combinations); v1.9, 10 Nov 2026: what each kind of equipment and material in a zone brings, and what that does to the equipment around it and the aircraft; v1.8 9 Nov 2026; v1.7 v1.6 v1.5 9 Nov 2026; v1.4 8 Nov 2026; v1.0 4 Nov 2026): the ZSA Autopilot on the ZSA page.
 //
 // Waqas: "Put PRAs in the PRA, ZSAs in the ZSA, with same interface as Sys Lab but make the inputs more intuitive like
 // CMAs in safety lab"; "think about it similarly to how we built the planning auto pilot"; "the interface should be so
@@ -44,7 +44,7 @@
 //     over), and keeps a severity an engineer set in the report's Edit (row.severityBy === 'engineer').
 (function (root) {
     'use strict';
-    var VERSION = '1.11';   // 1.11 23 Nov 2026: a broken MAC rule is listed once, however many of its named combinations the event breaks   // 1.10 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js;   // 1.9 10 Nov 2026: each zone says what its kinds of equipment and its materials bring (zsa_type_hazards.js);   // 1.8 9 Nov 2026: the loss figure drawn with squared connectors in their own lanes (SLCcaReport.flow);   // 1.7 9 Nov 2026: proposed mitigations, path to compliance and conclusion per zone, written or AI drafted and accepted;   // 1.6 9 Nov 2026: every zone its own report, picked from a dropdown, with a register   // 1.5 9 Nov 2026: 3D model pictures per zone, picked beside its questions (spec.shots)
+    var VERSION = '1.12';   // 1.12 3 Dec 2026: from a zone list when the safety program plan says so   // 1.11 23 Nov 2026: a broken MAC rule is listed once, however many of its named combinations the event breaks   // 1.10 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js;   // 1.9 10 Nov 2026: each zone says what its kinds of equipment and its materials bring (zsa_type_hazards.js);   // 1.8 9 Nov 2026: the loss figure drawn with squared connectors in their own lanes (SLCcaReport.flow);   // 1.7 9 Nov 2026: proposed mitigations, path to compliance and conclusion per zone, written or AI drafted and accepted;   // 1.6 9 Nov 2026: every zone its own report, picked from a dropdown, with a register   // 1.5 9 Nov 2026: 3D model pictures per zone, picked beside its questions (spec.shots)
     // PHASE 2 SWITCH (8 Nov 2026): true hides the ZSA table, its entry form and the "Zone models" panel, because the
     // ZSA report (cca_report.js) holds every field with its own Edit and "Add a zone". Flip it when the report frame is wired.
     var TABLE_RETIRED = true;   // 8 Nov 2026 (v1.4): the report frame is wired, the table is retired
@@ -116,7 +116,13 @@
     // ---- the analysis, worked out from the model -----------------------------------------------------------
     // Returns null when there is no CAD model or zone list yet (the page says what to do first).
     var _cache = null;
+    // 3 Dec 2026 (Waqas, wire-first item 2: "the ZSA gets CAD or list"): the safety program plan, as applied (sspp.zsa),
+    // says how the zones are found. From a zone list and the installation drawings: the zones are added and written up by
+    // hand in the report (Add a zone, Edit), and the Autopilot does not work them out from a CAD model.
+    function _listMode() { try { var P = root.SLPlanPolicy; return !!(P && P.zsaMode && P.zsaMode() === 'list'); } catch (_) { return false; } }
+    var LIST_WHY = 'The Safety Program Plan does the zonal analysis from a zone list and the installation drawings: add each zone with "Add a zone" in the report and write it up there. The Autopilot works zones out only from a CAD model.';
     function compute() {
+        if (_listMode()) return null;
         var CZ = C(), ZZ = Z(); if (!CZ || !ZZ) return null;
         var cadId = CZ.latestCadId && CZ.latestCadId(); if (!cadId) return null;
         var m = CZ.model(cadId); if (!m) return null;
@@ -371,7 +377,7 @@
         // the Autopilot is the first thing under the ZSA heading; the computed analysis panel (zsa_engine_ui.js) follows it
         try { var hd = h.parentNode && h.parentNode.querySelector('.header-with-export'); if (hd && hd.nextSibling !== h) h.parentNode.insertBefore(h, hd.nextSibling); } catch (_) {}
         var res = compute();
-        if (!res) { h.innerHTML = U().emptyCard('ZSA Autopilot', 'The ZSA Autopilot works the zonal analysis out from the CAD model.'); return; }
+        if (!res) { h.innerHTML = U().emptyCard('ZSA Autopilot', _listMode() ? LIST_WHY : 'The ZSA Autopilot works the zonal analysis out from the CAD model.'); return; }
         var tot = { q: 0, a: 0, open: 0, done: 0 };
         res.zones.forEach(function (z) { var s = zoneStatus(z); tot.q += s.questions; tot.a += s.answered; tot.open += s.open; if (s.state === 'done') tot.done++; });
         var items = res.zones.map(function (z) { var s = zoneStatus(z); return { key: z.code, label: z.code + ' ' + z.name, sub: s.questions ? (s.answered + ' of ' + s.questions + ' answered' + (s.open ? ', ' + s.open + ' open' : '') + (s.state === 'done' ? ', signed' : '')) : (s.state === 'done' ? 'nothing to ask, signed' : 'nothing to ask'), state: s.state === 'done' ? 'done' : (s.open ? 'open' : 'todo'), on: state.zone === z.code }; });
@@ -862,7 +868,7 @@
     function _leftHtml() {
         if (!U()) return '';
         var res = compute();
-        if (!res) return U().emptyCard('ZSA Autopilot', 'The ZSA Autopilot works the zonal analysis out from the CAD model.').replace('The table below still works by hand.', 'The report on the right still works by hand: Edit a zone or add one.');
+        if (!res) return U().emptyCard('ZSA Autopilot', _listMode() ? LIST_WHY : 'The ZSA Autopilot works the zonal analysis out from the CAD model.').replace('The table below still works by hand.', 'The report on the right still works by hand: Edit a zone or add one.');
         var tot = { q: 0, a: 0, open: 0, done: 0 };
         res.zones.forEach(function (z) { var s = zoneStatus(z); tot.q += s.questions; tot.a += s.answered; tot.open += s.open; if (s.state === 'done') tot.done++; });
         var items = res.zones.map(function (z) { var s = zoneStatus(z); return { key: z.code, label: z.code + ' ' + z.name, sub: s.questions ? (s.answered + ' of ' + s.questions + ' answered' + (s.open ? ', ' + s.open + ' open' : '') + (s.state === 'done' ? ', signed' : '')) : (s.state === 'done' ? 'nothing to ask, signed' : 'nothing to ask'), state: s.state === 'done' ? 'done' : (s.open ? 'open' : 'todo'), on: state.zone === z.code }; });

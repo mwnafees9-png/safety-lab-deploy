@@ -64,6 +64,8 @@ const srcApply      = X(/function applyBucketMigration\(plan, opts\)\{[\s\S]*?\n
 const srcTemplate   = X(/function _applyTemplateOverride\(req\) \{[\s\S]*?\n    \}/);
 const srcDiff       = X(/function describeDiff\(prev, next\)\{[\s\S]*?\n    \}/);
 const srcGenerate   = X(/function generate\(opts, scope\)\{[\s\S]*?\n    \}/);
+// 3 Dec 2026: generate() reads the safety program plan through these (none applied in this world: nothing held back)
+const srcPlanPol    = X(/function _planPolicy\(\)\{[^\n]*\}/) + '\n' + X(/function _objectiveTree\(scope, cand\)\{[\s\S]*?\n    \}/) + '\n' + X(/function _dalSpecialNotes\(scope\)\{[\s\S]*?\n    \}/);
 
 // ---------------------------------------------------------------------------- the world
 function world(opts) {
@@ -99,7 +101,7 @@ function world(opts) {
   vm.runInContext([prelude, srcScopeKey, srcInScope, srcWalkScope, srcUnowned, srcXfer,
     srcOwnerCtx, srcSysExists, srcNodeScope, srcAllocPages, srcWalkNodes, srcMid,
     srcGovFha, srcGovAcc, srcFtaGen, srcRebucketable, srcParseSid, srcAllRows,
-    srcBucketByLid, srcLabel, srcPlan, srcApply, srcTemplate, srcDiff, srcGenerate].join('\n') + `
+    srcBucketByLid, srcLabel, srcPlan, srcApply, srcTemplate, srcDiff, srcPlanPol, srcGenerate].join('\n') + `
     ;__out.generate   = (o, s) => generate(o, s);
      __out.fta        = s => genFTAEvents(s);
      __out.nodeScope  = (n, p) => _nodeScopeKey(n, p);

@@ -101,7 +101,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
     console.log('\n[S] pins, headers, the old PASA page gone, no em dashes, no tool notes');
     const HTML = src('index.html'), at = f => HTML.indexOf('src="' + f + '?v=');
     check('S1 pasa_autopilot.js 2.2 (after cma_claims.js 1.2 and assurance_modules.js), cca_report.js 2.1, critical_gates.js 1.5, req_trace.js 1.1 after req_basis.js 1.3, fc_auto_trees.js 2.1 pinned; headers the same',
-        /pasa_autopilot\.js\?v=2\.[2-9]"/.test(HTML) && /cca_report\.js\?v=2\.[1-9]"/.test(HTML) && /critical_gates\.js\?v=1\.5"/.test(HTML) && /req_trace\.js\?v=1\.[1-9]"/.test(HTML) && /req_basis\.js\?v=1\.3"/.test(HTML) && /fc_auto_trees\.js\?v=2\.1"/.test(HTML) && /cma_claims\.js\?v=1\.2"/.test(HTML)
+        /pasa_autopilot\.js\?v=2\.([2-9]|1[0-9])"/.test(HTML) && /cca_report\.js\?v=2\.[1-9]"/.test(HTML) && /critical_gates\.js\?v=1\.5"/.test(HTML) && /req_trace\.js\?v=1\.[1-9]"/.test(HTML) && /req_basis\.js\?v=1\.3"/.test(HTML) && /fc_auto_trees\.js\?v=2\.[1-9]"/.test(HTML) && /cma_claims\.js\?v=1\.2"/.test(HTML)
         && at('pasa_autopilot.js') > at('cma_claims.js') && at('pasa_autopilot.js') > at('assurance_modules.js') && at('req_trace.js') > at('req_basis.js')
         && /SLPasaAuto v2\.2/.test(src('pasa_autopilot.js').slice(0, 200)) && /SLCcaReport v2\.[1-9]/.test(src('cca_report.js').slice(0, 200)) && /v1\.5/.test(src('critical_gates.js').slice(0, 300)) && /SLReqTrace v1\.1/.test(src('req_trace.js').slice(0, 300)));
     check('S2 the old PASA page is gone: no cockpit, no PASA tab row (Interdependence, MAC Model, MF&MS, CoFFE, Aircraft Requirements, CEA); MF&MS has its own page', HTML.indexOf('id="pasa-subnav"') < 0 && HTML.indexOf('id="ckpt-page-pasa"') < 0 && HTML.indexOf('id="pasa-tab-cockpit"') < 0 && HTML.indexOf('id="view-mfms"') > 0);
@@ -162,11 +162,14 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
             U.pick('pasa.scope', 'all'); U.pick('pasa.desc', 'project'); U.pick('pasa.method', 'std'); U.pick('pasa.coffe', 'no');
             out.aiFrontBefore = R.spec.aiReady('aircraft');
             // ---- [L] levels: several per type, a function override, never none ------------------------------------------
+            // 3 Dec 2026 (one answer, one home): the levels are the safety program plan's answer; the demo answers them, so this
+            // block starts from a plan with none, as it was written
+            RT.TYPES.forEach(t => SLPlanAuto.answer('sspp.lvl.' + t.id, ''));
             RT.TYPES.forEach(t => U.level(t.id, 'aircraft')); U.level('prob', 'system'); U.level('spf', 'system'); await wait(200);
             out.levelSet = RT.TYPES.every(t => RT.pasaLevels(t.id, null).levels.indexOf('aircraft') >= 0) && JSON.stringify(RT.pasaLevels('prob', null).levels) === '["aircraft","system"]';
             U.level('ind', 'system', out.fnOf05);
             out.override = JSON.stringify(RT.pasaLevels('ind', out.fnOf05).levels) === '["aircraft","system"]' && RT.pasaLevels('ind', out.fnOf05).from === 'function' && JSON.stringify(RT.pasaLevels('ind', 'none').levels) === '["aircraft"]';
-            U.levelReset('ind', out.fnOf05); out.reset = RT.pasaLevels('ind', out.fnOf05).from === 'report';
+            U.levelReset('ind', out.fnOf05); out.reset = RT.pasaLevels('ind', out.fnOf05).from === 'plan';
             let refused = false; try { RT.toggleLevel('crew', 'aircraft', 'types'); } catch (e) { refused = /at least one level/i.test(e.message); } out.neverNone = refused && JSON.stringify(RT.pasaLevels('crew', null).levels) === '["aircraft"]';
             RT.setLevels('hid', ['item'], 'types'); out.noItemAtAircraft = RT.pasaLevels('hid', null).levels.indexOf('item') < 0; RT.setLevels('hid', ['aircraft'], 'types');
             const frontModel = R.doc({ report: 'aircraft' });

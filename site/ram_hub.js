@@ -193,7 +193,11 @@
                 html += '<div data-ml-banner-for="' + keys + '">' + ML.bannerHtml(keys.split(',')) + '</div>';
             }
         } catch (_) {}
-        STAGES.forEach(function (s) {
+        // 3 Dec 2026 (Waqas: pages the plan leaves out disappear): a card whose page is not in the program is not shown
+        var _on = function (c) { try { var PP = window.PROGRAM_PLAN; return !PP || typeof PP.tabOn !== 'function' || PP.tabOn(c.tab); } catch (_) { return true; } };
+        STAGES.forEach(function (s0) {
+            var s = { q: s0.q, why: s0.why, cards: s0.cards.filter(_on) };
+            if (!s.cards.length) return;
             html +=
                 '<div class="rmh-stage" style="margin-bottom:20px;">' +
                 '<div style="border-bottom:2px solid var(--color-text-primary); padding-bottom:4px; margin-bottom:4px;">' +

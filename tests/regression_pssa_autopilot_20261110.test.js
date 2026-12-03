@@ -117,8 +117,11 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
             out.fnFcs = A.fnGroups(sy, out.fn).map(g => g.fcId + ':' + g.gov.severity + ':' + A.routeOf(g));
             out.register = (R.doc({ report: 'sys:sys-eps' }).find(b => b.k === 'table' && b.name === 'register') || {}).rows || [];
             // ---- [L] levels -----------------------------------------------------------------------------------------------
+            // 3 Dec 2026 (one answer, one home): the program-wide levels are the safety program plan's answer; the PASA's ticks
+            // write it, and the PSSA reads its system part from it (the demo plan ticks items too: set here as this test needs)
+            SLPlanAuto.answer('sspp.lvl.prob', 'aircraft|system'); SLPlanAuto.answer('sspp.lvl.dal', 'aircraft');
             RT.setLevels('prob', ['aircraft', 'system'], 'types'); RT.setLevels('dal', ['aircraft'], 'types');
-            out.fromPasa = JSON.stringify(RT.pssaLevels('prob', 'sys-eps', null).levels) === '["system"]' && RT.pssaLevels('prob', 'sys-eps', null).from === 'pasa';
+            out.fromPasa = JSON.stringify(RT.pssaLevels('prob', 'sys-eps', null).levels) === '["system"]' && RT.pssaLevels('prob', 'sys-eps', null).from === 'plan';
             const ctxL = { C: SLCcaReport.palette(), dark: false, forExport: false, key: 'pssa' };
             out.itemsOffBefore = A.reqsFor(sy, gr).filter(x => x.type === 'prob' && x.at === 'item').every(x => !x.on);
             U.level('prob', 'item');

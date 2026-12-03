@@ -690,7 +690,25 @@ const AutoReq = (function(){
     //   Part 23 Class I                → most permissive. Qualitative default for
     //                                    every severity (even Cat) on simple
     //                                    aircraft per AC 23.1309-1E §17(d).
+    // 3 Dec 2026 (Waqas, wire-first item 3): the safety program plan, as applied, says which failure conditions are shown
+    // with numbers (sspp.quant, plan_policy.js). It moves the line, never the chart's own answers above it:
+    //   cathaz  Major is qualitative unless its chart says complex (not simple and not redundant), as the plan writes it
+    //   catmaj  the chart decides, as before
+    //   all     Minor is quantitative too (no longer design appraisal only)
     function decideAnalysisDepth(fha, certBasis){
+        const d = _decideAnalysisDepthChart(fha, certBasis);
+        let P = null; try { P = (typeof window !== 'undefined' ? window : globalThis).SLPlanPolicy || null; } catch (_) {}
+        const floor = P && P.quantFloor ? P.quantFloor() : '';
+        if (!floor || !d) return d;
+        const sev = (fha && fha.severity) || '', cp = (fha && fha.chartProps) || {};
+        const cb = certBasis || certBasisForChart();
+        if (floor === 'Hazardous' && sev === 'Major' && d.mode !== 'similarity' && !(cp.isSimple === false && cp.isRedundant === false))
+            return { mode: 'qualitative', clause: '17(c)', branch: 'plan-major-qualitative', acRef: cb.acRef, certBasis: cb, plan: 'sspp.quant' };
+        if (floor === 'Minor' && sev === 'Minor' && d.skip)
+            return { mode: 'qual-quant', clause: '17(b)', branch: 'plan-minor-quantitative', acRef: cb.acRef, certBasis: cb, plan: 'sspp.quant' };
+        return d;
+    }
+    function _decideAnalysisDepthChart(fha, certBasis){
         const sev = (fha && fha.severity) || '';
         // Minor / Negligible / No Effect → 17(a) & (b): verify by design and
         // installation appraisal. No safety requirement is generated. Applies to
@@ -1772,7 +1790,14 @@ const AutoReq = (function(){
         // Option-based DALgebra rationale (ARP4754B §5.2.3 / ARP4761A Table P2). The standards define
         // no marked "carrier"; the explanation of how each member's DAL was derived lives here — in the
         // requirement's rationale — keyed to the option the engineer chose and the independence basis.
+        // 3 Dec 2026: the safety program plan's DAL rules explain themselves too
         function _dalgebraRat(a) {
+            const d = (a.node && a.node._dalDerivation) || {};
+            if (d.basis === 'compliance-basis' && d.plan) return a.kind + ' ' + a.dal + ' held at the incoming level: ' + (d.planWhy || 'the safety program plan allows no DAL reduction') + '.';
+            const r = _dalgebraRat0(a);
+            return d.protectFloor ? r + ' Held at DAL C at least: the Safety Program Plan gives a function that protects against an outside event at least DAL C where its loss together with the event is Catastrophic or Hazardous.' : r;
+        }
+        function _dalgebraRat0(a) {
             const d = (a.node && a.node._dalDerivation) || {};
             const tp2 = 'ARP4754B §5.2.3 / ARP4761A Table P2';
             const indepTxt = d.independence === 'substantiated' ? 'CMA-substantiated functional independence'
@@ -3000,6 +3025,37 @@ const AutoReq = (function(){
 
     // ----- Public API -----
     // generate({ fha, ftaEvent, dalgebra, gateIndependence }, scope) → preview merge
+    // ---- the safety program plan, as applied (plan_policy.js; 3 Dec 2026) -----------------------------------------------
+    function _planPolicy(){ try { const r = (typeof window !== 'undefined' ? window : globalThis); return r.SLPlanPolicy || null; } catch (_) { return null; } }
+    // the PASA or PSSA fault tree a failure condition's objective is set in (SLFcTrees.treeFor), or null
+    function _objectiveTree(scope, cand){
+        try {
+            const T = (typeof window !== 'undefined' ? window : globalThis).SLFcTrees; if (!T) return null;
+            const fcId = cand.reqSource.context && cand.reqSource.context.fcId; if (!fcId) return null;
+            const sc = scope === 'ac' ? 'ac' : (systemsData || []).find(x => 'sys-' + x.id === scope);
+            if (!sc) return null;
+            const g = (T.groups(sc) || []).find(x => x.fcId === String(fcId).trim());
+            return g ? T.treeFor(g) : null;
+        } catch (_) { return null; }
+    }
+    // the DAL special cases the plan covers (sspp.dalspecial), checked against the project: what the allocator cannot do
+    // on its own is said in the preview
+    function _dalSpecialNotes(scope){
+        const P = _planPolicy(); if (!P || !P.dalSpecialApplied()) return;
+        const pc = (typeof projectConfig !== 'undefined' && projectConfig) || {};
+        const cl = pc.dalComplianceBasis && pc.dalComplianceBasis.confirmedInCertLab === true;
+        if (scope === 'ac' && P.dalSpecial('advisory') && !cl) _note('plan', scope, '', 'The Safety Program Plan takes DALs from advisory material as a constraint, but no DAL basis is confirmed in Cert Lab yet: confirm it there so the DAL allocation applies its floor.');
+        if (scope === 'ac' && !P.dalSpecial('advisory') && cl) _note('plan', scope, '', `The DAL basis "${pc.dalComplianceBasis.id || 'Cert Lab'}" is confirmed in Cert Lab, but the Safety Program Plan does not list DALs from advisory material as a special case: add it to the plan.`);
+        if (scope === 'ac' && P.dalSpecial('legacy')) _note('plan', scope, '', 'The Safety Program Plan reuses legacy DALs: each reused item\'s DAL counts only once an analysis of what changed confirms it. Mark those items in the items list and keep the analysis with them.');
+        // a single DAL A member as the only protection: an OR path under a Catastrophic failure condition at DAL A
+        const _one = new Set();
+        // an item: a basic event of a system tree (not a gate, an undeveloped or house event, or a shared system node)
+        try { walkPagesInScope(scope, (node, page) => { if (node && node.type === 'basic' && !node.sysNode && page && page.treeLevel === 'system' && node.allocatedDAL === 'A' && node._dalDerivation && node._dalDerivation.basis === 'inherit') _one.add(String(node.logicalId != null ? node.logicalId : node.id)); }); } catch (_) {}
+        const singles = _one.size;
+        if (singles && !P.dalSpecial('fdala')) _note('plan', scope, '', `${singles} item${singles === 1 ? ' is' : 's are'} a single DAL A protection against a Catastrophic failure condition, and the Safety Program Plan does not cover that case: add it to the plan with the extra validation and verification it needs.`);
+        if (singles && P.dalSpecial('fdala')) _note('plan', scope, '', `${singles} item${singles === 1 ? ' is' : 's are'} a single DAL A protection against a Catastrophic failure condition: the Safety Program Plan calls for the extra validation and verification that needs.`);
+    }
+
     function generate(opts, scope){
         scope = scope || 'ac';
         opts = opts || { fha:true, ftaEvent:true, dalgebra:true, gateIndependence:true, praZonal:true, zsaSeparation:true, hfOperational:true, fcimMonitor:true };
@@ -3022,6 +3078,39 @@ const AutoReq = (function(){
         // The override gets a snapshot of the default text+rat as ${text}/${rat}
         // so most customizations only need to wrap or prefix, not re-derive.
         candidates.forEach(_applyTemplateOverride);
+
+        // 3 Dec 2026 (Waqas, wire-first item 3: "AutoReq follows the plan"): the safety program plan, as applied
+        // (plan_policy.js), decides which kinds of requirement are written (sspp.reqkinds), whether each contributing event
+        // gets a budget (sspp.budget) and where each failure condition's probability objective is set (sspp.objwhere). A
+        // requirement the plan holds back is not offered; one already in the project is kept as it is (never offered for
+        // removal: the plan changed, the source did not). The preview says what was held back and why.
+        const _heldIds = new Set();
+        const _P = _planPolicy();
+        if (_P) {
+            const held = new Map(), keep = [];
+            const objPssa = _P.objWhere() === 'pssa';
+            candidates.forEach(c => {
+                const why = _P.heldBack(c.reqSource);
+                if (why) { _heldIds.add(c.reqSource.sourceId); held.set(why, (held.get(why) || 0) + 1); return; }
+                if (objPssa && c.reqSource.generator === 'fha-prob') {
+                    const t = _objectiveTree(scope, c);
+                    const where = scope === 'ac' ? 'PASA' : 'PSSA';
+                    if (!t) {
+                        _heldIds.add(c.reqSource.sourceId);
+                        _note('plan', scope, (c.reqSource.context && c.reqSource.context.fcId) || '', `Not offered yet: the Safety Program Plan sets each failure condition's probability objective in the ${where}, from its classification, and ${(c.reqSource.context && c.reqSource.context.fcId) || 'this failure condition'} has no ${where} fault tree yet.`);
+                        return;
+                    }
+                    c.derivationType = 'derived';
+                    c.rat = (c.rat || '') + ` The Safety Program Plan sets this objective in the ${where} from the classification: it is the top event target of the fault tree ${t.name || t.id}.`;
+                    c.reqSource.context = Object.assign({}, c.reqSource.context || {}, { setIn: where.toLowerCase(), treeId: t.id });
+                    c.reqSource.fingerprint = fp(c.reqSource.fingerprint, 'objwhere', where, t.id);
+                }
+                keep.push(c);
+            });
+            candidates.length = 0; keep.forEach(c => candidates.push(c));
+            held.forEach((n, why) => _note('plan', scope, '', `${why} ${n} requirement${n === 1 ? ' was' : 's were'} not offered. Any already in the project are kept as they are.`));
+            _dalSpecialNotes(scope);
+        }
 
         const store = storeForScope(scope) || [];
         const existing = new Map();
@@ -3073,6 +3162,7 @@ const AutoReq = (function(){
             // to someone else now. Reporting it as an orphan would invite the analyst to
             // delete a live requirement.
             if(pendingOutOfThisScope.has(r)) return;
+            if(_heldIds.has(r.reqSource.sourceId) || (_P && _P.heldBack(r.reqSource))) return;   // 3 Dec 2026: held back by the plan, not gone
             if(inScope && !candIds.has(r.reqSource.sourceId)) orphaned.push(r);
         });
 
@@ -3182,6 +3272,7 @@ const AutoReq = (function(){
         store.forEach(r => {
             if(!r.reqSource) return;
             if(r.reqSource.generator === 'reqif' || r.reqSource.generator === 'assumption' || r.reqSource.generator === 'flow-down' || /^asm:/.test(String(r.reqSource.sourceId || ''))){ r.reqSource.orphan = false; r.reqSource.stale = false; return; }
+            { const _Pp = _planPolicy(); if (_Pp && (_Pp.heldBack(r.reqSource) || (_Pp.objWhere() === 'pssa' && r.reqSource.generator === 'fha-prob' && !liveById.has(r.reqSource.sourceId)))) { r.reqSource.orphan = false; return; } }   // 3 Dec 2026: held back by the plan, kept as it is
             const live = liveById.get(r.reqSource.sourceId);
             if(live){
                 r.reqSource.stale = (r.reqSource.fingerprint !== live.reqSource.fingerprint);

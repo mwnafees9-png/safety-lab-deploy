@@ -50,7 +50,7 @@
  * ==========================================================================*/
 (function (root) {
     'use strict';
-    var VERSION = '1.8';   // 1.8 24 Nov 2026: on for everyone, the switch and the way back to the earlier pages retired   // 1.7 1.7 23 Nov 2026: fillAs: a built-in demo is filled through the steps of the Autopilots, signed by its named engineer on a fixed date   // 1.6 23 Nov 2026: each resource failure says what it does to each function it feeds (no effect with its reason, partial loss, total loss, wrong action); the CoFFE and the fault tree place it by that   // 1.5 17 Nov 2026: no ARP table numbers on any table; the two interdependence tables carry their title in the top row, with a white vertical divider; the common resource table has no left-hand column.   // 1.4 17 Nov 2026: "check" for "tick"; the AI reads a design document or the engineer's words and proposes the systems, functions and resources (a person accepts each); the resources are Assumed until compared with the architecture document; what was sent can be taken back out from the page.   // 1.3 17 Nov 2026: a function that does the job is traced up to the aircraft function when it is checked or added here (and the trace the Autopilot made comes off with the check); a resource's providing function is written where the architecture reads it (providedByFunctions).   // 1.2 16 Nov 2026: the Autopilot ASKS for each system and its function, and whether it is a resource system; a resource system is a row of Table Q.4-2, never a column of Table Q.4-1; no resource is checked by the tool.   // 1.1 16 Nov 2026: a field in a row lines up with its label and its button (the site's own bottom margin on fields is taken off inside the Autopilots)
+    var VERSION = '1.9';   // 1.9 3 Dec 2026: the Autopilots on the page follow the safety program plan's combined methods   // 1.8 24 Nov 2026: on for everyone, the switch and the way back to the earlier pages retired   // 1.7 1.7 23 Nov 2026: fillAs: a built-in demo is filled through the steps of the Autopilots, signed by its named engineer on a fixed date   // 1.6 23 Nov 2026: each resource failure says what it does to each function it feeds (no effect with its reason, partial loss, total loss, wrong action); the CoFFE and the fault tree place it by that   // 1.5 17 Nov 2026: no ARP table numbers on any table; the two interdependence tables carry their title in the top row, with a white vertical divider; the common resource table has no left-hand column.   // 1.4 17 Nov 2026: "check" for "tick"; the AI reads a design document or the engineer's words and proposes the systems, functions and resources (a person accepts each); the resources are Assumed until compared with the architecture document; what was sent can be taken back out from the page.   // 1.3 17 Nov 2026: a function that does the job is traced up to the aircraft function when it is checked or added here (and the trace the Autopilot made comes off with the check); a resource's providing function is written where the architecture reads it (providedByFunctions).   // 1.2 16 Nov 2026: the Autopilot ASKS for each system and its function, and whether it is a resource system; a resource system is a row of Table Q.4-2, never a column of Table Q.4-1; no resource is checked by the tool.   // 1.1 16 Nov 2026: a field in a row lines up with its label and its button (the site's own bottom margin on fields is taken off inside the Autopilots)
     function g(n) { try { if (root.SLEnv && root.SLEnv.get) { var v = root.SLEnv.get(n); if (v !== undefined) return v; } } catch (_) {} try { return root[n]; } catch (_) { return undefined; } }
     function arr(v) { return Array.isArray(v) ? v : []; }
     function S(v) { return v == null ? '' : String(v); }
@@ -345,7 +345,16 @@
     function apName(k) { return k === 'idp' ? 'Interdependence' : (EXT[k] && EXT[k].name) || k; }
     function apSteps(k) { return k === 'idp' ? STEPS : (EXT[k] && EXT[k].steps) || []; }
     function apStatus(k, fc) { return k === 'idp' ? status(fc) : (EXT[k] && EXT[k].status ? safe(function () { return EXT[k].status(fc); }, { k: 'new' }) : { k: 'new' }); }
-    function setAp(k) { if (k !== 'idp' && !EXT[k]) k = 'idp'; ui.takeAsk = null; ui.stepOf[ui.ap] = ui.step; ui.ap = k; ui.step = ui.stepOf[k] || 0; ui.blocked = ''; ui.signMiss = false; ui.sign = null; }
+    // 3 Dec 2026 (Waqas, wire-first item 2): the Autopilots on this page follow the safety program plan's combined methods
+    // as applied (sspp.combined): MAC and CoFFE each only when the plan uses them; Interdependence whenever any of the
+    // three is used (MAC and CoFFE start from it). Not applied: all three, as before. Their answers are kept either way.
+    function apOn(k) {
+        var P = root.SLPlanPolicy, c = P && P.combinedApplied ? P.combinedApplied() : null; if (!c) return true;
+        if (k === 'idp') return c.interdep || c.mac || c.coffe;
+        if (k === 'mac') return c.mac; if (k === 'cof') return c.coffe; return true;
+    }
+    function apsOn() { return ORDER.filter(function (k) { return (k === 'idp' || EXT[k]) && apOn(k); }); }
+    function setAp(k) { if ((k !== 'idp' && !EXT[k]) || !apOn(k)) k = apsOn()[0] || 'idp'; ui.takeAsk = null; ui.stepOf[ui.ap] = ui.step; ui.ap = k; ui.step = ui.stepOf[k] || 0; ui.blocked = ''; ui.signMiss = false; ui.sign = null; }
     function curFc() { var all = fcs(); if (!all.length) return null; var f = ui.fc && fcOf(ui.fc); if (!f) { f = all[0]; ui.fc = f.key; } return f; }
     function tick(fc, colId, role) {
         memoClear();
@@ -677,8 +686,8 @@
         var fc = curFc();
         var bar = '<div class="apx-bar"><span style="font-size:12.5px">Nothing reaches the PASA until you send it.</span></div>';
         if (!fc) return '<div class="apx">' + bar + card('Nothing to work on yet', 'The Interdependence Autopilot needs at least one aircraft failure condition. Add them in the aircraft FHA first.', '') + '</div>';
-        if (ui.ap !== 'idp' && !EXT[ui.ap]) setAp('idp');
-        var STP = apSteps(ui.ap), aps = ORDER.filter(function (k) { return k === 'idp' || EXT[k]; });
+        if ((ui.ap !== 'idp' && !EXT[ui.ap]) || !apOn(ui.ap)) setAp(apsOn()[0] || 'idp');
+        var STP = apSteps(ui.ap), aps = apsOn();
         ui.step = Math.max(0, Math.min(ui.step, STP.length - 1));
         var st = apStatus(ui.ap, fc), i = ui.step;
         var h = '<div class="apx">' + bar
@@ -827,7 +836,7 @@
         var old = v.querySelector(':scope > [data-apx-entry]'); if (old) old.remove();
         style();
         var b = document.createElement('div'); b.className = 'apx'; b.setAttribute('data-apx-entry', '1');
-        b.innerHTML = '<div class="apx-bar" style="margin:0 0 10px"><b>The Autopilots that feed this report:</b>' + ORDER.filter(function (k) { return k === 'idp' || EXT[k]; }).map(function (k) { return '<button type="button" class="apx-btn" data-apx-open="' + k + '">' + E(apName(k)) + ' Autopilot</button>'; }).join('') + '</div>';
+        b.innerHTML = '<div class="apx-bar" style="margin:0 0 10px"><b>The Autopilots that feed this report:</b>' + apsOn().map(function (k) { return '<button type="button" class="apx-btn" data-apx-open="' + k + '">' + E(apName(k)) + ' Autopilot</button>'; }).join('') + '</div>';
         b.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('[data-apx-open]') : null; if (t) open(t.dataset.apxOpen); });
         var head = v.querySelector(':scope > .header-with-export');
         if (head && head.nextSibling) v.insertBefore(b, head.nextSibling); else v.insertBefore(b, v.firstChild);
@@ -848,7 +857,7 @@
     var api = { VERSION: VERSION, open: open, enabled: enabled, on: on, off: off, render: render, fillAs: fillAs, filling: filling,
         model: { proposals: proposals, resStatus: resStatus, resBasis: resBasis, fcs: fcs, fcOf: fcOf, allCols: allCols, cellOf: cellOf, picked: picked, resources: resources, resState: resState, resPicked: resPicked, effectRows: effectRows, craText: craText, craState: craState, craWhy: craWhy, craShared: craShared, CRA_STATES: CRA_STATES, SHARED_MODES: SHARED_MODES, left: left, status: status, MODES: MODES },
         act: { propose: propose, acceptProposal: acceptProposal, dismissProposal: dismissProposal, setCompare: setCompare, cleanProposals: cleanProposals, addResourceFull: addResourceFull, tick: tick, setRole: setRole, proposal: proposal, resTick: resTick, feed: feed, mode: mode, setCra: setCra, setCraSt: setCraSt, setCraWhy: setCraWhy, send: send, addSystem: addSystem, addFunction: addFunction, addResource: addResource },
-        tables: { q41: tableQ41, q42: tableQ42, b3: tableB3 }, _ui: ui, _html: html, register: register, setAp: setAp,
+        tables: { q41: tableQ41, q42: tableQ42, b3: tableB3 }, _ui: ui, _html: html, register: register, setAp: setAp, apOn: apOn, apsOn: apsOn,
         kit: { craState: craState, craWhy: craWhy, craShared: craShared, effectRows: effectRows, craText: craText, takeOut: takeOut, doTakeOut: doTakeOut, traceUp: traceUp, fnRow: fnRow, derived: derived, isResSys: isResSys, providerText: providerText, g: g, arr: arr, S: S, E: E, T: T, lc: lc, safe: safe, fn: fn, pc: pc, now: now, who: who, save: save, toast: toast, store: store, card: card, preview: preview, abbr: abbr, style: style, fcs: fcs, fcOf: fcOf, curFc: curFc, systems: systems, allCols: allCols, colOf: colOf, cellOf: cellOf, picked: picked, resources: resources, resState: resState, resPicked: resPicked, providerNames: providerNames, acFnName: acFnName, acFnLabel: acFnLabel, fcWord: fcWord, status: status, apStatus: apStatus, peek: peek, ui: ui, draw: function () { draw(); }, val: function (sel) { return val(sel); }, rerender: function () { rerender(); } } };
     try { root.SLApxAuto = api; } catch (_) {}
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

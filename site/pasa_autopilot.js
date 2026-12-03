@@ -54,7 +54,7 @@
 // Every number comes from SLTopBasis and the trees. window.SLPasaAuto.
 (function (root) {
     'use strict';
-    var VERSION = '2.8';   // 2.8 26 Nov 2026: a tree built from the CoFFE or MAC (apx_trees.js) asks no linking question for what it placed; without one, each traced line is asked "on its own, or only together with others?" and placed; a change waiting on a baseline and additions left without their gate are open items. // 2.7 24 Nov 2026: the Interdependence and CoFFE Autopilots ask the interdependence and CoFFE questions (on for everyone); the PASA shows where they stand and opens them. // 2.6 23 Nov 2026: an appendix shows the PASA assumptions the Autopilots record. // 2.5 15 Nov 2026: an appendix shows what the Interdependence, MAC and CoFFE Autopilots sent (apx_bridge.js). // 2.2 11 Nov 2026: a gate whose inputs are all held tighter than their shares says what they use of its budget
+    var VERSION = '2.9';   // 2.9 3 Dec 2026: the method, the CoFFE choice and the requirement levels are the safety program plan's (one home)   // 2.8 26 Nov 2026: a tree built from the CoFFE or MAC (apx_trees.js) asks no linking question for what it placed; without one, each traced line is asked "on its own, or only together with others?" and placed; a change waiting on a baseline and additions left without their gate are open items. // 2.7 24 Nov 2026: the Interdependence and CoFFE Autopilots ask the interdependence and CoFFE questions (on for everyone); the PASA shows where they stand and opens them. // 2.6 23 Nov 2026: an appendix shows the PASA assumptions the Autopilots record. // 2.5 15 Nov 2026: an appendix shows what the Interdependence, MAC and CoFFE Autopilots sent (apx_bridge.js). // 2.2 11 Nov 2026: a gate whose inputs are all held tighter than their shares says what they use of its budget
     function g(n) { try { if (root.SLEnv && root.SLEnv.get) { var v = root.SLEnv.get(n); if (v !== undefined) return v; } } catch (_) {} try { return root[n]; } catch (_) { return undefined; } }
     function arr(v) { return Array.isArray(v) ? v : []; }
     function S(v) { return v == null ? '' : String(v); }
@@ -333,7 +333,21 @@
     }
 
     // ---- CoFFE ----------------------------------------------------------------------------------------------------------
-    function coffeOn() { var p = pc(), sl = p && p.safetyProgramPlan && p.safetyProgramPlan.slots; var v = sl ? sl.combinedEffects : null; return v === 1 || v === 2 ? true : v === 0 ? false : null; }
+    // 3 Dec 2026 (Waqas, wire-first item 1: "one answer, one home"): the CoFFE choice is the safety program plan's combined
+    // methods answer (sspp.combined); the Program Planning slot is read only while the plan has not answered it
+    function POL() { return root.SLPlanPolicy || null; }
+    function planMethod() { var P = POL(); return P && P.methodText ? P.methodText('pasa') : ''; }
+    function coffeOn() { var c = POL() && POL().combined ? POL().combined() : null; if (c && (c.interdep || c.mac || c.coffe)) return c.coffe; var p = pc(), sl = p && p.safetyProgramPlan && p.safetyProgramPlan.slots; var v = sl ? sl.combinedEffects : null; return v === 1 || v === 2 ? true : v === 0 ? false : null; }
+    // the PASA's CoFFE answer written into the plan: CoFFE added (with the interdependence analysis it starts from) or taken out
+    function setCoffe(yes) {
+        var PA = root.SLPlanAuto, P = POL();
+        var cur = P ? P.answer('sspp.combined').split('|').filter(Boolean) : [];
+        if (yes) { if (cur.indexOf('interdep') < 0) cur.push('interdep'); if (cur.indexOf('coffe') < 0) cur.push('coffe'); }
+        else cur = cur.filter(function (x) { return x !== 'coffe'; });
+        if (PA && PA.answer) PA.answer('sspp.combined', cur);
+        var m = cur.indexOf('mac') >= 0, c = cur.indexOf('coffe') >= 0;
+        setSlot(m && c ? 2 : m ? 0 : c ? 1 : 0);
+    }
     function coffeCasesOf(gr) { return safe(function () { return (root.coffeCases || coffeCases)(gr.gov) || []; }, []) || []; }   // eslint-disable-line no-undef
     function coffeVerdictOf(gr, k) { var p = pc(), v = p && p.coffe && p.coffe.verdicts ? p.coffe.verdicts[S(gr.gov.internalId) + '§' + k.key] : null; if (v) return { v: v.verdict, src: 'person' }; var cmp = safe(function () { return (root.coffeComputed || coffeComputed)(gr.gov, k); }, null); if (cmp && (cmp === 'yes' || cmp === 'no' || cmp.verdict)) return { v: cmp.verdict || cmp, src: 'mac' }; return null; }   // eslint-disable-line no-undef
     var STATE_WORD = { 'total loss': 'total loss', malfunction: 'malfunction' };
@@ -480,7 +494,7 @@
         var f = store().front, left = [];
         if (!f.scope) left.push(F_QS[0].text);
         if (!f.desc) left.push(F_QS[1].text);
-        if (!f.method) left.push(F_QS[2].text);
+        if (!f.method && !planMethod()) left.push(F_QS[2].text);
         if (coffeOn() === null) left.push(F_QS[3].text);
         var RT = root.SLReqTrace; if (RT) RT.TYPES.forEach(function (t) { if (!RT.pasaLevels(t.id, null).levels.length) left.push('At what level are ' + lc(t.name) + ' requirements derived?'); });
         return left;
@@ -552,7 +566,9 @@
         var sys = systems();
         b.push(P(f.desc === 'own' && f.descText ? T(f.descText) : f.desc === 'project' ? prog + ', with ' + listJoin(sys.map(function (s) { return T(s.name || s.id); })) + '.' : 'Not decided yet: the description of the aircraft.', 'pasa.desc'));
         b.push(H(1, 'Method'));
-        b.push(P(f.method === 'own' && f.methodText ? T(f.methodText) : f.method === 'std' ? 'The assessment follows ARP4761A for the safety assessment process and ARP4754B for development assurance, with the objectives of ' + acRef() + ' (' + regulation() + '). Probabilities are per flight hour, worked out over an average flight of ' + hoursWord() + '.' : 'Not decided yet: the method and the numbers.', 'pasa.method'));
+        var pm = planMethod();
+        if (pm) b.push(P('The assessment follows ARP4761A for the safety assessment process and ARP4754B for development assurance, with the objectives of ' + acRef() + ' (' + regulation() + '), as the Safety Program Plan sets out. ' + pm + ' Probabilities are per flight hour, worked out over an average flight of ' + hoursWord() + '.', 'pasa.method'));
+        else b.push(P(f.method === 'own' && f.methodText ? T(f.methodText) : f.method === 'std' ? 'The assessment follows ARP4761A for the safety assessment process and ARP4754B for development assurance, with the objectives of ' + acRef() + ' (' + regulation() + '). Probabilities are per flight hour, worked out over an average flight of ' + hoursWord() + '.' : 'Not decided yet: the method and the numbers.', 'pasa.method'));
         b.push(P('Each appendix takes each failure condition of one function at its worst case (the most severe flight phase, and the longest exposure where two are equally severe). It first sets out how the systems feed it and what they share, then shows its fault tree as it stands in the tool (the system trees are linked in by the engineer; a tree nobody has built yet says so), says what the tree means, checks the numbers against the objective, and ends with the requirements that make it so and how each will be closed. The requirements are generated by AutoReq from the analysis; they are the mitigations.'));
         var RT = root.SLReqTrace;
         if (RT) b.push({ k: 'table', name: 'levels', title: 'The level each type of requirement is derived at', q: 'pasa.lvl', rows: RT.TYPES.map(function (t) { var l = RT.levelFor(t.id, {}).level; return { 'Requirement type': t.name, 'What it covers': t.what, 'Derived at': l ? RT.levelLabel(l) : 'Not decided yet' }; }), lead: '{N} lists the level chosen for each type; an appendix says where a failure condition differs.' });
@@ -777,12 +793,14 @@
         h += card('pasa.scope', Q({ id: 'pasa.scope', text: 'What does this PASA cover?', why: 'The scope goes in the first part of the report.', picked: f.scope || null, options: [{ id: 'all', label: 'Every configuration and flight phase in the AFHA', impact: 'The report says it covers the whole AFHA.' }, { id: 'part', label: 'Only part of it', impact: 'You say what is left out and why; the report says so.' }] }) + (f.scope === 'part' ? textBox('pasa.scopeNote', 'What is left out, and why', f.scopeNote, 'For example: the ground handling configurations, assessed in a later issue.') : ''), !!f.scope);
         var sysN = systems().length;
         h += card('pasa.desc', Q({ id: 'pasa.desc', text: 'Is this the aircraft the PASA assesses?', why: 'From the project: ' + (S(safe(function () { return g('projectName'); }, '')) || 'this project') + ', with ' + sysN + ' systems in the architecture.', picked: f.desc || null, options: [{ id: 'project', label: 'Yes, describe it from the project', impact: 'The report names the aircraft and lists its systems from the architecture.' }, { id: 'own', label: 'I will write the description', impact: 'The report uses your words.' }] }) + (f.desc === 'own' ? textBox('pasa.descText', 'The aircraft, in a few sentences', f.descText, '') : ''), !!f.desc);
-        h += card('pasa.method', Q({ id: 'pasa.method', text: 'Which method and numbers does the PASA use?', why: 'From the project: ' + regulation() + ', objectives from ' + acRef() + ', an average flight of ' + hoursWord() + '.', picked: f.method || null, options: [{ id: 'std', label: 'ARP4761A and ARP4754B, per flight hour over the average flight', impact: 'The report states the method and the numbers from the project.' }, { id: 'own', label: 'I will write the method', impact: 'The report uses your words.' }] }) + (f.method === 'own' ? textBox('pasa.methodText', 'The method', f.methodText, '') : ''), !!f.method);
+        var pm = planMethod();
+        if (pm) h += card('pasa.method', '<div class="slap-q">Which method and numbers does the PASA use?</div><div class="paq-x" data-paq-planmethod="1">From the Safety Program Plan: ' + E(pm) + '</div><button type="button" class="paq-b" onclick="switchTab(\'plan-auto\');if(window.SLPlanAuto)SLPlanAuto.ui.open(\'sspp\')">Change it in the plan</button>', true);
+        else h += card('pasa.method', Q({ id: 'pasa.method', text: 'Which method and numbers does the PASA use?', why: 'From the project: ' + regulation() + ', objectives from ' + acRef() + ', an average flight of ' + hoursWord() + '.', picked: f.method || null, options: [{ id: 'std', label: 'ARP4761A and ARP4754B, per flight hour over the average flight', impact: 'The report states the method and the numbers from the project.' }, { id: 'own', label: 'I will write the method', impact: 'The report uses your words.' }] }) + (f.method === 'own' ? textBox('pasa.methodText', 'The method', f.methodText, '') : ''), !!f.method);
         var co = coffeOn();
-        h += card('pasa.coffe', Q({ id: 'pasa.coffe', text: 'Do a combined functional failure effects (CoFFE) analysis?', why: 'A CoFFE lists which system failures, alone or together, produce each failure condition. It catches combinations a tree built top down can miss. The same choice as the Plan Autopilot\'s.', picked: co === true ? 'yes' : co === false ? 'no' : null, options: [{ id: 'yes', label: 'Yes', impact: 'Each appendix gets a CoFFE part before its fault tree, with its cases to answer.' }, { id: 'no', label: 'No', impact: 'Interdependence and common resources carry the argument.' }] }), co !== null);
+        h += card('pasa.coffe', Q({ id: 'pasa.coffe', text: 'Do a combined functional failure effects (CoFFE) analysis?', why: 'A CoFFE lists which system failures, alone or together, produce each failure condition. It catches combinations a tree built top down can miss. Your answer is written into the Safety Program Plan\'s methods for failure conditions across systems.', picked: co === true ? 'yes' : co === false ? 'no' : null, options: [{ id: 'yes', label: 'Yes', impact: 'Each appendix gets a CoFFE part before its fault tree, with its cases to answer.' }, { id: 'no', label: 'No', impact: 'Interdependence and common resources carry the argument.' }] }), co !== null);
         if (RT) {
-            var lv = '<div class="slap-q">At what levels is each type of requirement written?</div><div class="paq-x">AutoReq writes every requirement from the analysis. For each type, tick where it is written: at the aircraft, flowed down to each system that carries it, or both. A system requirement is traced to the aircraft one above it. It applies to every function in this report; an appendix can change it for its own function.</div><table class="paq-t"><tbody>';
-            RT.TYPES.forEach(function (t) { var cur = RT.pasaLevels(t.id, null).levels; lv += '<tr data-ccq-row="pasa.lvl.' + E(t.id) + '"><td><b>' + E(t.name) + '</b><div class="paq-x" style="margin:2px 0 0">' + E(t.what) + '</div></td><td style="white-space:nowrap">' + RT.PASA_LEVELS.map(function (l) { var on = cur.indexOf(l) >= 0; return '<button type="button" role="checkbox" aria-checked="' + on + '" class="paq-b' + (on ? ' on' : '') + '" data-paq-lvl="' + E(t.id + ':' + l) + '" onclick="SLPasaAuto.ui.level(' + J(t.id) + ',' + J(l) + ')">' + (on ? '\u2713 ' : '') + E(l === 'aircraft' ? 'Aircraft' : 'Systems') + '</button>'; }).join('') + '</td></tr>'; });
+            var lv = '<div class="slap-q">At what levels is each type of requirement written?</div><div class="paq-x">AutoReq writes every requirement from the analysis. For each type, tick where it is written: at the aircraft, flowed down to each system that carries it, or both. A system requirement is traced to the aircraft one above it. It applies to every function in this report; an appendix can change it for its own function. These ticks are the Safety Program Plan\'s answer: changing one here changes the plan.</div><table class="paq-t"><tbody>';
+            RT.TYPES.forEach(function (t) { var cx = RT.pasaLevels(t.id, null), cur = cx.levels; lv += '<tr data-ccq-row="pasa.lvl.' + E(t.id) + '"><td><b>' + E(t.name) + '</b><div class="paq-x" style="margin:2px 0 0">' + E(t.what) + (cx.from === 'plan' ? ' From the Safety Program Plan.' : '') + '</div></td><td style="white-space:nowrap">' + RT.PASA_LEVELS.map(function (l) { var on = cur.indexOf(l) >= 0; return '<button type="button" role="checkbox" aria-checked="' + on + '" class="paq-b' + (on ? ' on' : '') + '" data-paq-lvl="' + E(t.id + ':' + l) + '" onclick="SLPasaAuto.ui.level(' + J(t.id) + ',' + J(l) + ')">' + (on ? '\u2713 ' : '') + E(l === 'aircraft' ? 'Aircraft' : 'Systems') + '</button>'; }).join('') + '</td></tr>'; });
             h += card('pasa.lvl', lv + '</tbody></table>', RT.TYPES.every(function (t) { return RT.pasaLevels(t.id, null).levels.length > 0; }));
         }
         return h;
@@ -915,7 +933,7 @@
             if (qid === 'pasa.scope') s0.front.scope = opt;
             else if (qid === 'pasa.desc') s0.front.desc = opt;
             else if (qid === 'pasa.method') s0.front.method = opt;
-            else if (qid === 'pasa.coffe') setSlot(opt === 'yes' ? 2 : 0);   // yes: the hybrid (MAC model and CoFFE), the Plan Autopilot's mapping
+            else if (qid === 'pasa.coffe') setCoffe(opt === 'yes');   // 3 Dec 2026: written into the plan's combined methods (one home)
             else if ((m = /^fc\.([^.]+)\.trace\.(.+)$/.exec(qid))) {
                 var gr = groupOf(m[1]); if (!gr) throw fail('This failure condition is no longer offered.');
                 if (opt === 'ex') { ui.open[qid] = 'ex'; var R = R0(); if (R) R.render(); return; }

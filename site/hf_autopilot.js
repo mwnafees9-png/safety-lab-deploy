@@ -28,7 +28,7 @@
 // Deterministic: no AI, no invented numbers (task times are typed by the engineer, with where they came from).
 (function (root) {
     'use strict';
-    var VERSION = '1.1';   // 1.1 23 Nov 2026: dates from SLAutopilotUI.now; while a built-in demo is filled, the questions are worked out once per change of shape
+    var VERSION = '1.2';   // 1.2 3 Dec 2026: the Human Factors Plan's scope: only the functions marked changed when the plan says so   // 1.1 23 Nov 2026: dates from SLAutopilotUI.now; while a built-in demo is filled, the questions are worked out once per change of shape
     function U() { return root.SLAutopilotUI; }
     function HF() { return root.HF_ANALYSES; }
     function _g(n) { try { if (root.SLEnv && root.SLEnv.get) { var v = root.SLEnv.get(n); if (v !== undefined) return v; } } catch (_) {} try { return root[n]; } catch (_) { return undefined; } }
@@ -54,11 +54,22 @@
     function _short(s, n) { s = S(s); return s.length > (n || 70) ? s.slice(0, (n || 70) - 1) + '…' : s; }
 
     // ---- the project ---------------------------------------------------------------------------------------
-    function functions() { return _arr(_g('acFunctionsData')).filter(function (f) { return f && f.internalId != null; }); }
+    function allFunctions() { return _arr(_g('acFunctionsData')).filter(function (f) { return f && f.internalId != null; }); }
+    // 3 Dec 2026 (Waqas, wire-first item 2: "HF scope follows the plan"): when the Human Factors Plan, as applied, covers the
+    // changed parts of the flight deck only (hfp.need = changed), the Autopilot works on the aircraft functions marked
+    // changed (projectConfig.hfAuto.changed, ticked on its overview) and the failure conditions of those functions. Answers
+    // given for a function left out are kept, never deleted.
+    function changedOnly() { var P = root.SLPlanPolicy; return !!(P && P.hfChangedOnly && P.hfChangedOnly()); }
+    function changedIds() { return _arr(_peek().changed).map(S); }
+    function functions() { var all = allFunctions(); if (!changedOnly()) return all; var c = changedIds(); return all.filter(function (f) { return c.indexOf(S(f.internalId)) >= 0; }); }
+    function setChanged(fid, on) { var s = _store(); s.changed = _arr(s.changed).map(S).filter(function (x) { return x !== S(fid); }); if (on) s.changed.push(S(fid)); _save(); return s.changed.slice(); }
     function fnLabel(f) { return S(f.subName || f.funcName || f.subId || f.funcId); }
     var NO_CREW = /^(none|no crew effect|n\/?a|-|—)?$/i;
     function crewFcs() {
-        return _arr(_g('acFhaData')).filter(function (f) { return f && S(f.fcId) && !NO_CREW.test(S(f.effCrew)); });
+        var all = _arr(_g('acFhaData')).filter(function (f) { return f && S(f.fcId) && !NO_CREW.test(S(f.effCrew)); });
+        if (!changedOnly()) return all;
+        var subs = functions().map(function (f) { return S(f.subId); }).filter(Boolean);
+        return all.filter(function (r) { var ids = _arr(r.subIds).map(S).concat(r.subId ? [S(r.subId)] : []); return !ids.length || ids.some(function (x) { return subs.indexOf(x) >= 0; }); });
     }
     function fcById(id) { return _arr(_g('acFhaData')).find(function (f) { return f && S(f.fcId) === S(id); }) || null; }
     function fcLabel(f) { return f ? S(f.fcId) + ' ' + _short(f.fcDesc || f.failureCondition || '', 80) : ''; }
@@ -518,10 +529,16 @@
             '<button type="button" class="slap-btn" onclick="switchTab(\'hfa-results\')">See the results</button><button type="button" class="slap-btn" onclick="SLHfAuto.ui.report()">Write the human factors report</button></div>' +
             '<div class="slap-grid"><div>' + U().rail(items, 'SLHfAuto.ui.stage') + '</div><div data-hf-auto-body="1">' + body + '</div></div></div>';
     }
+    function _changedHtml() {
+        if (!changedOnly()) return '';
+        var c = changedIds(), all = allFunctions();
+        return '<div class="slap-q" data-hf-changed="1">Which aircraft functions change on the flight deck?</div><div class="slap-why">The Human Factors Plan covers the changed parts of the flight deck only. The steps below work on the functions ticked here and their failure conditions.</div>'
+            + '<div class="hfa-chips">' + all.map(function (f) { var on = c.indexOf(S(f.internalId)) >= 0; return '<button type="button" role="checkbox" aria-checked="' + on + '" class="hfa-chip' + (on ? ' on' : '') + '" data-hf-chg="' + E(S(f.internalId)) + '" onclick="SLHfAuto.ui.changed(' + J(S(f.internalId)) + ',' + (!on) + ')">' + (on ? '\u2713 ' : '') + E(fnLabel(f)) + '</button>'; }).join('') + '</div>';
+    }
     function _overviewHtml(res, cov, tot) {
         var first = cov.find(function (c) { return c.st.state === 'todo'; });
         var groups = ['Concept', 'Preliminary design', 'Detailed design', 'Certification'];
-        return '<div class="slap-q">The human factors work for this aircraft, in the order the design does it</div>' +
+        return _changedHtml() + '<div class="slap-q">The human factors work for this aircraft, in the order the design does it</div>' +
             '<div class="slap-why">Each step asks plain questions built from the project: the aircraft functions, the failure conditions and what they do to the crew, the flight phases, the flight deck. Every answer fills the tables on the HF results page; nothing is typed twice.</div>' +
             '<table class="slap-tbl"><tr><th>Design stage</th><th>Step</th><th>What it settles</th><th>Progress</th></tr>' + groups.map(function (g) {
                 return cov.filter(function (c) { return c.s.def.phase === g; }).map(function (c, i) {
@@ -553,6 +570,7 @@
             '<div class="slap-nav"><button type="button" class="slap-btn" ' + (step ? '' : 'disabled') + ' onclick="SLHfAuto.ui.step(' + (step - 1) + ')">Back</button><button type="button" class="slap-btn p" onclick="SLHfAuto.ui.step(' + (step + 1) + ')">' + (step === n - 1 ? 'See the result' : 'Next') + '</button></div>';
     }
     function _emptyWhy(key) {
+        if (key === 'alloc' && changedOnly() && allFunctions().length) return 'The Human Factors Plan covers the changed parts of the flight deck only, and no aircraft function is marked changed yet. Mark them on the overview (All steps).';
         return ({ alloc: 'The project has no aircraft functions yet. Add them on the Functions page (or let the AI draft them from the architecture), and they appear here.',
             tid: 'No function is given to the crew yet and no failure condition has a crew effect. Answer step 1 first, or record the crew effect of each failure condition on the FHA.',
             load: 'No crew procedures yet. Answer step 2 first.', err: 'No crew procedures yet. Answer step 2 first.',
@@ -784,7 +802,8 @@
         sign: function (key) { sign(key); render(); },
         next: function () { var i = STAGES.findIndex(function (x) { return x.key === state.stage; }); var nx = STAGES[(i + 1) % STAGES.length]; ui.stage(nx.key); },
         resTab: function (k) { state.resTab = k; renderResults(); },
-        report: report
+        report: report,
+        changed: function (fid, on) { setChanged(fid, on); render(); }
     };
     function mount() {
         if (typeof document === 'undefined') return false;
@@ -804,6 +823,6 @@
     if (typeof document !== 'undefined') { var tries = 40, t = setInterval(function () { if (mount() || --tries <= 0) clearInterval(t); }, 250); }
     root.SLHfAuto = { VERSION: VERSION, STAGES: STAGES, ERR: ERR, compute: compute, stageStatus: stageStatus, coverage: coverage, answer: answer, setLoad: setLoad, setErr: setErr, setAlert: setAlert, setGrid: setGrid, setMfc: setMfc, addInterface: addInterface,
         sign: sign, workload: workload, workloadSvg: workloadSvg, interfaces: interfaces, report: report, render: render, ui: ui, state: state,
-        setAlloc: setAlloc, setPhase: setPhase, allocMap: allocMap, syncTasks: syncTasks, results: results, renderResults: renderResults };
+        setAlloc: setAlloc, setPhase: setPhase, allocMap: allocMap, setChanged: setChanged, changedOnly: changedOnly, functions: functions, syncTasks: syncTasks, results: results, renderResults: renderResults };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.SLHfAuto;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -12500,7 +12500,7 @@ function autoReqPreview(){
     });
     // 1 Dec 2026: what was found and not written (a missing aircraft parent, a system rated above its parent, a sentence
     // that is already a requirement). Nothing to accept here: each one is fixed in the FHA or the trace.
-    const FKIND = { 'no-parent': 'No aircraft parent', 'above-parent': 'More severe than its parent', 'duplicate': 'Already a requirement' };
+    const FKIND = { 'no-parent': 'No aircraft parent', 'above-parent': 'More severe than its parent', 'duplicate': 'Already a requirement', 'plan': 'The Safety Program Plan' };   // 3 Dec 2026: what the plan held back
     html += sectionHtml('Found, not written', merge.findings || [], f => {
         return `<div class="ar-preview-item ar-finding" data-kind="${esc(f.kind)}" style="border-left:3px solid #b45309;"><div><strong>${esc(FKIND[f.kind] || f.kind)}</strong>${f.fcId ? ' &middot; ' + esc(f.fcId) : ''}</div><div style="font-size:0.85em; margin-top:4px;">${esc(f.text)}</div></div>`;
     });

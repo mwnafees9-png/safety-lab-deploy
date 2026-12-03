@@ -27,7 +27,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '1.2';   // 1.2 23 Nov 2026: the FHA rows kept per project generation, looked up by id   // 1.1 10 Nov 2026: several levels per type (PASA aircraft and/or systems, PSSA systems and/or items), flow-down rows traced to their parent
+    var VERSION = '1.3';   // 1.3 3 Dec 2026: the program-wide level of each type is the safety program plan's answer   // 1.2 23 Nov 2026: the FHA rows kept per project generation, looked up by id   // 1.1 10 Nov 2026: several levels per type (PASA aircraft and/or systems, PSSA systems and/or items), flow-down rows traced to their parent
     function g(n) { try { if (root.SLEnv && root.SLEnv.get) { var v = root.SLEnv.get(n); if (v !== undefined) return v; } } catch (_) {} try { return root[n]; } catch (_) { return undefined; } }
     function arr(v) { return Array.isArray(v) ? v : []; }
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -79,10 +79,15 @@
         a = a.map(function (x) { return x === 'item' && allowed === PASA_LEVELS ? 'system' : String(x); }).filter(function (x, i, arr2) { return allowed.indexOf(x) >= 0 && arr2.indexOf(x) === i; });
         return a.length ? allowed.filter(function (x) { return a.indexOf(x) >= 0; }) : null;
     }
-    // the PASA's levels for a type: the aircraft function's own, else the report's
+    // v1.3 (3 Dec 2026, Waqas: "one answer, one home"): the program-wide level of each type is the safety program plan's
+    // answer (sspp.lvl.<type>, plan_autopilot.js). The PASA and the PSSAs show it; ticking a level on the PASA's front writes
+    // it there. A value an earlier version kept here (reqLevels.types) still reads when the plan has not answered.
+    function planLevels(type) { var P = root.SLPlanPolicy; return P && P.answer ? P.answer('sspp.lvl.' + type).split('|').filter(Boolean) : []; }
+    // the PASA's levels for a type: the aircraft function's own, else the plan's, else the report's (before v1.3)
     function pasaLevels(type, fnId) {
         var L = lstore(false);
         var f = fnId != null && L.fn[S(fnId)] ? asList(L.fn[S(fnId)][type], PASA_LEVELS) : null; if (f) return { levels: f, from: 'function' };
+        var pl = asList(planLevels(type).filter(function (x) { return x !== 'item'; }), PASA_LEVELS); if (pl) return { levels: pl, from: 'plan' };
         var r = asList(L.types[type], PASA_LEVELS); if (r) return { levels: r, from: 'report' };
         return { levels: [], from: null };
     }
@@ -92,6 +97,8 @@
         var L = lstore(false), k = S(sysId) + '|' + S(funcId);
         var f = funcId != null && L.sysfn[k] ? asList(L.sysfn[k][type], PSSA_LEVELS) : null; if (f) return { levels: f, from: 'function' };
         var y = sysId != null && L.sys[S(sysId)] ? asList(L.sys[S(sysId)][type], PSSA_LEVELS) : null; if (y) return { levels: y, from: 'system' };
+        var pl0 = planLevels(type), pl = asList(pl0.filter(function (x) { return x !== 'aircraft'; }), PSSA_LEVELS); if (pl) return { levels: pl, from: 'plan' };
+        if (pl0.length) return { levels: [], from: 'plan' };   // the plan writes this type at the aircraft only
         var pa = pasaLevels(type, null).levels;
         if (pa.indexOf('system') >= 0) return { levels: ['system'], from: 'pasa' };
         return { levels: [], from: null };
@@ -103,6 +110,15 @@
         var list = asList(levels, allowed);
         if (levels && levels.length && !list) throw new Error(pssa ? 'A system requirement level is system or item.' : 'An aircraft requirement level is aircraft or system.');
         var L = lstore(true), m;
+        // v1.3: the program-wide (PASA front) levels are the plan's answer; the plan keeps its own item tick
+        var PA = root.SLPlanAuto;
+        if ((!where || where === 'types') && PA && PA.QBY && PA.QBY['sspp.lvl.' + type]) {
+            var keepItem = planLevels(type).indexOf('item') >= 0, nv = (list || []).concat(keepItem ? ['item'] : []);
+            PA.answer('sspp.lvl.' + type, nv);
+            delete L.types[type];
+            save();
+            return true;
+        }
         if (!where || where === 'types') m = L.types;
         else if (pssa && where.fn != null) { var k = S(where.sys) + '|' + S(where.fn); m = L.sysfn[k] = L.sysfn[k] || {}; }
         else if (pssa) m = L.sys[S(where.sys)] = L.sys[S(where.sys)] || {};

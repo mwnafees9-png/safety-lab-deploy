@@ -60,7 +60,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '2.1';   // 2.1 11 Nov 2026: a node's class limit is worked out over the flight of the tree it is in;   // 2.0 11 Nov 2026: no inputs built here, a system failure condition is one shared node linked by the engineer;   // 1.9 10 Nov 2026: an SFHA row feeding several aircraft failure conditions gets its branch on each; 1.8 8 Nov 2026: one tree per failure condition, in any state (see "ONE TREE" below).
+    var VERSION = '2.2';   // 2.2 3 Dec 2026: the safety program plan's quantification line (sspp.quant) and no aircraft tree without a PASA   // 2.1 11 Nov 2026: a node's class limit is worked out over the flight of the tree it is in;   // 2.0 11 Nov 2026: no inputs built here, a system failure condition is one shared node linked by the engineer;   // 1.9 10 Nov 2026: an SFHA row feeding several aircraft failure conditions gets its branch on each; 1.8 8 Nov 2026: one tree per failure condition, in any state (see "ONE TREE" below).
     // 1.5 30 Oct 2026: makeTree in the API (fc_link.js opens a picked condition's tree).
     // 1.4 26 Oct 2026: a tree whose failure condition was marked not applicable in the FCIM is asked about in those words
     var MAJOR = 3;
@@ -95,9 +95,18 @@
         if (sev === 'Hazardous' || sev === 'Catastrophic') return set(cp.isSimpleConventional);
         return true;
     }
+    // 3 Dec 2026 (Waqas, wire-first item 3): the safety program plan, as applied, moves the line (sspp.quant, plan_policy.js):
+    // cathaz: a Major failure condition is qualitative unless its chart says complex; all: a Minor one is quantitative too.
+    // The PASA: with no PASA in the program (its lane off) no aircraft-level tree is made; one already made is kept.
+    function _P() { var P = _g('SLPlanPolicy'); return P && P.quantFloor ? P : null; }
+    function _floor() { var P = _P(), f = P ? P.quantFloor() : ''; return f === 'Minor' ? 2 : MAJOR; }
+    function _pasaOn() { try { var PP = _g('PROGRAM_PLAN'); return !PP || PP.laneOn('pasa') !== false; } catch (_) { return true; } }
     // 'none' (below Major), 'unanswered', 'quant', 'qual', 'similarity'
     function route(row) {
-        if (!row || _rank(row.severity) < MAJOR) return 'none';
+        if (!row || _rank(row.severity) < _floor()) return 'none';
+        var P = _P(), f = P ? P.quantFloor() : '';
+        if (f === 'Minor' && row.severity === 'Minor') return (row.chartProps && row.chartProps.similarPrior === true) ? 'similarity' : 'quant';
+        if (f === 'Hazardous' && row.severity === 'Major') { var cp = row.chartProps || {}; return cp.similarPrior === true ? 'similarity' : (cp.isSimple === false && cp.isRedundant === false) ? 'quant' : 'qual'; }
         if (!characterized(row)) return 'unanswered';
         var d = null;
         try { var AR = _g('AutoReq'); if (AR && AR.decideAnalysisDepth) d = AR.decideAnalysisDepth(row); } catch (_) {}
@@ -142,7 +151,8 @@
         out.forEach(function (g) {
             g.gov = _governing(g.rows);
             g.route = route(g.gov);
-            g.needsTree = _rank(g.gov.severity) >= MAJOR && (g.route === 'quant' || g.route === 'unanswered');
+            g.needsTree = _rank(g.gov.severity) >= _floor() && (g.route === 'quant' || g.route === 'unanswered');
+            if (g.needsTree && g.scope === 'ac' && !_pasaOn()) { g.needsTree = false; g.noPasa = true; }   // 3 Dec 2026: no PASA planned
             // the worst-severity rows, governing first (their phases add up for the exposure)
             var w = _rank(g.gov.severity);
             g.worst = [g.gov].concat(g.rows.filter(function (r) { return r !== g.gov && _rank(r.severity) === w; }));
@@ -585,8 +595,8 @@
             if (!p || !p.autoFcTree || p.autoFcTree.kept || !p.root || p.duplicateOf) return;   // nodes pending, or a copy under review
             var a = p.autoFcTree, scope = a.scope === 'ac' ? 'ac' : _systems().find(function (s) { return s && String(s.id) === String(a.systemId); });
             var g = scope ? groups(scope).find(function (x) { return x.key === a.key; }) : null;
-            if (g && g.needsTree) return;
-            if (shapeFp(p.root) === a.fp) gone.push(p.id); else ask.push({ p: p, why: !g ? (_setAside(a.key) ? 'its failure condition was marked not applicable in the FCIM' : 'its failure condition is gone') : (_rank(g.gov.severity) < MAJOR ? 'its failure condition is ' + g.gov.severity + ' now' : 'the 1309 chart now routes it to ' + (ROUTE_WORDS[g.route] || g.route).toLowerCase()) });
+            if (g && (g.needsTree || g.noPasa)) return;   // 3 Dec 2026: a PASA tree is kept while the PASA is out of the plan (hidden, not harmed)
+            if (shapeFp(p.root) === a.fp) gone.push(p.id); else ask.push({ p: p, why: !g ? (_setAside(a.key) ? 'its failure condition was marked not applicable in the FCIM' : 'its failure condition is gone') : (_rank(g.gov.severity) < _floor() ? 'its failure condition is ' + g.gov.severity + ' now' : g.gov.severity === 'Major' && _P() && _P().quantFloor() === 'Hazardous' ? 'the Safety Program Plan shows Major failure conditions qualitatively' : 'the 1309 chart now routes it to ' + (ROUTE_WORDS[g.route] || g.route).toLowerCase()) });
         });
         if (gone.length) { var keep = _pages().filter(function (p) { return gone.indexOf(p.id) < 0; }); try { ftaPages = keep; } catch (_) { root.ftaPages = keep; } }
         var targets = _applyTargets();

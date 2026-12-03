@@ -89,6 +89,13 @@
         // (Waqas: "RAM to contain markov and anything reliability related").
         // 23 Aug 2026 (3) — the tree family became TABS under Fault Trees
         // (prove_tabs.js, render-gated per lane); no rail rows to hide.
+        // 3 Dec 2026 (Waqas, wire-first item 2: "the plan decides which pages exist"): the PASA and its Interdependence, MAC
+        // and CoFFE page are lanes, set by the safety program plan (sspp.pasa, sspp.combined). With no PASA the AFHA feeds the
+        // PSSAs straight: no aircraft-level tree is made for a failure condition (fc_auto_trees.js), and the PSSAs take
+        // their targets from the aircraft FHA. Hidden, not harmed: the PASA answers and trees stay in the project.
+        { id: 'pasa',   group: 'safety', name: 'Preliminary aircraft safety assessment (PASA)', std: 'ARP4761A §3.3 · App B',
+          snav: ['snav-pasa'],   tabs: ['pasa'],
+          expected: ['Part 25', 'Part 23', 'Part 27', 'Part 29', 'sc-vtol'] },
         { id: 'markov', group: 'ram', name: 'Markov attachments', std: 'ARP4761A App I',
           snav: [], tabs: ['markov'], expected: [] },
         { id: 'eta',    group: 'ram', name: 'Event Trees', std: 'Event tree analysis — NOT an ARP4761A method',
@@ -120,8 +127,10 @@
           snav: ['snav-sneak'], tabs: ['sneak'], expected: [] },
         { id: 'ram-lcc', group: 'ram', name: 'Life-cycle cost', std: 'program economics',
           snav: ['snav-lcc'], tabs: ['lcc'], expected: [] },
+        // 3 Dec 2026: the repair-time and testability pages moved to sub-lanes (ram-mttr, ram-testab) so the RAM plan's
+        // maintainability answer (ramp.mx: mttr, test, lora) decides each page; the lane itself is their parent.
         { id: 'ram-mx', group: 'ram', name: 'Maintainability (MTTR/MDT · PM optimization · testability)', std: 'MIL-HDBK-472 lineage',
-          snav: ['snav-ram-mx', 'snav-ram-pmopt', 'snav-ram-test'], tabs: ['ram-mx', 'ram-pmopt', 'ram-test'], expected: [] },
+          snav: [], tabs: [], expected: [] },
         { id: 'ram-msg3', group: 'ram', name: 'MSG-3 scheduled maintenance (systems · structures · zonal · L/HIRF)', std: 'MSG-3 Vol 1/2',
           snav: ['snav-ram-msg3', 'snav-msg3x'], tabs: ['ram-msg3', 'msg3x'], expected: [] },
         { id: 'ram-mmel', group: 'ram', name: 'Dispatch relief (MMEL / TLD)', std: 'MMEL policy · CS-MMEL',
@@ -163,6 +172,13 @@
           snav: ['snav-hfa-mfc'],    tabs: ['hfa-mfc'],    expected: [] },
         { id: 'ram-lora', group: 'ram',    parent: 'ram-mx', subLane: true, name: 'LORA — Level of Repair', std: 'maintainability sub-analysis',
           snav: ['snav-ram-lora'], tabs: ['ram-lora'], expected: [] },
+        { id: 'ram-mttr', group: 'ram',    parent: 'ram-mx', subLane: true, name: 'Repair times and downtime (MTTR/MDT · PM optimization)', std: 'maintainability sub-analysis',
+          snav: ['snav-ram-mx', 'snav-ram-pmopt'], tabs: ['ram-mx', 'ram-pmopt'], expected: [] },
+        { id: 'ram-testab', group: 'ram',  parent: 'ram-mx', subLane: true, name: 'Testability (detection and isolation)', std: 'maintainability sub-analysis',
+          snav: ['snav-ram-test'], tabs: ['ram-test'], expected: [] },
+        // 3 Dec 2026: the Interdependence, MAC and CoFFE page goes with the PASA, and with the plan's combined methods
+        { id: 'apx',      group: 'safety', parent: 'pasa',   subLane: true, name: 'Interdependence, MAC and CoFFE', std: 'ARP4761A App B (B.3, B.4.3.1) · multi-system failure conditions',
+          snav: ['snav-apx'], tabs: ['interdep'], expected: [] },
         // ---- Phase-1 follow-up: the four deferred sub-analyses, now placed. ----
         { id: 'ccmr',     group: 'safety', parent: 'fta',    subLane: true, name: 'Latent failures (CCMR)', std: 'candidate cert-maintenance · latent-failure sweep on the trees',
           snav: ['snav-ccmr'],     tabs: ['ccmr'],     expected: [] },
@@ -251,7 +267,12 @@
                 // ram.tasks is the maintainability store; ram-lora owns mxAnalytics.lora.
                 // Kept disjoint on purpose — a shared term would double-count the
                 // sub-lane into its parent and inflate both.
-                case 'ram-mx':    { const pc = _pc(); return pc ? _len((pc.ram || {}).tasks) : 0; }
+                case 'ram-mx':    return laneData('ram-mttr') + laneData('ram-testab');   // its pages are its sub-lanes now (3 Dec 2026)
+                case 'ram-mttr':  { const pc = _pc(); return pc ? _len((pc.ram || {}).tasks) : 0; }
+                case 'ram-testab': return 0;   // derived from the FMEA detection column (mx_analytics.js): nothing authored here
+                // the PASA: its Autopilot's answers (front and per failure condition); the trees are the FTA lane's
+                case 'pasa':      { const pc = _pc(); const a = pc && pc.pasaAuto; return a ? Object.keys(a.front || {}).length + Object.keys(a.fc || {}).length : 0; }
+                case 'apx':       { const pc = _pc(); const x = (pc && pc.apx) || {}; return ['idp', 'mac', 'build', 'cof'].reduce((n, k) => n + ((x[k] && typeof x[k] === 'object') ? Object.keys(x[k]).length : 0), 0); }
                 case 'ram-lora':  { const pc = _pc(); return pc ? _len((pc.mxAnalytics || {}).lora) : 0; }
                 case 'ram-swrel': { const pc = _pc(); return pc ? _len((pc.swrel || {}).cscis) : 0; }
                 case 'ram-lcc':   { const pc = _pc(); return pc ? _len((pc.lcc || {}).items) : 0; }
@@ -458,9 +479,11 @@
         } catch (_) {}
     }
 
+    // 3 Dec 2026: is this page in the program (its lane on, and its parent's)? A page no lane owns always is.
+    function tabOn(tabId) { const l = _byTab[tabId]; return !l || (laneOn(l.id) && (!l.parent || laneOn(l.parent))); }
     function _guardTab(tabId) {
         const l = _byTab[tabId];
-        if (l && !laneOn(l.id)) {
+        if (l && (!laneOn(l.id) || (l.parent && !laneOn(l.parent)))) {   // 3 Dec 2026: a sub-lane goes with its parent
             try {
                 if (typeof showToast === 'function')
                     showToast('"' + l.name + '" isn’t in this program’s plan — flip it on here to use it. Nothing was deleted.', 'info', 5200);
@@ -942,7 +965,7 @@
 
     const API = { CATALOGUE, GROUPS, BASES, DERIVED, NO_STORE, defaultsFor, scope, laneOn, setLane, initScope, laneData,
                   isExpected, tailoring, applyNav, renderScopeSection, renderWizardScope,
-                  applyWizardScope, _uiToggle, _guardTab, basisNow,
+                  applyWizardScope, _uiToggle, _guardTab, tabOn, basisNow,
                   systemPlan, systemLaneOn, initSystemPlan, setSystemLane, planLanes, aircraftOnly,
                   renderSystemPlans, _sysToggle, renderSystemWorkspaceBanner,
                   allPlanLanes, openSystemPlanModal, closeSystemPlanModal };
