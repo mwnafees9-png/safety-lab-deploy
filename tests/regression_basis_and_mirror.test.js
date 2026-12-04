@@ -85,7 +85,7 @@ vm.runInContext("function esc(s){return String(s==null?'':s);}" +
     const nl = SUP.indexOf('\n}', s);
     vm.runInContext(SUP.slice(s, nl + 2), ctx, { filename: 'support_modules.js' });
 });
-vm.runInContext(slice(SUP, 'function renderProjectConfigUI()', '\nfunction _renderCustomCertBasisEditor'), ctx, { filename: 'renderProjectConfigUI' });
+vm.runInContext(slice(SUP, 'function basisWarningHTML(cfg)', '\nfunction _renderCustomCertBasisEditor'), ctx, { filename: 'renderProjectConfigUI' });
 vm.runInContext(slice(HELP, 'function onProjectConfigChange()', '\nfunction derivationBadgeHtml'), ctx, { filename: 'onProjectConfigChange' });
 
 // The page as it stands while the basis is Part 25: the host exists, the picker does not.

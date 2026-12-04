@@ -151,7 +151,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
             <details class="asb-grp" id="asb-grp-ac">
                 <summary><span class="asb-ico">📐</span><span class="asb-lbl">Define</span><span class="asb-chev">›</span></summary>
                 <div class="asb-sub">
-                <!-- 6 Nov 2026 (Waqas: "rope in the cert basis directly into the program planning rather than a separate tab"): the certification basis is the first section of the SSPP in the Plan Autopilot; its page (view-defs) stays for the definitions and a custom basis, reached from there, off the menu -->
+                <!-- 6 Nov 2026 (Waqas: "rope in the cert basis directly into the program planning rather than a separate tab"): the certification basis is the first section of the SSPP in the Plan Autopilot; since 4 Dec 2026 the definitions and a custom basis are there too (box 5) and the page is gone -->
                 <a class="asb-item sub" id="snav-arp-process" onclick="switchTab('arp-process')" role="button" tabindex="0"><span class="asb-lbl">Safety process map (ARP 4761A)</span></a>
                 <!-- 6 Nov 2026 (Waqas: "program planing in safety lab needs to have the same interface as sys lab planing auto-pilot"): the Plan Autopilot writes the SSPP, the HF plan and the RAM plan from questions, plan_autopilot.js -->
                 <a class="asb-item sub" id="snav-plan-auto" onclick="switchTab('plan-auto')" role="button" tabindex="0"><span class="asb-lbl">Plan Autopilot</span></a>
@@ -366,7 +366,6 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
             <div class="nav-dropdown">
                 <button class="nav-dropbtn">Cert Compliance &#9662;</button>
                 <div class="nav-dropdown-content">
-                    <div onclick="switchTab('defs')" id="tab-defs">🛡 Certification Basis &amp; AC 1309</div>
                     <div onclick="switchTab('arp-process')" id="tab-arp-process">🧭 ARP 4761A Process</div>
                     <hr style="border:none; border-top:1px solid var(--color-border-hair); margin:4px 0;">
                     <div onclick="switchTab('reqs-repo')" id="tab-reqs-repo">📚 Requirements Repository</div>
@@ -829,125 +828,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
             </div>
             
         </div>
-        <div id="view-defs" style="display: none;">
-            <div class="header-with-export">
-                <h3>AC 23.1309 / AC 25.1309 Safety Definitions Reference</h3>
-                <div class="tab-dropdown">
-                    <button class="tab-dropbtn">Data Actions &#9662;</button>
-                    <div class="tab-dropdown-content">
-                        <div onclick="exportData('Definitions', 'pdf')">Export PDF</div>
-                        <div onclick="openTemplateEditor()">🧩 Templates…</div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="controls" style="border-left-color: #0284c7;">
-                <h4 style="color: var(--header-color); margin-top: 0;">Project Safety Targets</h4>
-                <p class="cfg-hint" title="Selecting the applicable certification basis drives the auto-derived top-event probability target and required DAL for any fault tree linked to a hazard.">Cert basis drives auto-derived P targets and DAL for linked trees.</p>
-                <div class="grid-2-col">
-                    <div>
-                        <label>Certification Basis</label>
-                        <!-- Phase 53.55 — expanded cert-basis coverage. -->
-                        <select id="proj-regulation" onchange="onProjectConfigChange()">
-                            <optgroup label="Fixed-wing — Transport &amp; Normal">
-                                <option value="Part 25">14 CFR Part 25 (Transport Category — AC 25.1309-1B)</option>
-                                <option value="Part 23">14 CFR Part 23 (Normal/Commuter Category — AC 23.1309-1E)</option>
-                            </optgroup>
-                            <optgroup label="Rotorcraft">
-                                <option value="Part 27">14 CFR Part 27 (Normal-Category Rotorcraft — AC 27-1B)</option>
-                                <option value="Part 29">14 CFR Part 29 (Transport-Category Rotorcraft — AC 29-2C)</option>
-                            </optgroup>
-                            <optgroup label="Powerplant">
-                                <option value="Part 33">14 CFR Part 33 (Aircraft Engines — §33.75)</option>
-                                <option value="Part 35">14 CFR Part 35 (Propellers — §35.15)</option>
-                            </optgroup>
-                            <optgroup label="Powered-lift / eVTOL">
-                                <option value="SC-VTOL">EASA SC-VTOL (eVTOL / AAM — Basic or Enhanced)</option>
-                            </optgroup>
-                            <optgroup label="Commercial Space &amp; UAS (mission-based methodology)">
-                                <option value="Part 450">14 CFR Part 450 (Commercial Space Launch &amp; Reentry)</option>
-                                <option value="Part 107">14 CFR Part 107 + SORA (Small UAS / Drones)</option>
-                            </optgroup>
-                            <optgroup label="Pro features">
-                                <option value="Custom">⚙ Custom Cert Basis (per-applicant Special Conditions) — Pro</option>
-                            </optgroup>
-                        </select>
-                    </div>
-                    <div id="proj-class-container">
-                        <!-- 23 Sep 2026 (standards gap G1) — certification level + propulsion; the
-                             Assessment Level comes from ASTM F3230 Table 3 (p23_assessment_level.js). -->
-                        <label>Part 23 — certification level and propulsion (ASTM F3230 Table 3 sets the Assessment Level)</label>
-                        <div id="proj-part23-host"></div>
-                        <!-- 23 Sep 2026 (standards gap G4) — ASTM F3061 §4.2.5: SW/AEH DALs from Table 1 (default) or the ARP4754 method (f3061_dal.js). -->
-                        <label>Software / hardware DAL method (ASTM F3061 §4.2.5)</label>
-                        <select id="proj-part23-dal-method" onchange="onProjectConfigChange()">
-                            <option value="f3061">ASTM F3061 Table 1 (primary + secondary DAL) — default</option>
-                            <option value="arp4754">ARP4754 DAL assignment (top A/B/C/D by severity, Options 1 and 2)</option>
-                        </select>
-                    </div>
-                    <!-- 31 Aug 2026 — Part 27 class selector (PS-ASW-27-15 safety continuum). Shown only when cert basis = Part 27. -->
-                    <div id="proj-part27-container" style="display: none;">
-                        <label>Part 27 / CS-27 Rotorcraft Class (PS-ASW-27-15 continuum · EASA AMC1 27.1309 Table 1)</label>
-                        <select id="proj-part27-class" onchange="onProjectConfigChange()">
-                            <option value="" hidden disabled>— pick a class (legacy project) —</option>
-                            <option value="I">Class I — FAA: reciprocating, &le; 5 occupants · EASA: Cat B, &le; 2 occupants, &le; 1,814 kg, VFR only</option>
-                            <option value="II">Class II — FAA: single turbine, &le; 5 occupants, &le; 4,000 lb · EASA: Cat B, &le; 5 occupants, &le; 1,814 kg</option>
-                            <option value="III">Class III — FAA: single turbine, &ge; 6 occupants, 4,001&ndash;7,000 lb · EASA: Cat B, &ge; 6 occupants or &gt; 1,814 kg</option>
-                            <option value="IV">Class IV — FAA: twin turbine · EASA: Category A (AMC 29.1309 applies)</option>
-                        </select>
-                    </div>
-                    <!-- Phase 53.55 — SC-VTOL category selector. Shown only when cert basis = SC-VTOL. -->
-                    <div id="proj-scvtol-container" style="display: none;">
-                        <label>SC-VTOL Category</label>
-                        <select id="proj-scvtol-category" onchange="onProjectConfigChange()">
-                            <option value="Basic 1">Category Basic 1 — 0–1 passengers (controlled emergency landing; MOC VTOL.2510 Table 1)</option>
-                            <option value="Basic 2">Category Basic 2 — 2–6 passengers</option>
-                            <option value="Basic 3">Category Basic 3 — 7–9 passengers</option>
-                            <option value="Enhanced" selected>Category Enhanced (CS&amp;FL required; commercial pax / congested-area ops)</option>
-                            <option value="Basic" hidden disabled>Category Basic (legacy — pick a seat band)</option>
-                        </select>
-                    </div>
-                    <!-- Phase 53.55 — Custom cert-basis editor. Shown only when cert basis = Custom; Pro-gated. -->
-                    <div id="proj-custom-container" style="display: none;">
-                        <label>Custom Cert Basis</label>
-                        <div id="proj-custom-content"></div>
-                    </div>
-                </div>
-                <!-- Phase 53.55 — Mission-based methodology banner (Part 450 / Part 107). -->
-                <div id="proj-mission-based-note" style="display: none; margin-top: 8px; padding: 8px 10px; background: rgba(245, 158, 11, 0.10); border: 1px solid rgba(245, 158, 11, 0.30); border-radius: var(--r-md); font-size: 11.5px; color: var(--color-text-secondary);"></div>
-                <div id="proj-config-summary" style="margin-top: 12px; padding: 10px; background: var(--bg-control); border: 1px solid var(--border-primary); border-radius: 4px; font-family: monospace; font-size: 0.85em;"></div>
-
-                <!-- Phase 35 — Certification Mission Duration. Drives the FHA-exposure normalization
-                     of the top-event target. Leave blank to use the sum of Flight Phases. -->
-                <div style="margin-top: var(--s-4); padding: 12px 14px; border: 1px solid var(--color-border-hair); border-radius: var(--r-md); background: var(--color-surface-2);">
-                    <label style="margin-bottom: 6px;">Certification Mission Duration (hours)</label>
-                    <div style="display: grid; grid-template-columns: 200px 1fr; gap: var(--s-3); align-items: start;">
-                        <input type="number" id="proj-mission-duration" step="0.01" min="0" placeholder="auto (sum of phases)" onchange="onProjectConfigChange()" style="margin-bottom: 0;">
-                        <div style="font-size: 12px; color: var(--color-text-secondary); line-height: 1.5;">
-                            Defines <code>t_mission</code> used to normalize phase-restricted hazards. When a hazard exposes only during certain flight phases (sum = <code>t_exposure</code>), the operational rate the FTA leaves must achieve is <code>λ_op = λ_top × (t_mission / t_exposure)</code>. <strong>Use the shortest binding mission</strong> (e.g., 0.5 hr short-haul) — it produces the tightest λ_op, which automatically satisfies longer missions. Blank = sum of every row on the Flight Phases tab.
-                        </div>
-                    </div>
-                </div>
-                <!-- 13 Oct 2026 (fix G) — fault tree logic: NOT gates (non-coherent logic), off by default. -->
-                <div style="margin-top: var(--s-4); padding: 12px 14px; border: 1px solid var(--color-border-hair); border-radius: var(--r-md); background: var(--color-surface-2);">
-                    <label style="display:flex; align-items:center; gap:8px; margin-bottom: 6px; cursor:pointer;"><input type="checkbox" id="proj-allow-not" onchange="SLFtaEdit.setNonCoherent(this.checked)" style="margin:0; width:auto;"> Allow NOT gates in fault trees (non-coherent logic)</label>
-                    <div style="font-size: 12px; color: var(--color-text-secondary); line-height: 1.5;">
-                        Off by default. Aviation fault trees are normally coherent: a failure never makes the system safer, so every gate is AND, OR, voting and the like. Turn this on only when the analysis needs "this event does not occur" logic. P(top) stays exact; cut sets for trees that use NOT are listed as prime implicants, where "NOT X" means X does not occur.
-                    </div>
-                </div>
-            </div>
-
-            <h4 style="color: var(--header-color); border-bottom: 1px solid var(--border-primary); padding-bottom: 5px;">Qualitative Severity Classifications</h4>
-            <!-- 3 Oct 2026 — the severity table follows the project's certification basis
-                 (severity_tables.js: verbatim AC/CFR wording, or a cited summary for SC-VTOL). -->
-            <div id="sev-def-table"></div>
-                <p style="font-size:12px; margin:0 0 30px;">The numeric probability targets and DAL assignment are set by the certification basis block above. The AI assistant classifies against the definitions for the project's basis on every severity-assigning pass.</p>
-
-            <h4 style="color: var(--header-color); border-bottom: 1px solid var(--border-primary); padding-bottom: 5px;">Applicable Quantitative Targets</h4>
-            <p class="cfg-hint" title="Targets reflect the selection above. Probabilities are upper bounds (failures per flight hour); the design must demonstrate < target. DAL per SAE ARP4754A.">Upper bounds per flight hour · design must show &lt; target · DAL per ARP4754A.</p>
-            <div id="prob-table-container"></div>
-
-        </div>
+        <!-- 4 Dec 2026: the certification basis page (view-defs) is retired; the basis, its warnings, a custom basis and the classification and target tables are in the SSPP (Plan Autopilot, box 5, Certification basis); the DAL credit and the two allocation options are on the DAL credit reference -->
 
         <!-- Component Library (moved to Safety Labs > Component Library) -->
         <div id="view-library" style="display: none;">
@@ -4260,17 +4141,17 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- P2 batch 3 — cross-cutting support layer (DALgebra, phase math, virtual tables, switchTab, trace/FMEA/library helpers), moved verbatim from safety_lab.js. -->
     <!-- 3 Dec 2026: the program plan's decisions, read by the tools they drive (AutoReq, the DAL allocator, the failure condition trees, the Autopilots) -->
     <script src="plan_policy.js?v=1.0" defer></script>
-    <script src="support_modules.js?v=66.68" defer></script>
+    <script src="support_modules.js?v=66.69" defer></script>
     <!-- P2 batch 4 — bulk runtime-helper layer (125 machine-validated segments, 426 functions), moved verbatim from safety_lab.js. NOTE: contains two historical _stableStringify defs in original order — later one wins, same as in the monolith. -->
     <!-- 12 Nov 2026 (live team data): content_guard.js (SLContentGuard) is the one rule every writer asks before a save: would this remove a large part of the project? -->
     <script src="content_guard.js?v=1.0" defer></script>
-    <script src="helpers_modules.js?v=3.80" defer></script>
+    <script src="helpers_modules.js?v=3.81" defer></script>
     <script src="cloud_writer.js?v=1.5" defer></script>
     <script src="severity_axes.js?v=1.36" defer></script>
     <!-- 5 Sep 2026 — levers 2 + 3: escapes per phase; aircraft / crew levels derived from the MAC and the Task Analysis. -->
     <script src="fha_derive.js?v=1.3" defer></script>
     <!-- P2 batch 5 — self-contained constants + single-assignment window API bindings, machine-proven pure (empty-VM eval + load-time-read screen). -->
-    <script src="bindings_modules.js?v=1.64" defer></script>
+    <script src="bindings_modules.js?v=1.65" defer></script>
     <!-- P2 batch 6 — residual function layer (182 validated segments, 310 functions). NOTE: CutsetExplosionError intentionally overrides fta_engine.js's page-side copy, exactly as the monolith did. -->
     <!-- 16 Oct 2026: the shared AI inputs file ("safetylab-ai-inputs" v1, the same in Safety Lab, Sys Lab and Cert Lab); the source document store hashes with it. -->
     <script src="ai_inputs_exchange.js?v=1.0" defer></script>
@@ -4544,7 +4425,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- THE PLAN DRIVES THE NAV — program-scope catalogue, lane gating, signed tailoring.
          Loads after the panels whose tabs it gates; wraps switchTab last-ish so its guard
          sits outermost on the chain. -->
-    <script src="program_plan.js?v=2.11" defer></script>
+    <script src="program_plan.js?v=2.12" defer></script>
     <!-- Rev C nav services: per-system rail directories, open-state persistence,
          and the SILENT ⌘K palette (23 Aug: the catalogue service and its residue
          are deleted — see nav_rail.js v1.2). Loads AFTER program_plan.js (reads
@@ -4597,7 +4478,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- 6 Nov 2026: the HF Autopilot (SLHfAuto): the human factors work through the design cycle, one plain question at a time, written into the HF tables -->
     <script src="hf_autopilot.js?v=2.3" defer></script>
     <!-- 6 Nov 2026: the Plan Autopilot. After autopilot_ui.js (the shared look), objectives_matrix.js (the objectives) and program_plan.js (the lanes). -->
-    <script src="plan_autopilot.js?v=3.2" defer></script>
+    <script src="plan_autopilot.js?v=3.3" defer></script>
     <!-- 18 Oct 2026: the live state of every generated requirement, written beside the project for Sys Lab (requirement-states.json). -->
     <script src="requirement_states.js?v=1.1" defer></script>
     <script src="pra_report.js?v=1.6" defer></script>

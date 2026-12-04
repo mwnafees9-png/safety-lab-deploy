@@ -997,6 +997,15 @@ function renderProbTable() {
             : `&lt; ${t.prob.toExponential(0)} /fh`;
         return `<tr><td class="cell-${sev}">${sevPillHtml(sev)}</td><td>${probCell}</td><td><strong>DAL ${t.dal}</strong></td></tr>`;
     }).join('');
+    c.innerHTML = `<table class="reference-table">
+        <thead><tr><th style="width: 20%;">Severity</th><th style="width: 50%;">Top-Event Probability Target (${esc(projectScopeLabel())})</th><th style="width: 30%;">Required DAL</th></tr></thead>
+        <tbody>${rows}</tbody>
+    </table>`;
+}
+
+// 4 Dec 2026 (3.81): the DO-178C / DO-254 credit by DAL and the two DAL allocation options, moved from the retired
+// certification basis page to the DAL Credit Reference page (renderDalReferencePage). Both follow the basis.
+function dalCreditByBasisHTML() {
     // Phase 29.2 + 53.51 — DAL guidance summary. Qualitative descriptions only; the formal
     // objective counts and table references live in the source standards (RTCA DO-178C / DO-254).
     const dalCreditRows = ['A', 'B', 'C', 'D', 'E'].map(d => {
@@ -1008,11 +1017,7 @@ function renderProbTable() {
             <td>${esc(hw ? hw.ind : '—')}</td>
         </tr>`;
     }).join('');
-    c.innerHTML = `<table class="reference-table">
-        <thead><tr><th style="width: 20%;">Severity</th><th style="width: 50%;">Top-Event Probability Target (${esc(projectScopeLabel())})</th><th style="width: 30%;">Required DAL</th></tr></thead>
-        <tbody>${rows}</tbody>
-    </table>
-    <h4 style="margin-top: var(--s-5); margin-bottom: var(--s-2); color: var(--color-text-primary);">DO-178C / DO-254 Certification Credit by DAL</h4>
+    return `    <h4 style="margin-top: var(--s-5); margin-bottom: var(--s-2); color: var(--color-text-primary);">DO-178C / DO-254 Certification Credit by DAL</h4>
     <p style="font-size: 12px; color: var(--color-text-secondary); margin: 0 0 var(--s-2) 0;">Each Development Assurance Level binds the downstream process to a specific objective set. Software follows DO-178C (Annex A Tables A-1..A-10); complex hardware follows DO-254 (Appendix A/B). These counts are the certification-credit budget the engineering team needs to plan against.</p>
     <table class="reference-table">
         <thead><tr><th style="width: 15%;">DAL</th><th style="width: 45%;">DO-178C (software)</th><th style="width: 40%;">DO-254 (hardware)</th></tr></thead>
@@ -1060,17 +1065,40 @@ function onProjectConfigChange() {
     // Both calls are needed: the one above captures a user editing the picker, this one
     // captures a basis switch that has only just drawn it. syncPicker is idempotent.
     if (typeof SLP23 !== 'undefined' && document.getElementById('proj-p23-level')) SLP23.syncPicker('proj-p23', projectConfig);
+    refreshBasisConsumers();
+}
+
+// 4 Dec 2026 (3.81). WAQAS: "I think we can get rid of the cert basis page too and embed that into our planing page";
+// "make sure we maintain the linkages coz they impact the FHAs, AutoReq and FTA top down allocations".
+// Everything downstream of the certification basis, with no page needed: the basis is set from the System Safety
+// Program Plan (plan_autopilot.js BASIS / NOTG apply) and from the custom basis editor in its Certification basis
+// panel, and each calls this after writing projectConfig. getSafetyTarget() reads projectConfig live, so the FHA
+// targets, AutoReq's objectives and DALs, the budget ledger and the FTA required target all follow once their views
+// are redrawn; this redraws the ones that are drawn now and saves.
+function refreshBasisConsumers() {
+    // Custom is a Pro basis. The page enforced this when its dropdown changed; every path through here enforces it now.
+    if (typeof projectConfig !== 'undefined' && projectConfig && projectConfig.regulation === 'Custom' && typeof isProLicensed === 'function' && !isProLicensed()) {
+        projectConfig.regulation = 'Part 25';
+        if (typeof showToast === 'function') showToast('Custom Cert Basis is a Safety Lab Aero, Inc. Pro feature — contact sales@anemtech to enable.', 'warning', 4800);
+    }
+    // the classification and target tables, where they are on screen (the SSPP's Certification basis panel)
+    try { if (typeof SLSeverityTables !== 'undefined') SLSeverityTables.render(projectConfig); } catch (_) {}
+    try { if (typeof renderProbTable === 'function') renderProbTable(); } catch (_) {}
+    // the FHA worksheets: each severity shows the DAL it drives under the basis, and they are not redrawn on a visit
+    if (typeof renderACFHA === 'function') { try { renderACFHA(); } catch (_) {} }
+    if (typeof renderSysFHA === 'function') { try { renderSysFHA(); } catch (_) {} }
     // If the FTA is open and linked to a hazard, refresh the required-target display.
-    if (typeof refreshFTARequiredTarget === 'function') refreshFTARequiredTarget();
-    if (typeof refreshTopAllocatorReadout === 'function') refreshTopAllocatorReadout();
-    if (typeof calculateAllProbabilities === 'function') calculateAllProbabilities();
-    if (typeof updateD3 === 'function') updateD3();
+    if (typeof refreshFTARequiredTarget === 'function') { try { refreshFTARequiredTarget(); } catch (_) {} }
+    if (typeof refreshTopAllocatorReadout === 'function') { try { refreshTopAllocatorReadout(); } catch (_) {} }
+    if (typeof calculateAllProbabilities === 'function') { try { calculateAllProbabilities(); } catch (_) {} }
+    if (typeof updateD3 === 'function') { try { updateD3(); } catch (_) {} }
     // Phase 53.54 — MoC catalog filters by cert basis; re-render if it's currently visible.
     if (typeof renderMoCCatalogue === 'function') {
         try { renderMoCCatalogue(); } catch(_) {}
     }
     if (typeof scheduleAutosave === 'function') scheduleAutosave();
 }
+try { if (typeof window !== 'undefined') window.refreshBasisConsumers = refreshBasisConsumers; } catch (_) {}
 
 function derivationBadgeHtml(row) {
     if (!row) return '';
@@ -6597,6 +6625,8 @@ function renderDalReferencePage() {
         do178c, ['DAL', 'Objectives', 'With independence', 'Notes']);
     html += _refTable('DO-254 — Electronic Hardware DAL objectives (Appendix A)',
         do254, ['DAL', 'Objectives', 'Independence', 'Notes']);
+    // 4 Dec 2026 (3.81): from the retired certification basis page; they follow the project's basis
+    if (!(typeof _isSoraBasis === 'function' && _isSoraBasis())) { try { html += '<div data-dal-by-basis="1">' + dalCreditByBasisHTML() + '</div>'; } catch (_) {} }
 
     host.innerHTML = html;
 }

@@ -3,7 +3,7 @@
  * Regression (browser): the plan preview runs the full length of the screen. 4 Dec 2026.
  *
  * WAQAS (screenshot of the SSPP preview stopping short with an empty band below it): "make it full length of the screen".
- *   [F1] plan_autopilot.js 3.2 is pinned
+ *   [F1] plan_autopilot.js 3.3 is pinned
  *   [F2] with a plan open, the preview's bottom edge sits 16 px above the bottom of the window, or above the activity
  *        line pinned there when it shows (within 3 px)
  *   [F3] after the questions are scrolled (the preview column stays on screen), it still reaches the bottom
@@ -29,7 +29,7 @@ const mutate = (file, body) => {
     return body;
 };
 const HTML = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
-check('F1 plan_autopilot.js 3.2, autopilot_ui.js 1.7 and cca_report.js 2.3 are pinned', HTML.indexOf('plan_autopilot.js?v=3.2"') > 0 && HTML.indexOf('autopilot_ui.js?v=1.7"') > 0 && HTML.indexOf('cca_report.js?v=2.3"') > 0);
+check('F1 plan_autopilot.js 3.3, autopilot_ui.js 1.7 and cca_report.js 2.3 are pinned', HTML.indexOf('plan_autopilot.js?v=3.3"') > 0 && HTML.indexOf('autopilot_ui.js?v=1.7"') > 0 && HTML.indexOf('cca_report.js?v=2.3"') > 0);
 
 (async function main() {
     let pw = null;

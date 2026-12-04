@@ -376,7 +376,8 @@ function editContext() {
     const html = read('index.html');
     check('[8a] index.html loads fta_canvas_edit.js after fta_view_modules.js', html.indexOf('fta_canvas_edit.js?v=') > html.indexOf('fta_view_modules.js?v='));
     check('[8b] SEQ is offered in both gate type lists; NOT is there but hidden and disabled by default', (html.match(/<option value="SEQ">SEQ/g) || []).length === 2 && (html.match(/class="fta-opt-not-group" hidden><option value="NOT" class="fta-opt-not" disabled>/g) || []).length === 2);
-    check('[8c] the project setting, the Disconnect button, the Overview button and the Linked model element panel exist', /id="proj-allow-not"/.test(html) && /id="btn-disconnect"/.test(html) && /id="btn-fta-overview"/.test(html) && /id="config-model-item"/.test(html) && /id="config-model-sysml"/.test(html));
+    check('[8c] the project setting, the Disconnect button, the Overview button and the Linked model element panel exist', /set: \[NOTG\(\)\]/.test(read('plan_autopilot.js')) &&   /* 4 Dec 2026: the NOT gate setting is the SSPP's question; the basis page is retired */
+         /id="btn-disconnect"/.test(html) && /id="btn-fta-overview"/.test(html) && /id="config-model-item"/.test(html) && /id="config-model-sysml"/.test(html));
     const csv = read('data_ops_modules.js');
     check('[8d] the CSV import reads PAND, SPARE, SEQ, FDEP and NOT back as gates', /new Set\(\['AND','OR','XOR','VOTING','INHIBIT','TRANSFER','PAND','SPARE','SEQ','FDEP','NOT'\]\)/.test(csv));
     const ai = read('ai_assistant.js');

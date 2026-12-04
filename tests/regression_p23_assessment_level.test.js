@@ -116,8 +116,8 @@ check('A6: wizard uses the Table 3 picker', /SLP23\.pickerHTML\('npw-p23x'/.test
 check('A6: old weight-based class wording is gone from the wizard and settings', !/single recip ≤6,000 lb/.test(wiz) && !/Single recip, &le; 6,000 lb/.test(IDX) && !/id="proj-part23-class"/.test(IDX));
 check('A6: wizard refuses a Part 23 project without a level', /st\.source !== 'table3' && st\.source !== 'manual'/.test(create) && /return;/.test(create.slice(create.indexOf("st.source !== 'table3'"), create.indexOf("st.source !== 'table3'") + 400)));
 check('A6: wizard stores level, propulsion and class', /projectConfig\.part23CertLevel = p23cfg\.part23CertLevel/.test(create) && /projectConfig\.part23Propulsion = p23cfg\.part23Propulsion/.test(create) && /projectConfig\.part23Class = p23cfg\.part23Class/.test(create));
-check('A6: settings page renders the picker and saves through it', /SLP23\.pickerHTML\('proj-p23', projectConfig/.test(SUP) && /SLP23\.syncPicker\('proj-p23', projectConfig\)/.test(HELP) && /id="proj-part23-host"/.test(IDX));
-check('A6: settings page warns on a legacy Part 23 project', /SLP23\.status\(projectConfig\)\.source === 'legacy'/.test(SUP) && /Part 23 needs the certification level and propulsion/.test(SUP));
+check('A6: settings page renders the picker and saves through it', /SLP23\.pickerHTML\('proj-p23', projectConfig/.test(SUP) && /SLP23\.syncPicker\('proj-p23', projectConfig\)/.test(HELP) && /Q\('basis\.p23level'/.test(read('plan_autopilot.js')) && /Q\('basis\.p23prop'/.test(read('plan_autopilot.js')));   // 4 Dec 2026: the level and propulsion are the SSPP's questions; the basis page is retired
+check('A6: settings page warns on a legacy Part 23 project', /SLP23\.status\(cfg\)\.source === 'legacy'/.test(SUP) && /Part 23 needs the certification level and propulsion/.test(SUP));
 check('A6: the module is loaded by the page', /<script src="p23_assessment_level\.js\?v=[\d.]+" defer><\/script>/.test(IDX));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

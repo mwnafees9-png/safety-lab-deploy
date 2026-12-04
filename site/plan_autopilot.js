@@ -30,7 +30,7 @@
 // (program_plan.js doctrine); an expected lane holding work is turned off with a signed tailoring entry naming the answer.
 (function (root) {
     'use strict';
-    var VERSION = '3.2';   // 3.2 4 Dec 2026: Program Planning's plan content moves into the SSPP (panel 5 and the plan document): analyses, systems, tools and interfaces, depth of analysis, tailored checklist items, ID numbering; the preview fit is SLAutopilotUI.fitPreview, shared with the report Autopilots   // 3.1 4 Dec 2026: the full-length preview allows for the text-size zoom (it stopped short at 90%) and refits when the text size, theme or menu style changes   // 3.0 4 Dec 2026: the plan preview runs the full length of the screen   // 2.9 4 Dec 2026: the cards, the plan and every answer no longer read where each objective stands (only the status report does); a click went from about 1.1 s to about 0.15 s on the HL1 demo   // 2.8 4 Dec 2026: the plan cards keep their chips and Open button lined up at the bottom of the card   // 2.7 3 Dec 2026: the plan drives the tool: the PASA, its methods page, the requirement levels and kinds, quantification, budgets and DAL rules (plan_policy.js), with a warning before work is hidden   // 2.6 30 Nov 2026: the SSPP closes the gaps found when it was graded, as a plan, against the ARP4754B checklist (fifteen planning choices, the feedback, assumption and other-plan flows, three diagrams)   // 2.5 23 Nov 2026: dates come from SLAutopilotUI.now, so a built-in demo is dated as filled   // 2.4 10 Nov 2026: each section can carry "How this will be done", written or drafted with the AI once its questions are answered;
+    var VERSION = '3.3';   // 3.3 4 Dec 2026: the certification basis page is retired into the SSPP (box 5, Certification basis: the basis in force, its warnings, a custom basis, the classification and target tables); a basis applied from the plan refreshes the FHA targets, AutoReq's DALs and the FTA target and top-down allocation (refreshBasisConsumers)   // 3.2 4 Dec 2026: Program Planning's plan content moves into the SSPP (panel 5 and the plan document): analyses, systems, tools and interfaces, depth of analysis, tailored checklist items, ID numbering; the preview fit is SLAutopilotUI.fitPreview, shared with the report Autopilots   // 3.1 4 Dec 2026: the full-length preview allows for the text-size zoom (it stopped short at 90%) and refits when the text size, theme or menu style changes   // 3.0 4 Dec 2026: the plan preview runs the full length of the screen   // 2.9 4 Dec 2026: the cards, the plan and every answer no longer read where each objective stands (only the status report does); a click went from about 1.1 s to about 0.15 s on the HL1 demo   // 2.8 4 Dec 2026: the plan cards keep their chips and Open button lined up at the bottom of the card   // 2.7 3 Dec 2026: the plan drives the tool: the PASA, its methods page, the requirement levels and kinds, quantification, budgets and DAL rules (plan_policy.js), with a warning before work is hidden   // 2.6 30 Nov 2026: the SSPP closes the gaps found when it was graded, as a plan, against the ARP4754B checklist (fifteen planning choices, the feedback, assumption and other-plan flows, three diagrams)   // 2.5 23 Nov 2026: dates come from SLAutopilotUI.now, so a built-in demo is dated as filled   // 2.4 10 Nov 2026: each section can carry "How this will be done", written or drafted with the AI once its questions are answered;
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function U() { return root.SLAutopilotUI || null; }
     function PP() { return root.PROGRAM_PLAN || null; }
@@ -90,7 +90,7 @@
 
     // ---- the pages the evidence comes from -----------------------------------------------------------------------
     var PAGES = {
-        'plan-auto': 'Plan Autopilot', spp: 'System Safety Program Plan', defs: 'Certification basis page', phases: 'Flight phases', 'ac-func': 'Aircraft functions', 'ac-fha': 'AFHA', pasa: 'PASA',
+        'plan-auto': 'Plan Autopilot', spp: 'System Safety Program Plan', phases: 'Flight phases', 'ac-func': 'Aircraft functions', 'ac-fha': 'AFHA', pasa: 'PASA',
         'sys-dir': 'Systems', fta: 'Fault trees', markov: 'Markov models', fmea: 'FMEA', fmes: 'FMES', asa: 'Aircraft Safety Assessment', cma: 'Common modes (CMA)',
         pra: 'Particular risks (PRA)', zsa: 'Zonal safety (ZSA)', stpa: 'STPA', cea: 'Cascading effects', ccmr: 'Latent failures (CCMR)', mmel: 'Dispatch relief (MMEL)',
         'ac-req': 'Aircraft requirements', assumptions: 'Assumptions', validation: 'Validation', 'vv-status': 'Verification status', 'dal-ref': 'DAL credit reference',
@@ -208,7 +208,9 @@
                 r.by = ''; r.at = '';   // a changed declaration is signed again, in the SSPP's Tools and interfaces panel
             } };
     }
-    // the certification basis: written to the project the way the basis page writes it, then the page's own refresh runs
+    // the certification basis: written to the project, then everything that follows the basis is refreshed (3.3: the
+    // certification basis page is retired; refreshBasisConsumers, helpers_modules.js, keeps the FHA targets, AutoReq's
+    // DALs and the FTA required target and top-down allocation in step with it)
     function BASIS(field, label, show) {
         return { what: function () { return label + ' (certification basis)'; },
             now: function () { var c = pc() || {}; return show(c[field], c) || 'Not set'; },
@@ -217,9 +219,9 @@
                 var p = pc(); if (!p) return;
                 if (field === 'missionDuration') p.missionDuration = v === 'auto' ? null : Number(v);
                 else if (field === 'part23Class') { if (p23()) p23().apply(p, A('basis.p23level') || p.part23CertLevel || '', A('basis.p23prop') || p.part23Propulsion || '', A('basis.p23manual') || p.part23ManualLevel || ''); }
+                else if (field === 'regulation' && v === 'Custom' && typeof root.isProLicensed === 'function' && !root.isProLicensed()) throw new Error('A custom certification basis is a Pro feature: the basis was not changed.');
                 else p[field] = v;
-                safe(function () { if (typeof root.renderProjectConfigUI === 'function') root.renderProjectConfigUI(); }, null);
-                safe(function () { if (typeof root.onProjectConfigChange === 'function') root.onProjectConfigChange(); }, null);
+                safe(function () { if (typeof root.refreshBasisConsumers === 'function') root.refreshBasisConsumers(); }, null);
             } };
     }
     function NOTG() {
@@ -258,8 +260,8 @@
             { da: ['A8-1', 'A8-2'], parent: 'sspp.authority', when: function () { return picked('sspp.authority').filter(function (x) { return x !== 'own'; }).length > 1; } }),
         // Certification basis
         Q('basis.reg', 'Certification basis and safety objectives', 'Which certification basis will the safety assessment be done to?', REGS.map(function (r) { return [r[0], r[1], '']; }),
-            function (v) { return 'The safety assessment will be done to ' + (REG_SHORT[v] || v) + '. The basis sets the failure condition classifications, the probability target for each, and the development assurance level each one calls for, as Table {T:targets} shows.' + (v === 'Custom' ? ' The special conditions are defined on the certification basis page and agreed with the authority.' : ''); },
-            { own: false, da: ['A8-1', 'A3-1'], tools: ['defs'], set: [BASIS('regulation', 'Certification basis', function (x) { return REG_SHORT[canonReg(x)] || x; })] }),
+            function (v) { return 'The safety assessment will be done to ' + (REG_SHORT[v] || v) + '. The basis sets the failure condition classifications, the probability target for each, and the development assurance level each one calls for, as Table {T:targets} shows.' + (v === 'Custom' ? ' Its targets and DALs are set in Safety Lab to match the special conditions agreed with the authority.' : ''); },
+            { own: false, da: ['A8-1', 'A3-1'], tools: ['plan-auto'], set: [BASIS('regulation', 'Certification basis', function (x) { return REG_SHORT[canonReg(x)] || x; })] }),
         Q('basis.p23level', 'Certification basis and safety objectives', 'What is the Part 23 certification level?', (safe(function () { return p23().CERT_LEVELS; }, []) || []).map(function (l) { return [l.v, l.label, '']; }),
             function (v) { return 'The airplane is Part 23 certification level ' + v + '.'; }, { own: false, parent: 'basis.reg', when: function () { return reg() === 'Part 23'; }, set: [BASIS('part23Class', 'Part 23 class', function (x, c) { return c && c.part23Class ? 'Class ' + c.part23Class : ''; })] }),
         Q('basis.p23prop', 'Certification basis and safety objectives', 'What propulsion will the airplane have?', (safe(function () { return p23().PROPULSION; }, []) || []).map(function (l) { return [l.v, l.label, '']; }),
@@ -268,7 +270,7 @@
             function (v) { return 'The propulsion falls outside ASTM F3230 Table 3, so assessment level ' + v + ' will be agreed with the authority.'; }, { own: false, parent: 'basis.p23prop', when: function () { return reg() === 'Part 23' && A('basis.p23prop') === 'other'; }, set: [BASIS('part23Class', 'Part 23 class', function (x, c) { return c && c.part23Class ? 'Class ' + c.part23Class : ''; })] }),
         Q('basis.p23dal', 'Certification basis and safety objectives', 'How will software and hardware DALs be set (ASTM F3061 4.2.5)?', [['f3061', 'ASTM F3061 Table 1: a primary and a secondary DAL', ''], ['arp4754', 'The ARP4754 method: A, B, C or D from the severity', '']],
             { f3061: 'Software and electronic hardware DALs will be set from ASTM F3061 Table 1.', arp4754: 'Software and electronic hardware DALs will be set by the ARP4754 method, from the severity of the failure conditions they contribute to.' }, { own: false, parent: 'basis.reg', when: function () { return reg() === 'Part 23'; }, set: [BASIS('part23DalMethod', 'Part 23 DAL method', function (x) { return x === 'arp4754' ? 'ARP4754 method' : x ? 'F3061 Table 1' : ''; })] }),
-        Q('basis.p27', 'Certification basis and safety objectives', 'What class is the rotorcraft (PS-ASW-27-15)?', [['I', 'Class I: reciprocating, up to 5 occupants', ''], ['II', 'Class II: single turbine, up to 5 occupants, up to 4,000 lb', ''], ['III', 'Class III: single turbine, 6 or more occupants, 4,001 to 7,000 lb', ''], ['IV', 'Class IV: twin turbine', '']],
+        Q('basis.p27', 'Certification basis and safety objectives', 'What class is the rotorcraft (PS-ASW-27-15)?', [['I', 'Class I: reciprocating, up to 5 occupants', 'EASA: Category B, up to 2 occupants, up to 1,814 kg, VFR only.'], ['II', 'Class II: single turbine, up to 5 occupants, up to 4,000 lb', 'EASA: Category B, up to 5 occupants, up to 1,814 kg.'], ['III', 'Class III: single turbine, 6 or more occupants, 4,001 to 7,000 lb', 'EASA: Category B, 6 or more occupants or over 1,814 kg.'], ['IV', 'Class IV: twin turbine', 'EASA: Category A (AMC 29.1309 applies).']],
             function (v) { return 'The rotorcraft is Part 27 class ' + v + ', which sets its targets.'; }, { own: false, parent: 'basis.reg', when: function () { return reg() === 'Part 27'; }, set: [BASIS('part27Class', 'Part 27 class', function (x) { return x ? 'Class ' + x : ''; })] }),
         Q('basis.scvtol', 'Certification basis and safety objectives', 'Which SC-VTOL category will the aircraft be certified in?', [['Basic 1', 'Basic 1: 0 to 1 passengers', ''], ['Basic 2', 'Basic 2: 2 to 6 passengers', ''], ['Basic 3', 'Basic 3: 7 to 9 passengers', ''], ['Enhanced', 'Enhanced: commercial passenger and congested-area operations', '']],
             function (v) { return 'The aircraft will be certified in SC-VTOL category ' + v + '.'; }, { own: false, parent: 'basis.reg', when: function () { return reg() === 'SC-VTOL'; }, set: [BASIS('scvtolCategory', 'SC-VTOL category', function (x) { return x || ''; })] }),
@@ -608,7 +610,7 @@
                 'Part 35': 'Propellers. Propeller failure effects follow 35.15, with targets for hazardous propeller effects.',
                 'Part 450': 'Commercial space launch and reentry. Safety is judged on risk to the public (expected casualties) rather than per-flight-hour targets, so the fault tree targets work differently.',
                 'Part 107': 'Small unmanned aircraft. Under SORA the risk is judged by the operation (ground and air risk) and its mitigations, not by per-flight-hour targets on every failure condition.',
-                Custom: 'A basis agreed for this applicant alone, through special conditions. The targets and DALs are defined on the certification basis page and must match what the authority has agreed in writing.' } },
+                Custom: 'A basis agreed for this applicant alone, through special conditions. The targets and DALs are set in the Certification basis panel of this plan (box 5) and must match what the authority has agreed in writing.' } },
         'basis.p23level': { q: 'Under Part 23 the certification level, set by the number of passenger seats, is one of two inputs that decide the safety targets (ASTM F3230 Table 3). More seats means stricter targets.',
             o: { 1: 'Up to one passenger seat. The loosest targets in Part 23.', 2: 'Two to six passenger seats.', 3: 'Seven to nine passenger seats.', 4: 'Ten to nineteen passenger seats. The strictest Part 23 targets, close to Part 25 for catastrophic failure conditions.' } },
         'basis.p23prop': { q: 'The propulsion is the second input to the Part 23 assessment level. Multi-engine and turbine airplanes get stricter targets than single piston airplanes of the same size.',
@@ -2117,7 +2119,7 @@
             + '.pla-ob{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:0}.pla-ol{font-weight:600;font-size:13.5px}.pla-oe{font-size:12.5px;line-height:1.45}.pla-oc{font-size:12px}'
             + '.pla-prev{position:relative}.pla-flash{animation:plaFlash 2.2s ease-out}@keyframes plaFlash{0%,35%{background:var(--pp-flash,#FFF1A8);box-shadow:0 0 0 4px var(--pp-flash,#FFF1A8)}100%{background:transparent;box-shadow:none}}'
             + '.pla-node-panel{border-left:4px solid #1A6EF2}.pla-fig .pla-node:hover rect{stroke-width:2.4}'
-            + '.pla-pp{border-top:1px solid var(--color-border,#e3e5e8);padding:6px 0}.pla-pp>summary{cursor:pointer;font-size:13.5px;padding:4px 0}.pla-pp-body{padding:6px 0 4px;overflow-x:auto}'
+            + '.pla-pp{border-top:1px solid var(--color-border,#e3e5e8);padding:6px 0}.pla-pp>summary{cursor:pointer;font-size:13.5px;padding:4px 0}.pla-pp-body{padding:6px 0 4px;overflow-x:auto}.pla-h5{font-size:13px;margin:10px 0 4px}'
             + '.pla-vt{display:flex;gap:4px;margin-bottom:6px}.pla-vt button{font:inherit;font-size:12.5px;padding:6px 12px;border:1px solid var(--color-border-strong,#c7cbd1);border-radius:8px;background:none;color:inherit;cursor:pointer}.pla-vt button.on{background:#101216;color:#fff;border-color:#101216}.pla-vt{flex-wrap:wrap}';
         document.head.appendChild(st);
     }
@@ -2193,7 +2195,35 @@
     function depthRows(cfg) { return targetsFor(cfg).filter(function (t) { return DEPTH[t.sev]; }).map(function (t) { return { Classification: t.sev, 'Probability target': probWords(t.prob), DAL: t.dal || '', 'Depth of analysis': DEPTH[t.sev] }; }); }
     function sysList() { return arr('systemsData').filter(function (sy) { return sy && !sy.deleted; }); }
     var SCOPE_WORDS = { in: 'Assessed', deferred: 'Deferred', out: 'Out of scope' };
+    // 3.3 (4 Dec 2026, Waqas: "I think we can get rid of the cert basis page too and embed that into our planing page";
+    // "make sure we maintain the linkages coz they impact the FHAs, AutoReq and FTA top down allocations"): the basis in
+    // force, its warnings, the custom basis editor, and the classification and target tables, here in the SSPP.
+    function basisWarn() { return safe(function () { return root.basisWarningHTML ? root.basisWarningHTML(pc() || {}) : ''; }, '') || ''; }
+    function _basisNote() {
+        var w = basisWarn();
+        return (w ? '<div class="pla-warn" data-plabasiswarn="1" style="margin:-2px 0 8px">' + w + '</div>' : '')
+            + '<div class="pla-g" style="margin:-2px 0 8px">The classification definitions, the target for each classification' + (reg() === 'Custom' ? ', and the custom basis\'s own targets and DALs,' : '') + ' are in <a href="javascript:void(0)" onclick="SLPlanAuto.ui.basis()">Certification basis</a> in box 5. Applying these answers changes the FHA targets, the DALs AutoReq writes, and the fault tree targets and top-down allocation.</div>';
+    }
+    function drawBasis() {
+        var host = document.getElementById('pla-basis-host'); if (!host) return;
+        var c = pc() || {}, isCustom = canonReg(c.regulation) === 'Custom', w = basisWarn();
+        var custom = '';
+        if (isCustom) custom = '<h4 class="pla-h5">The custom basis</h4>' + (safe(function () { return root.isProLicensed(); }, false)
+            ? '<p class="pla-g" style="margin:0 0 6px">The targets and DALs agreed with the authority. Every fault tree, FHA target and AutoReq DAL follows them.</p><div data-plabasis-custom="1">' + safe(function () { return root._renderCustomCertBasisEditor(); }, '') + '</div>'
+            : '<p class="pla-g">A custom basis is a Pro feature.</p>');
+        host.innerHTML = '<div class="pla-g" data-plabasis-sum="1" style="margin:0 0 6px">' + safe(function () { return root.basisSummaryHTML(); }, '') + '</div>'
+            + '<p class="pla-g" style="margin:0 0 6px">The basis in force now. It is set by the certification basis questions in section 1; Apply writes them here.</p>'
+            + (w ? '<div class="pla-warn" style="margin:0 0 8px">' + w + '</div>' : '') + custom
+            + '<h4 class="pla-h5">Classifications</h4><div id="sev-def-table"></div>'
+            + '<h4 class="pla-h5">Targets</h4><p class="cfg-hint pla-g" style="margin:0 0 4px">Upper bounds per flight hour; the design must show less than the target. DAL per SAE ARP4754B.</p><div id="prob-table-container"></div>'
+            + '<p class="pla-g" style="margin:8px 0 0">The DO-178C and DO-254 credit for each DAL, and the two DAL allocation options, are on the <a href="javascript:void(0)" onclick="switchTab(\'dal-ref\')">DAL credit reference</a>.</p>';
+        safe(function () { if (root.SLSeverityTables) root.SLSeverityTables.render(c); }, null);
+        safe(function () { if (typeof root.renderProbTable === 'function') root.renderProbTable(); }, null);
+    }
     var PANELS = [
+        { k: 'basis', title: 'Certification basis', body: '<div id="pla-basis-host"></div>',
+          count: function () { var c = pc() || {}; return (safe(function () { return root.certBasisDisplayLabel(); }, '') || REG_SHORT[canonReg(c.regulation)] || '') + (basisWarn() ? ' · needs attention' : ''); },
+          draw: drawBasis },
         { k: 'lanes', title: 'Analyses in the program', body: '<div id="pp-scope-host"></div>',
           count: function () { var L = safe(function () { return PP().CATALOGUE.filter(function (l) { return !l.parent; }); }, []); return L.length ? L.filter(function (l) { return laneOn(l.id); }).length + ' of ' + L.length + ' in' : ''; },
           draw: function () { PP().renderScopeSection(); } },
@@ -2250,7 +2280,7 @@
         plan.secs.forEach(function (sec) {
             var sq = qs.filter(function (q) { return q.sec === sec; }); if (!sq.length) return;
             h += '<div class="pla-sech" data-plasec="' + E(sec) + '">' + E(sec) + '</div>' + nest(sq).map(function (x) { return _qHtml(x.q, x.depth); }).join('');
-            if (sec === 'Certification basis and safety objectives') h += '<div class="pla-g" style="margin:-2px 0 8px">The severity definitions, special conditions for a custom basis, and the full target tables stay on the <a href="javascript:void(0)" onclick="switchTab(\'defs\')">certification basis page</a>; the answers here write to the same place.</div>';
+            if (sec === 'Certification basis and safety objectives' && key === 'sspp') h += _basisNote();   // 3.3
         });
         h += '<div class="pla-box" data-pla-wires="1"><div class="pla-ch"><h4>2. What it sets in Safety Lab</h4><button type="button" class="slap-btn p" onclick="SLPlanAuto.ui.apply(\'' + key + '\')"' + (todo.length ? '' : ' disabled') + '>Apply ' + todo.length + ' setting' + (todo.length === 1 ? '' : 's') + '</button></div>'
             + (w.length ? _fold('wires|' + key, 'The settings', w, function (x) { return '<tr' + (x.info ? ' data-plainfo="1"' : '') + '><td>' + E(x.what) + (x.warn ? '<div class="pla-warn" data-plawarn="1">' + E(x.warn) + '</div>' : '') + '</td><td>' + E(x.now) + '</td><td' + (x.info || !x.same ? ' class="pla-chg"' : '') + '>' + E(x.after) + '</td></tr>'; }, { cols: 3, tableClass: 'pla-wt', head: '<thead><tr><th>Setting</th><th>Now</th><th>After applying</th></tr></thead>' }) : '<div class="pla-g">Nothing in this plan sets Safety Lab.</div>')
@@ -2295,6 +2325,8 @@
     }
     var ui = {
         // 3.2: a panel of box 5 opened or closed (drawn when it opens; kept open across redraws)
+        // 3.3: open the Certification basis panel and bring it into view (old links to the basis page come here too)
+        basis: function () { var o = ui0.pp || (ui0.pp = {}); o.basis = true; if (ui0.open !== 'sspp') { ui0.open = 'sspp'; ui0.view = 'plan'; } render(); try { var d = document.querySelector('[data-plapp="basis"]'); if (d && d.scrollIntoView) d.scrollIntoView({ block: 'start' }); } catch (_) {} },
         pp: function (k, on) { var o = ui0.pp || (ui0.pp = {}), was = !!o[k]; o[k] = !!on; if (on && !was) { var p = PANELS.filter(function (x) { return x.k === k; })[0]; if (p) { try { p.draw(); } catch (e) { try { console.warn('[plan panel ' + k + ']', e); } catch (_) {} } } } },
         open: function (k) { ui0.open = k || null; ui0.msg = null; render(); try { var v = document.getElementById('view-plan-auto'); if (v && v.scrollIntoView) v.scrollIntoView({ block: 'start' }); } catch (_) {} },
         pick: function (k, v) { try { answer(k, v); ui0.msg = null; ui0.flash = k; if (ui0.view === 'status') ui0.view = 'plan'; } catch (e) { ui0.msg = { text: e.message, err: true }; } render(); },

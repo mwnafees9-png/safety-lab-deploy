@@ -105,10 +105,13 @@ check("showcase dialect 'part-23' Class III → 1e-8 / B (was Part 25 by fall-th
 
 console.log('[5] the UI writes the new values and never the bare legacy one');
 const html = read('index.html');
-const sel = html.slice(html.indexOf('id="proj-scvtol-category"'), html.indexOf('</select>', html.indexOf('id="proj-scvtol-category"')));
-check('AC 1309 picker offers Basic 1 / Basic 2 / Basic 3 / Enhanced', /value="Basic 1"/.test(sel) && /value="Basic 2"/.test(sel) && /value="Basic 3"/.test(sel) && /value="Enhanced"/.test(sel));
-check('legacy option exists only hidden+disabled (loads old projects, never user-selectable)', /<option value="Basic" hidden disabled>/.test(sel));
-check('picker labels carry the seat bands 0–1 / 2–6 / 7–9', /0–1 passengers/.test(sel) && /2–6 passengers/.test(sel) && /7–9 passengers/.test(sel));
+// 4 Dec 2026: the certification basis page is retired; the category is set by the SSPP's question (plan_autopilot.js)
+const planSrc = read('plan_autopilot.js');
+const sel = planSrc.slice(planSrc.indexOf("Q('basis.scvtol'"), planSrc.indexOf("Q('basis.mission'"));
+check('the SSPP question offers Basic 1 / Basic 2 / Basic 3 / Enhanced', /\['Basic 1',/.test(sel) && /\['Basic 2',/.test(sel) && /\['Basic 3',/.test(sel) && /\['Enhanced',/.test(sel));
+check('the bare legacy Basic is never offered (old projects still load; the warning asks for a band)', !/\['Basic',/.test(sel) && /SC-VTOL Category Basic needs a seat band/.test(read('support_modules.js')));
+check('the options carry the seat bands 0 to 1 / 2 to 6 / 7 to 9', /0 to 1 passengers/.test(sel) && /2 to 6 passengers/.test(sel) && /7 to 9 passengers/.test(sel));
+void html;
 const misc = read('misc_fn_modules.js');
 check('new-project wizard offers the three Basic bands', /value="Basic 1"/.test(misc) && /value="Basic 2"/.test(misc) && /value="Basic 3"/.test(misc) && !/<option value="Basic">/.test(misc));
 check("wizard stores canonical 'SC-VTOL' (not 'sc-vtol') as the regulation",

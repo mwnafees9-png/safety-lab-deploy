@@ -168,7 +168,8 @@ const recursive = (allocSrc.match(/allocateDAL\(/g) || []).length - 1, withCtx =
 check('F7: every recursive call inside the allocator carries the context', recursive > 0 && recursive === withCtx - 1, recursive + ' calls, ' + (withCtx - 1) + ' with ctx');
 check('F7: the requirement register explains a Table 1 allocation', /d\.basis === 'f3061'/.test(ASR) && /ASTM F3061 §4\.2\.5, Table 1/.test(ASR));
 check('F7: the reference table shows Table 1 on a Part 23 Table 1 project', /SLF3061\.method\(projectConfig\) === 'f3061'/.test(HELP) && /Primary and secondary DALs &mdash; ASTM F3061 Table 1/.test(HELP));
-check('F7: the project setting is wired both ways', /id="proj-part23-dal-method"/.test(IDX) && /projectConfig\.part23DalMethod = dalMethodSel\.value === 'arp4754'/.test(HELP) && /dalMethodSel\.value = projectConfig\.part23DalMethod === 'arp4754'/.test(SUP));
+check('F7: the project setting is wired both ways', /Q\('basis\.p23dal'[\s\S]{0,1500}BASIS\('part23DalMethod'/.test(read('plan_autopilot.js')) &&   /* 4 Dec 2026: set by the SSPP's question; the basis page is retired */
+     /projectConfig\.part23DalMethod = dalMethodSel\.value === 'arp4754'/.test(HELP) && /dalMethodSel\.value = projectConfig\.part23DalMethod === 'arp4754'/.test(SUP));
 check('F7: the module is loaded by the page before first use', /<script src="f3061_dal\.js\?v=[\d.]+" defer><\/script>/.test(IDX));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

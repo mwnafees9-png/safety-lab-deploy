@@ -3178,7 +3178,7 @@ const STATIC_NAV_ITEMS = [
     { kind: 'nav', label: 'Go to · Aircraft Functions',    tab: 'ac-func' },
     { kind: 'nav', label: 'Go to · Aircraft FCIM',         tab: 'ac-fcim' },
     { kind: 'nav', label: 'Go to · Aircraft FHA',          tab: 'ac-fha' },
-    { kind: 'nav', label: 'Go to · Aircraft 1309 / DAL',   tab: 'defs' },
+    { kind: 'nav', label: 'Go to · Certification basis (SSPP)',   tab: 'defs' },   // 4 Dec 2026: opens the SSPP's Certification basis panel
     { kind: 'nav', label: 'Go to · Aircraft Requirements', tab: 'ac-req' },
     { kind: 'nav', label: 'Go to · Aircraft Assumptions',  tab: 'ac-asm' },
     { kind: 'nav', label: 'Go to · Systems Directory',     tab: 'sys-dir' },

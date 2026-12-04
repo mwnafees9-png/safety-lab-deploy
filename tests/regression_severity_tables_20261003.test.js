@@ -96,7 +96,9 @@ for (const key of ['Part 25', 'Part 23', 'Part 27', 'Part 29', 'SC-VTOL Enhanced
 }
 
 console.log('\n[3] EXECUTED: page and exports show the same words for the project\'s basis');
-const MENU = (idx.match(/<select id="proj-regulation"[\s\S]*?<\/select>/) || [''])[0].match(/value="([^"]+)"/g).map(v => v.slice(7, -1));
+// 4 Dec 2026: the basis menu is the SSPP's question (plan_autopilot.js REGS); the basis page is retired
+const _plan = S('plan_autopilot.js');
+const MENU = (_plan.slice(_plan.indexOf('var REGS = ['), _plan.indexOf('];', _plan.indexOf('var REGS = ['))).match(/\['([^']+)', '/g) || []).map(v => v.slice(2, -4));
 check('the certification basis menu was read', MENU.length >= 9, MENU.join(','));
 for (const reg of MENU) {
   const cfg = { regulation: reg, scvtolCategory: 'Basic 1' };
@@ -133,7 +135,7 @@ for (const [reg, sec, amdt] of [['Part 27', 'AC 27.1309B', '27-51'], ['Part 29',
 }
 
 console.log('\n[4] the old hard-coded table and export rows are gone; wiring');
-check('the page has the basis-driven table host', /<div id="sev-def-table"><\/div>/.test(idx));
+check('the SSPP\'s Certification basis panel has the basis-driven table host', /<div id="sev-def-table"><\/div>/.test(S('plan_autopilot.js')));
 check('no hard-coded severity table left on the page', !/Normally with hull loss/.test(idx));
 check('the old "Effect wording per FAA AC 25.1309-1B" claim is gone', !/Effect wording per FAA AC 25\.1309-1B/.test(idx));
 check('no hard-coded definitions left in the exports', !/Normally with hull loss/.test(dops) && (dops.match(/SLSeverityTables\.exportTable\(projectConfig\)/g) || []).length === 2);

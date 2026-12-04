@@ -1280,6 +1280,39 @@ function projectScopeLabel() {
 }
 
 // Set the AC 1309 tab dropdowns from current state and render the summary line + applicable table.
+// 4 Dec 2026 (66.69): the certification basis warnings, one wording for every place they show: the SSPP's
+// certification basis questions and its Certification basis panel (plan_autopilot.js), and the old page's banner.
+function basisWarningHTML(cfg) {
+    cfg = cfg || projectConfig || {};
+    const reg = canonRegulation(cfg.regulation);
+    if (reg === 'Part 450') {
+        return '⚠ <strong>Part 450 is mission-based</strong> — public-risk metrics (E<sub>c</sub> ≤ 1×10⁻⁴/mission, debris-hazard P ≤ 1×10⁻⁶) rather than per-flight-hour. The per-FH severity ladder is hidden. Safety analysis on vehicle-internal systems (FTS, avionics, propulsion) still uses Part 25-style FTA/FMEA, but mission-level QRA (debris, casualty area) is out of scope for this build. The MoC catalog shows the relevant Part 450 paragraphs.';
+    } else if (reg === 'Part 107') {
+        return '⚠ <strong>Part 107 / UAS uses SORA methodology</strong> — risk-class-driven (SAIL 1-6 per JARUS SORA 2.5) rather than per-flight-hour severity. The per-FH severity ladder is hidden. System-level safety analysis still applies; the MoC catalog shows the relevant Part 107 and SORA paragraphs.';
+    } else if (reg === 'Part 23' && typeof SLP23 !== 'undefined' && SLP23.status(cfg).source === 'legacy') {
+        // 23 Sep 2026 (G1) — class picked before the app asked for certification level
+        // and propulsion. The saved class stays in force until both are given.
+        return '⚠ <strong>Part 23 needs the certification level and propulsion.</strong> ASTM F3230 Table 3 sets the Assessment Level from those two. This project was set up with Class ' + esc(cfg.part23Class) + ' directly; that class stays in force until both are answered in the plan\'s certification basis questions.';
+    } else if (reg === 'Part 27' && part27IsLegacy(cfg.part27Class)) {
+        // 31 Aug 2026 — pre-split project. PS-ASW-27-15 splits Part 27 by class; the
+        // legacy row resolves to Class III (never looser than the old row).
+        return '⚠ <strong>Part 27 needs a class.</strong> FAA policy PS-ASW-27-15 (safety continuum) sets different objectives for Class I (reciprocating, ≤5 occupants), Class II (single turbine, ≤5 occupants, ≤4,000 lb), Class III (single turbine, ≥6 occupants, 4,001–7,000 lb) and Class IV (twin turbine). This project was saved before the split and is using the Class III row (Cat ≤1×10⁻⁸/fh, DAL B). Answer the Part 27 class question in the plan. The objectives per class are verified against EASA AMC1 27.1309 Table 2 (CS-27 Amdt 10); the FAA class thresholds shown are from the 2017 draft of PS-ASW-27-15 — EASA\'s own class definitions are Category A (IV), Category B ≥6 occupants or >1 814 kg (III), ≤5 occupants ≤1 814 kg (II), ≤2 occupants ≤1 814 kg VFR-only (I).';
+    } else if (reg === 'SC-VTOL' && scvtolIsLegacyBasic(cfg.scvtolCategory)) {
+        // 31 Aug 2026 — pre-split project. MOC SC-VTOL Issue 2 Table 1 splits Category
+        // Basic by maximum passenger seating; the legacy row resolves to Basic 1 (0–1 pax).
+        return '⚠ <strong>SC-VTOL Category Basic needs a seat band.</strong> MOC SC-VTOL Issue 2 (MOC VTOL.2510 §8 Table 1) sets different objectives for Basic 1 (0–1 passengers), Basic 2 (2–6) and Basic 3 (7–9). This project was saved before the split and is currently using the Basic 1 row (Cat ≤1×10⁻⁷/fh, FDAL C). Pick the band in the plan\'s SC-VTOL category question — Basic 2 (Cat ≤1×10⁻⁸, FDAL B) and Basic 3 (Cat ≤1×10⁻⁹, FDAL A) are stricter.';
+    }
+    return '';
+}
+try { if (typeof window !== 'undefined') window.basisWarningHTML = basisWarningHTML; } catch (_) {}
+// the one-line summary of the basis in force
+function basisSummaryHTML() {
+    const cat = getSafetyTarget('Catastrophic');
+    const targetText = cat.prob ? '&lt;' + cat.prob.toExponential(0) + ' /fh' : 'see the note on the basis';
+    return '<strong>Active basis:</strong> ' + esc(certBasisDisplayLabel()) + '  &nbsp;|&nbsp;  <strong>Catastrophic target:</strong> ' + targetText + '  &nbsp;|&nbsp;  <strong>DAL ' + esc(cat.dal || '—') + '</strong> ' + (cat.dal ? 'required for Cat-level top events.' : '(not applicable to this cert basis).');
+}
+try { if (typeof window !== 'undefined') window.basisSummaryHTML = basisSummaryHTML; } catch (_) {}
+
 function renderProjectConfigUI() {
     const regSel = document.getElementById('proj-regulation');
     const p23Host = document.getElementById('proj-part23-host');
@@ -1294,7 +1327,12 @@ function renderProjectConfigUI() {
     const summary = document.getElementById('proj-config-summary');
     // 13 Oct 2026 (fix G): the "Allow NOT gates" setting (non-coherent fault tree logic, off by default).
     try { const _nc = document.getElementById('proj-allow-not'); if (_nc) _nc.checked = !!(projectConfig && projectConfig.allowNonCoherent === true); } catch (_) {}
-    if (!regSel) return;
+    if (!regSel) {
+        // 4 Dec 2026: no basis page any more; the tables in the SSPP's Certification basis panel still follow the basis
+        try { if (typeof SLSeverityTables !== 'undefined') SLSeverityTables.render(projectConfig); } catch (_) {}
+        try { renderProbTable(); } catch (_) {}
+        return;
+    }
     // 31 Aug 2026 — canonicalise the dialect ('sc-vtol' / 'part-23') so the picker,
     // the sub-category selector and the summary all agree with getSafetyTarget().
     const reg = canonRegulation(projectConfig.regulation);
@@ -1314,32 +1352,11 @@ function renderProjectConfigUI() {
     if (customContent && reg === 'Custom') {
         customContent.innerHTML = _renderCustomCertBasisEditor();
     }
-    // Mission-based / SORA-based methodology banner for Part 450 + Part 107.
+    // Mission-based / SORA-based methodology banner for Part 450 + Part 107 (and the legacy-basis notes): basisWarningHTML.
     if (missionNote) {
-        if (reg === 'Part 450') {
-            missionNote.style.display = 'block';
-            missionNote.innerHTML = '⚠ <strong>Part 450 is mission-based</strong> — public-risk metrics (E<sub>c</sub> ≤ 1×10⁻⁴/mission, debris-hazard P ≤ 1×10⁻⁶) rather than per-flight-hour. The per-FH severity ladder is hidden. Safety analysis on vehicle-internal systems (FTS, avionics, propulsion) still uses Part 25-style FTA/FMEA, but mission-level QRA (debris, casualty area) is out of scope for this build. The MoC catalog shows the relevant Part 450 paragraphs.';
-        } else if (reg === 'Part 107') {
-            missionNote.style.display = 'block';
-            missionNote.innerHTML = '⚠ <strong>Part 107 / UAS uses SORA methodology</strong> — risk-class-driven (SAIL 1-6 per JARUS SORA 2.5) rather than per-flight-hour severity. The per-FH severity ladder is hidden. System-level safety analysis still applies; the MoC catalog shows the relevant Part 107 and SORA paragraphs.';
-        } else if (reg === 'Part 23' && typeof SLP23 !== 'undefined' && SLP23.status(projectConfig).source === 'legacy') {
-            // 23 Sep 2026 (G1) — class picked before the app asked for certification level
-            // and propulsion. The saved class stays in force until both are given.
-            missionNote.style.display = 'block';
-            missionNote.innerHTML = '⚠ <strong>Part 23 needs the certification level and propulsion.</strong> ASTM F3230 Table 3 sets the Assessment Level from those two. This project was set up with Class ' + esc(projectConfig.part23Class) + ' directly; that class stays in force until you give both above.';
-        } else if (reg === 'Part 27' && part27IsLegacy(projectConfig.part27Class)) {
-            // 31 Aug 2026 — pre-split project. PS-ASW-27-15 splits Part 27 by class; the
-            // legacy row resolves to Class III (never looser than the old row).
-            missionNote.style.display = 'block';
-            missionNote.innerHTML = '⚠ <strong>Part 27 needs a class.</strong> FAA policy PS-ASW-27-15 (safety continuum) sets different objectives for Class I (reciprocating, ≤5 occupants), Class II (single turbine, ≤5 occupants, ≤4,000 lb), Class III (single turbine, ≥6 occupants, 4,001–7,000 lb) and Class IV (twin turbine). This project was saved before the split and is using the Class III row (Cat ≤1×10⁻⁸/fh, DAL B). Pick the class above. The objectives per class are verified against EASA AMC1 27.1309 Table 2 (CS-27 Amdt 10); the FAA class thresholds shown are from the 2017 draft of PS-ASW-27-15 — EASA\'s own class definitions are Category A (IV), Category B ≥6 occupants or >1 814 kg (III), ≤5 occupants ≤1 814 kg (II), ≤2 occupants ≤1 814 kg VFR-only (I).';
-        } else if (reg === 'SC-VTOL' && scvtolIsLegacyBasic(projectConfig.scvtolCategory)) {
-            // 31 Aug 2026 — pre-split project. MOC SC-VTOL Issue 2 Table 1 splits Category
-            // Basic by maximum passenger seating; the legacy row resolves to Basic 1 (0–1 pax).
-            missionNote.style.display = 'block';
-            missionNote.innerHTML = '⚠ <strong>SC-VTOL Category Basic needs a seat band.</strong> MOC SC-VTOL Issue 2 (MOC VTOL.2510 §8 Table 1) sets different objectives for Basic 1 (0–1 passengers), Basic 2 (2–6) and Basic 3 (7–9). This project was saved before the split and is currently using the Basic 1 row (Cat ≤1×10⁻⁷/fh, FDAL C). Pick the band above — Basic 2 (Cat ≤1×10⁻⁸, FDAL B) and Basic 3 (Cat ≤1×10⁻⁹, FDAL A) are stricter.';
-        } else {
-            missionNote.style.display = 'none';
-        }
+        const _w = basisWarningHTML(projectConfig);
+        missionNote.style.display = _w ? 'block' : 'none';
+        if (_w) missionNote.innerHTML = _w;
     }
     // Phase 35 — mission-duration input. null/0 → empty (placeholder shows "auto").
     const md = document.getElementById('proj-mission-duration');
@@ -1389,6 +1406,12 @@ function onCustomCertBasisFieldChange(field, severity, value) {
     else if (field === 'dal')    cc.dals[severity] = value;
     if (typeof renderProbTable === 'function') renderProbTable();
     if (typeof scheduleAutosave === 'function') scheduleAutosave();
+    // 4 Dec 2026 (66.69): a custom target or DAL moves the FHA targets, AutoReq's DALs and the FTA top-down allocation,
+    // as a basis change does; the downstream refresh runs once typing pauses (the editor itself is not redrawn).
+    if (field === 'prob' || field === 'dal') {
+        clearTimeout(onCustomCertBasisFieldChange._t);
+        onCustomCertBasisFieldChange._t = setTimeout(function () { if (typeof refreshBasisConsumers === 'function') refreshBasisConsumers(); }, 350);
+    }
 }
 
 // Windowed virtualization gate.
@@ -1851,7 +1874,10 @@ function switchTab(tabId) {
         // navigation (restored last-tab, command palette, stray link) lands on the Sankey so
         // nobody hits a dead view.
         if (tabId === 'graph') { tabId = 'golden-thread'; }
-        const tabs = ['mac', 'mfms', 'plan-auto', 'hfa-auto', 'hfa-results', 'dashboard', 'defs', 'ac-func', 'ac-fcim', 'phases', 'ac-fha', 'ac-req', 'ac-asm', 'items', 'ai', 'assumptions', 'sys-dir', 'sys-workspace', 'pra', 'zsa', 'cma', 'routing', 'resources', 'fmea', 'fta', 'library', 'markov', 'validation', 'trace', 'golden-thread', 'moc', 'baselines', 'cm', 'review', 'reqs-repo', 'arp-process', 'vv-status', 'dal-ref', 'ccmr', 'fmes', 'ipledger', 'pasa', 'asa', 'hfa', 'hfa-tid', 'hfa-alloc', 'hfa-hea', 'hfa-alerts', 'hfa-task', 'hfa-cd', 'hfa-sa', 'hfa-mfc', 'hfa-ergo', 'stpa', 'interdep', 'conn', 'admin-ws', 'admin-lic'];   // 28 Oct 2026: the Admin page's three views
+        // 4 Dec 2026: the certification basis page is retired into the System Safety Program Plan (its Certification basis
+        // panel, plan_autopilot.js 3.3). program_plan.js routes old links there first; this is the fallback.
+        if (tabId === 'defs') { try { const s = window.SLPlanAuto && window.SLPlanAuto.state; if (s) { s.open = 'sspp'; s.view = 'plan'; s.pp = s.pp || {}; s.pp.basis = true; } } catch (_) {} tabId = 'plan-auto'; }
+        const tabs = ['mac', 'mfms', 'plan-auto', 'hfa-auto', 'hfa-results', 'dashboard', 'ac-func', 'ac-fcim', 'phases', 'ac-fha', 'ac-req', 'ac-asm', 'items', 'ai', 'assumptions', 'sys-dir', 'sys-workspace', 'pra', 'zsa', 'cma', 'routing', 'resources', 'fmea', 'fta', 'library', 'markov', 'validation', 'trace', 'golden-thread', 'moc', 'baselines', 'cm', 'review', 'reqs-repo', 'arp-process', 'vv-status', 'dal-ref', 'ccmr', 'fmes', 'ipledger', 'pasa', 'asa', 'hfa', 'hfa-tid', 'hfa-alloc', 'hfa-hea', 'hfa-alerts', 'hfa-task', 'hfa-cd', 'hfa-sa', 'hfa-mfc', 'hfa-ergo', 'stpa', 'interdep', 'conn', 'admin-ws', 'admin-lic'];   // 28 Oct 2026: the Admin page's three views
         // 2 Sep 2026 — the seven HF sub-lanes added after hfa-task/hfa-ergo were never
         // registered here. Their own module hid and showed them, so the views did not
         // stack, but the sidebar active state, the last-tab memory and the stepper all
@@ -1883,7 +1909,6 @@ function switchTab(tabId) {
         try { if (typeof _renderWorkflowStepper === 'function') _renderWorkflowStepper(tabId); } catch (_) {}
 
         if (tabId === 'dashboard') updateDashboard();
-        if (tabId === 'defs') renderProjectConfigUI();
         if (tabId === 'library') renderLibraryTable();
         if (tabId === 'markov') renderMarkovModels();
         if (tabId === 'validation') renderValidationTable();

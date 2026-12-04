@@ -646,6 +646,10 @@
             const wrapped = function (tabId) {
                 // 4 Dec 2026: the Program Planning page is gone; an old link to it opens the System Safety Program Plan
                 if (tabId === 'spp') { try { const s = window.SLPlanAuto && window.SLPlanAuto.state; if (s) { s.open = 'sspp'; s.view = 'plan'; } } catch (_) {} tabId = 'plan-auto'; }
+                // 4 Dec 2026 (2.12): the certification basis page is gone too; an old link to it opens the SSPP's
+                // Certification basis panel (plan_autopilot.js 3.3)
+                let toBasis = false;
+                if (tabId === 'defs') { try { const s = window.SLPlanAuto && window.SLPlanAuto.state; if (s) { s.open = 'sspp'; s.view = 'plan'; s.pp = s.pp || {}; s.pp.basis = true; } } catch (_) {} tabId = 'plan-auto'; toBasis = true; }
                 const routed = _guardTab(tabId);
                 const r = orig.call(this, routed);
                 try {
@@ -654,6 +658,7 @@
                     if (routed === 'dashboard') setTimeout(function () {
                         try { if (typeof window.renderNextStep === 'function') window.renderNextStep('next-step-host'); } catch (_) {}
                     }, 0);
+                    if (toBasis) setTimeout(function () { try { const d = document.querySelector('[data-plapp="basis"]'); if (d && d.scrollIntoView) d.scrollIntoView({ block: 'start' }); } catch (_) {} }, 60);
                     applyNav();
                 } catch (_) {}
                 return r;

@@ -75,9 +75,12 @@ projectConfig.regulation = 'Part 25'; delete projectConfig.part27Class;
 
 console.log('[4] the surfaces');
 const html = read('index.html');
-const sel = html.slice(html.indexOf('id="proj-part27-class"'), html.indexOf('</select>', html.indexOf('id="proj-part27-class"')));
-check('AC 1309 tab has the Part 27 class picker with I–IV and a hidden legacy placeholder', /value="I"/.test(sel) && /value="II"/.test(sel) && /value="III"/.test(sel) && /value="IV"/.test(sel) && /<option value="" hidden disabled>/.test(sel));
-check('picker labels carry FAA + EASA thresholds (5 occupants, 4,000 lb, 4,001–7,000 lb, twin turbine, EASA Cat A/B, 1,814 kg)', /5 occupants/.test(sel) && /4,000 lb/.test(sel) && /4,001&ndash;7,000 lb/.test(sel) && /twin turbine/i.test(sel) && /Category A \(AMC 29\.1309 applies\)/.test(sel) && /1,814 kg/.test(sel));
+// 4 Dec 2026: the certification basis page is retired; the class is set by the SSPP's question (plan_autopilot.js)
+const planSrc = read('plan_autopilot.js');
+const sel = planSrc.slice(planSrc.indexOf("Q('basis.p27'"), planSrc.indexOf("Q('basis.scvtol'"));
+check('the SSPP has the Part 27 class question with I to IV; a legacy project is told to pick one', /\['I',/.test(sel) && /\['II',/.test(sel) && /\['III',/.test(sel) && /\['IV',/.test(sel) && /Part 27 needs a class/.test(ssrc));
+void html;
+check('the options carry FAA + EASA thresholds (5 occupants, 4,000 lb, 4,001 to 7,000 lb, twin turbine, EASA Cat A/B, 1,814 kg)', /5 occupants/.test(sel) && /4,000 lb/.test(sel) && /4,001 to 7,000 lb/.test(sel) && /twin turbine/i.test(sel) && /Category A \(AMC 29\.1309 applies\)/.test(sel) && /1,814 kg/.test(sel));
 check('renderProjectConfigUI shows the container for Part 27 and paints the class', /p27Container\.style\.display = reg === 'Part 27'/.test(ssrc) && /p27Sel\.value = part27IsLegacy\(projectConfig\.part27Class\) \? '' : projectConfig\.part27Class/.test(ssrc));
 check('legacy banner names the four classes, the Class III row in use, the EASA verification and the FAA-threshold caveat', /Part 27 needs a class/.test(ssrc) && /using the Class III row/.test(ssrc) && /verified against EASA AMC1 27\.1309 Table 2/.test(ssrc) && /2017 draft of PS-ASW-27-15/.test(ssrc));
 const helpers = read('helpers_modules.js');
