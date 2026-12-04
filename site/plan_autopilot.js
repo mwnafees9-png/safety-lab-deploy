@@ -30,7 +30,7 @@
 // (program_plan.js doctrine); an expected lane holding work is turned off with a signed tailoring entry naming the answer.
 (function (root) {
     'use strict';
-    var VERSION = '2.9';   // 2.9 4 Dec 2026: the cards, the plan and every answer no longer read where each objective stands (only the status report does); a click went from about 1.1 s to about 0.15 s on the HL1 demo   // 2.8 4 Dec 2026: the plan cards keep their chips and Open button lined up at the bottom of the card   // 2.7 3 Dec 2026: the plan drives the tool: the PASA, its methods page, the requirement levels and kinds, quantification, budgets and DAL rules (plan_policy.js), with a warning before work is hidden   // 2.6 30 Nov 2026: the SSPP closes the gaps found when it was graded, as a plan, against the ARP4754B checklist (fifteen planning choices, the feedback, assumption and other-plan flows, three diagrams)   // 2.5 23 Nov 2026: dates come from SLAutopilotUI.now, so a built-in demo is dated as filled   // 2.4 10 Nov 2026: each section can carry "How this will be done", written or drafted with the AI once its questions are answered;
+    var VERSION = '3.0';   // 3.0 4 Dec 2026: the plan preview runs the full length of the screen   // 2.9 4 Dec 2026: the cards, the plan and every answer no longer read where each objective stands (only the status report does); a click went from about 1.1 s to about 0.15 s on the HL1 demo   // 2.8 4 Dec 2026: the plan cards keep their chips and Open button lined up at the bottom of the card   // 2.7 3 Dec 2026: the plan drives the tool: the PASA, its methods page, the requirement levels and kinds, quantification, budgets and DAL rules (plan_policy.js), with a warning before work is hidden   // 2.6 30 Nov 2026: the SSPP closes the gaps found when it was graded, as a plan, against the ARP4754B checklist (fifteen planning choices, the feedback, assumption and other-plan flows, three diagrams)   // 2.5 23 Nov 2026: dates come from SLAutopilotUI.now, so a built-in demo is dated as filled   // 2.4 10 Nov 2026: each section can carry "How this will be done", written or drafted with the AI once its questions are answered;
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function U() { return root.SLAutopilotUI || null; }
     function PP() { return root.PROGRAM_PLAN || null; }
@@ -2214,13 +2214,38 @@
             + _nodePanel() + '<div class="pla-prev" data-pladoc="1" data-plakind="' + view + '">' + (function () { LIVE = !!ui0.live && view === 'plan'; C = isDark() ? DARK : LIGHT; try { _previewing = view === 'plan'; return fullHtml(key, view); } finally { _previewing = false; LIVE = false; C = LIGHT; } })() + '</div></div></div>';
         return h;
     }
+    // 3.0 (4 Dec 2026, Waqas: "make it full length of the screen"): the plan preview runs from where it starts down to the
+    // bottom of the window (above the activity line pinned there), less a small margin, and follows the window as it is resized or the page is scrolled
+    // (the column it sits in stays on screen as the questions scroll, so the preview grows to fill what it gains).
+    var PREV_GAP = 16, PREV_MIN = 240, _fitOn = false, _fitRaf = 0;
+    function fitPreview() {
+        if (typeof document === 'undefined') return;
+        var pv = document.querySelector('[data-pladoc]'); if (!pv || !pv.offsetParent) return;
+        var r = pv.getBoundingClientRect(), bottom = root.innerHeight;
+        // a bar pinned to the bottom of the window (the activity line) is not screen the preview can use
+        [r.left + 24, r.left + r.width / 2].forEach(function (x) {
+            var hit = document.elementsFromPoint ? document.elementsFromPoint(x, root.innerHeight - 2) : [];
+            hit.forEach(function (el) {
+                if (pv.contains(el) || el === document.body || el === document.documentElement) return;
+                for (var e = el; e && e !== document.body; e = e.parentElement) { if (getComputedStyle(e).position === 'fixed') { bottom = Math.min(bottom, e.getBoundingClientRect().top); break; } }
+            });
+        });
+        var h = Math.max(PREV_MIN, Math.floor(bottom - Math.max(0, r.top) - PREV_GAP));
+        if (pv.style.maxHeight !== h + 'px') { pv.style.maxHeight = h + 'px'; pv.style.height = h + 'px'; }
+        if (!_fitOn && root.addEventListener) {
+            _fitOn = true;
+            var later = function () { if (_fitRaf) return; _fitRaf = (root.requestAnimationFrame || setTimeout)(function () { _fitRaf = 0; fitPreview(); }); };
+            root.addEventListener('resize', later);
+            document.addEventListener('scroll', later, true);   // the app scrolls inside its main area, not the window
+        }
+    }
     function render() {
         if (typeof document === 'undefined') return;
         var host = document.getElementById('plan-auto-host'); if (!host) return;
         if (U()) U().style(); _style(); forget();
         var pv0 = document.querySelector('[data-pladoc]'), scroll = pv0 ? pv0.scrollTop : 0;
         host.innerHTML = '<div class="pla">' + (ui0.open && BY[ui0.open] ? _plan(ui0.open) : _cards()) + '</div>';
-        var pv = document.querySelector('[data-pladoc]'); if (pv) pv.scrollTop = scroll;
+        var pv = document.querySelector('[data-pladoc]'); if (pv) { fitPreview(); pv.scrollTop = scroll; }
         // v2.4: live comments in the margin of the plan preview (report_comments.js)
         if (pv && root.SLReportComments) { try { root.SLReportComments.decorate(pv); } catch (e) { try { console.warn('[report comments]', e); } catch (_) {} } }
         if (ui0.flash) { var k = ui0.flash; ui0.flash = null; flash(k); }
@@ -2291,6 +2316,6 @@
     if (typeof document !== 'undefined') { var tries = 40, t0 = setInterval(function () { if (mount() || --tries <= 0) clearInterval(t0); }, 250); }
     root.SLPlanAuto = { VERSION: VERSION, PLANS: PLANS, BY: BY, QBY: QBY, answer: answer, toggle: toggle, setOwn: setOwn, setWhy: setWhy, wires: wires, apply: apply, status: status, gaps: gaps, mismatches: mismatches, complete: complete,
         daCover: daCover, authOf: authOf, authAi: authAi, authSave: authSave, authLeft: authLeft, authDiscard: authDiscard, AUTH_TITLE: AUTH_TITLE, doc: doc, statusDoc: statusDoc, docHtml: docHtml, fullHtml: fullHtml, model: model, word: word, print: print, render: render, ui: ui, state: ui0, questions: questions,
-        plannedCfg: plannedCfg, targetsFor: targetsFor, assessments: assessments, exchanges: exchanges, outputsOf: outputsOf, acceptance: acceptance, acceptOutput: acceptOutput, liveOf: liveOf, EX: EX, flash: flash, planned: planned, procRows: procRows, docCtl: docCtl, issue: issue, setDoc: setDoc, rev: rev, ROLES: ROLES, forget: forget };
+        plannedCfg: plannedCfg, targetsFor: targetsFor, assessments: assessments, exchanges: exchanges, outputsOf: outputsOf, acceptance: acceptance, acceptOutput: acceptOutput, liveOf: liveOf, EX: EX, flash: flash, fitPreview: fitPreview, planned: planned, procRows: procRows, docCtl: docCtl, issue: issue, setDoc: setDoc, rev: rev, ROLES: ROLES, forget: forget };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.SLPlanAuto;
 })(typeof window !== 'undefined' ? window : globalThis);
