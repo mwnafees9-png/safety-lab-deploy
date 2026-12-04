@@ -81,7 +81,7 @@ function _slAssignFuncId(data) {
 // the same batch before either lands in the store.
 // 26 Nov 2026 (Waqas, on system FHA lines numbered FC-001 next to the aircraft FC-01: "allow users to add their own
 // numbering scheme"): a system failure condition has its own template (kind sysFailureCond, default {SYS}-{TYPE}-{SEQ:000},
-// counted per system), set on the Program Planning page like the others. {SYS} is the system's short name (slSysCode), not
+// counted per system), set in the System Safety Program Plan's ID numbering panel like the others. {SYS} is the system's short name (slSysCode), not
 // its internal id. A minted id that some FHA row already uses is never handed out again.
 function slSysCode(sysId) {
     try {
@@ -3180,33 +3180,32 @@ function macCompile(ruleId) {
     return { ok: true, pageId, verified, added, removed, breachCount: breach.length };
 }
 
+// 4 Dec 2026 (Waqas: "plan specific content in program planning [goes into the Plan Autopilot], and find a home for things
+// that dont belong there"): the Program Planning page is gone. Its parts now live where they belong:
+//   · method choices, analyses in the program, tools: set by the Plan Autopilot's answers (plan_autopilot.js)
+//   · depth of analysis, systems, tools and interfaces, ID numbering and this tailoring register: panels in the System
+//     Safety Program Plan, and the plan document itself
+//   · the AI activity record: the AI Assistant page · What's next: the Dashboard · export control: System workspaces
+// renderSppPage stays as the one call older code makes after a plan change: it redraws whichever of those are on screen.
 function renderSppPage() {
-    const host = document.getElementById('spp-host');
+    // the open plan redraws itself and its open panels (the tailoring register among them); otherwise draw what is on screen
+    try { const P = window.SLPlanAuto; if (P && P.state && P.state.open === 'sspp' && document.getElementById('plan-auto-host') && document.getElementById('plan-auto-host').offsetParent) { P.render(); } else renderTailoringRegister(); } catch (_) {}
+    try { renderAiActivityRecord(); } catch (_) {}
+    try { if (typeof window._renderToolchainPlan === 'function') window._renderToolchainPlan(); } catch (_) {}
+}
+
+// The completion checklist items the program tailored out, each with its signed reason (the SSPP's tailoring panel).
+function renderTailoringRegister(hostEl) {
+    const host = hostEl || document.getElementById('pla-tailoring-host');
     if (!host) return;
-    const spp = _sppStore();
     const tlr = projectConfig.ckptTailored || {};
     const tKeys = Object.keys(tlr);
-
-    let html = '';
-    if (spp.intake) {
-        html += '<p class="u-mono" style="font-size:11.5px; color: var(--color-text-tertiary); margin: 0 0 var(--s-3);">Intake: ' + esc(spp.intake.basis || '') + ' · route: ' + esc(spp.intake.route || '') + ' · ' + esc(String(spp.intake.at || '').slice(0, 10)) + '</p>';
-    }
-    html += '<h4 style="margin-top:0;">Method slots — fixed objectives, pluggable methods</h4>' +
-        '<table class="data-table" style="width:100%; font-size:12.5px;"><thead><tr><th>Objective</th><th>Selected method</th></tr></thead><tbody>';
-    SPP_SLOTS.forEach(s => {
-        const cur = (spp.slots[s.id] != null) ? spp.slots[s.id] : s.dflt;
-        html += '<tr><td>' + esc(s.label) + '</td><td><select class="state-select" style="max-width:340px;" onchange="sppSetSlot(\'' + esc(s.id) + '\', this.value)">' +
-            s.options.map((o, i) => '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + esc(o) + '</option>').join('') +
-            '</select></td></tr>';
-    });
-    html += '</tbody></table>';
-
-    html += '<h4 style="margin-top: var(--s-5);">Tailoring register — signed opt-outs' +
-        ' <button class="ckpt-m-btn" style="font-size:11px; padding:2px 10px; margin-left:10px;" onclick="sppTailorItem()">+ tailor out an item</button></h4>';
+    let html = '<p class="cfg-hint" style="margin:0 0 8px;">Every completion checklist item across the assessments applies in full unless it is tailored out here, with a reason and a signature. A tailored item stays listed here and in the plan, and the completion gates honor it.</p>' +
+        '<button class="ckpt-m-btn" style="font-size:11px; padding:2px 10px; margin-bottom:8px;" onclick="sppTailorItem()">+ Tailor out an item</button>';
     if (!tKeys.length) {
-        html += '<p style="color: var(--color-text-tertiary); font-size: 13px;">Nothing tailored out. Every completion-checklist item across the six assessments applies in full. Opting out requires a rationale and a signature, and stays permanently visible here and on the checklist.</p>';
+        html += '<p style="color: var(--color-text-tertiary); font-size: 13px; margin:0;">Nothing tailored out.</p>';
     } else {
-        html += '<table class="data-table" style="width:100%; font-size:12.5px;"><thead><tr><th>Item</th><th>Rationale</th><th>Signed</th><th></th></tr></thead><tbody>';
+        html += '<table class="data-table" style="width:100%; font-size:12.5px;"><thead><tr><th>Item</th><th>Reason</th><th>Signed</th><th></th></tr></thead><tbody>';
         tKeys.forEach(k => {
             const t = tlr[k];
             html += '<tr><td class="u-mono">' + esc(k) + '</td><td>' + esc(t.rationale || '') + '</td>' +
@@ -3215,45 +3214,40 @@ function renderSppPage() {
         });
         html += '</tbody></table>';
     }
-
-    // Depth-of-analysis defaults (§3.8) from the current cert basis.
-    html += '<h4 style="margin-top: var(--s-5);">Depth of analysis defaults — §3.8, from the certification basis</h4>' +
-        '<table class="data-table" style="width:100%; font-size:12.5px;"><thead><tr><th>Severity</th><th>Target</th><th>DAL</th><th>Default depth</th></tr></thead><tbody>';
-    ['Catastrophic', 'Hazardous', 'Major', 'Minor'].forEach(sev => {
-        let t = null;
-        try { t = getSafetyTarget(sev); } catch (_) {}
-        const depth = sev === 'Catastrophic' ? 'Full qualitative + quantitative · MF&MS · CCA · CCMR sweep' :
-                      sev === 'Hazardous' ? 'Qualitative + quantitative · CCA · CCMR sweep' :
-                      sev === 'Major' ? 'Qualitative (quantitative per AC 25.1309 Fig. 2 criteria)' : 'Qualitative';
-        html += '<tr><td>' + esc(sev) + '</td><td class="u-mono">' + esc(t && t.prob ? t.prob.toExponential(0) + ' /FH' : '—') + '</td>' +
-            '<td class="u-mono">' + esc(t && t.dal || '—') + '</td><td>' + esc(depth) + '</td></tr>';
-    });
-    html += '</tbody></table>';
-
-    // Phase E2.5 — AI activity ledger: every AI act (call, draft, accept, edit,
-    // audit, lint-override) leaves a provenance record; the latest show here.
-    try {
-        const prov = (typeof window !== 'undefined' && window.AiFidelity && AiFidelity.provStore()) || [];
-        html += '<h4 style="margin-top: var(--s-5);">AI activity ledger — Phase E2 provenance (' + prov.length + ' record' + (prov.length === 1 ? '' : 's') + ')</h4>';
-        if (!prov.length) {
-            html += '<p style="color: var(--color-text-tertiary); font-size:13px;">No AI activity recorded yet. Every AI call, draft, acceptance, and linter override lands here with its model, prompt hash, and input fingerprint.</p>';
-        } else {
-            html += '<table class="data-table" style="width:100%; font-size:12px;"><thead><tr><th>When</th><th>Kind</th><th>Feature / Section</th><th>Model</th><th>Prompt</th><th>Flags</th><th>By</th></tr></thead><tbody>';
-            prov.slice(-12).reverse().forEach(r => {
-                html += '<tr><td class="u-mono">' + esc(String(r.at || '').slice(0, 16).replace('T', ' ')) + '</td>' +
-                    '<td class="u-mono">' + esc(r.kind || '') + '</td>' +
-                    '<td>' + esc(r.section || r.heading || r.group || r.feature || '') + (r.section || r.heading || r.group ? ' <span style="color:var(--color-text-tertiary);">· ' + esc(r.feature || '') + '</span>' : '') + '</td>' +
-                    '<td class="u-mono" style="font-size:11px;">' + esc(String(r.model || '—').slice(0, 24)) + '</td>' +
-                    '<td class="u-mono">' + esc(r.promptHash || '—') + '</td>' +
-                    '<td class="u-mono">' + esc(r.flags != null ? String(r.flags) + (r.overrideNote ? ' ⊘' : '') : (r.findings != null ? String(r.findings) : '—')) + '</td>' +
-                    '<td>' + esc(r.by || '') + '</td></tr>';
-            });
-            html += '</tbody></table>';
-        }
-    } catch (_) {}
-
-    html += '<p style="font-size:11px; color:var(--color-text-tertiary); font-family:var(--font-mono);">The plan record is declarative — every method tab stays available; this declares what the program committed to, feeds the generated reports, and holds the opt-out register the completion gates honor.</p>';
     host.innerHTML = html;
+}
+
+// Phase E2.5: every AI act (call, draft, accept, edit, audit, linter override) leaves a provenance record. Shown on the
+// AI Assistant page since 4 Dec 2026, every record, newest first, folded behind its count and paged by the shared pager.
+function renderAiActivityRecord(hostEl) {
+    const host = hostEl || document.getElementById('ai-activity-host');
+    if (!host) return;
+    let prov = [];
+    try { prov = (typeof window !== 'undefined' && window.AiFidelity && AiFidelity.provStore()) || []; } catch (_) { prov = []; }
+    const rows = prov.slice().reverse();
+    const wasOpen = !!(host.querySelector('details') && host.querySelector('details').open);
+    let html = '<details' + (wasOpen ? ' open' : '') + ' data-ai-activity="1"><summary class="aip-section-title" style="cursor:pointer;">AI activity record <span style="font-weight:400;color:var(--color-text-tertiary);">(' + rows.length + ')</span></summary>' +
+        '<p class="cfg-hint" style="margin:6px 0 8px;">Every AI call, draft, acceptance, edit and linter override on this project, with the model, the prompt fingerprint and who acted. Kept with the project as evidence of how the AI was used.</p>';
+    if (!rows.length) {
+        html += '<p style="color: var(--color-text-tertiary); font-size:13px;">No AI activity recorded yet.</p></details>';
+        host.innerHTML = html;
+        return;
+    }
+    html += '<div data-ai-activity-pager="1"></div><table class="data-table" style="width:100%; font-size:12px;"><thead><tr><th>When</th><th>Kind</th><th>Feature / Section</th><th>Model</th><th>Prompt</th><th>Flags</th><th>By</th></tr></thead><tbody data-ai-activity-rows="1"></tbody></table></details>';
+    host.innerHTML = html;
+    const rowHtml = r => '<tr><td class="u-mono">' + esc(String(r.at || '').slice(0, 16).replace('T', ' ')) + '</td>' +
+        '<td class="u-mono">' + esc(r.kind || '') + '</td>' +
+        '<td>' + esc(r.section || r.heading || r.group || r.feature || '') + (r.section || r.heading || r.group ? ' <span style="color:var(--color-text-tertiary);">· ' + esc(r.feature || '') + '</span>' : '') + '</td>' +
+        '<td class="u-mono" style="font-size:11px;">' + esc(String(r.model || '-').slice(0, 24)) + '</td>' +
+        '<td class="u-mono">' + esc(r.promptHash || '-') + '</td>' +
+        '<td class="u-mono">' + esc(r.flags != null ? String(r.flags) + (r.overrideNote ? ' ⊘' : '') : (r.findings != null ? String(r.findings) : '-')) + '</td>' +
+        '<td>' + esc(r.by || '') + '</td></tr>';
+    const tbody = host.querySelector('[data-ai-activity-rows]'), pager = host.querySelector('[data-ai-activity-pager]');
+    if (window.SLPaginate && rows.length > 50) {
+        window.SLPaginate.attach({ key: 'ai-activity', host: pager, total: rows.length,
+            label: (f, t, n) => 'records ' + f.toLocaleString() + '–' + t.toLocaleString() + ' of ' + n.toLocaleString(),
+            renderPage: (from, to) => { tbody.innerHTML = rows.slice(from, to).map(rowHtml).join(''); } });
+    } else tbody.innerHTML = rows.map(rowHtml).join('');
 }
 
 function renderCoffePanel() {
@@ -6716,7 +6710,7 @@ function refreshFmeaModeButtons() {
         const on = fmeaModeInScope(pair[1]);
         el.disabled = !on;
         el.style.opacity = on ? '' : '0.45';
-        el.title = on ? '' : 'Out of program scope — add this lane on the Program Planning tab to use it. ' +
+        el.title = on ? '' : 'Out of program scope — add this lane under Analyses in the program, in the System Safety Program Plan to use it. ' +
             (pair[1] === 'piece-part'
                 ? 'ARP4761A J.3.2: a piece-part FMEA is performed as necessary to refine a failure rate, typically when the functional rates will not meet the FTA budget.'
                 : 'ARP4761A J.3.2: functional FMEAs are typically performed to support the safety analysis effort.');
@@ -6726,7 +6720,7 @@ function setFmeaMode(mode) {
     if (mode !== 'functional' && mode !== 'piece-part') return;
     if (!fmeaModeInScope(mode)) {
         if (typeof showToast === 'function') showToast(
-            (mode === 'piece-part' ? 'Piece-Part' : 'Functional') + ' FMEA is not in this program\u2019s scope. Add the lane on Program Planning first \u2014 the scope record is what the SSPP prints.',
+            (mode === 'piece-part' ? 'Piece-Part' : 'Functional') + ' FMEA is not in this program\u2019s scope. Add the lane under Analyses in the program, in the System Safety Program Plan first: the scope record is what the SSPP prints.',
             'info', 6000);
         return;
     }

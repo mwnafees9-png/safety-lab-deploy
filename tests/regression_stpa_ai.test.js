@@ -47,7 +47,7 @@ const DRAFT = {
 const PROV = { model: 'test-model', at: '2026-07-26T22:00:00Z' };
 
 console.log('\n[1] refusals — all-or-nothing');
-check('no store / lane off → refused with the opt-in road home', /Program Planning/.test(A.apply(null, DRAFT, PROV).reason));
+check('no store / lane off → refused with the opt-in road home', /Analyses in the program/.test(A.apply(null, DRAFT, PROV).reason));
 check('non-empty analysis refused (extending stays human)',
   (() => { const sd = freshSd(); sd.losses = [{ id: 'L-1', text: 'existing' }]; return /already has content/.test(A.apply(sd, DRAFT, PROV).reason); })());
 check('no losses refused', /no usable losses/.test(A.apply(freshSd(), Object.assign({}, DRAFT, { losses: [] }), PROV).reason));

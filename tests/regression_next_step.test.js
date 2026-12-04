@@ -320,9 +320,9 @@ check('it loads AFTER program_plan.js, whose catalogue it consumes',
   idx.indexOf('next_step.js') > idx.indexOf('program_plan.js'));
 check('the program_plan buster moved with it — otherwise returning browsers get a plan with no DERIVED map',
   PIN.atLeast(idx, 'program_plan.js', '1.1'));
-check('visiting the plan page re-renders it', /renderNextStep\('next-step-host'\)/.test(pp));
+check('visiting the Dashboard re-renders it (What\'s next moved there on 4 Dec 2026)', /renderNextStep\('next-step-host'\)/.test(pp));
 check('it re-renders on EVERY visit, not once',
-  /routed === 'spp'[\s\S]{0,700}renderNextStep/.test(pp),
+  /routed === 'dashboard'[\s\S]{0,700}renderNextStep/.test(pp),
   'a cached recommendation is a recommendation about a project you no longer have');
 check('the module exposes render on window for that call', /window\.renderNextStep = render/.test(src));
 check('deep links go through switchTab rather than reimplementing navigation',

@@ -1,3 +1,4 @@
+// 4 Dec 2026: ai_assistant.js bumped to v77.06 (where a lane is turned on now reads: the System Safety Program Plan, Analyses in the program; Program Planning is gone).
 // 22 Nov 2026: ai_assistant.js bumped to v77.05 (a MAC rule sent by the MAC Autopilot is given in words as its named combinations, and is never the rule an AI draft or a chat edit replaces).
 // 6 Nov 2026: ai_assistant.js bumped to v77.04 (the Draft a Markov model launcher action and its input gate, markov_ai.js).
 // 5 Nov 2026: ai_assistant.js bumped to v77.03 (FHA: the mission profile verbatim in every turn, the phase-coverage pass repeated until nothing is left, fill-the-missing-phases mode).
@@ -43,7 +44,7 @@
 (function () {
     'use strict';
 
-    const FILES = ['fta_kb_data.js?v=1.3', 'sora_kb_data.js?v=0.1', 'stpa_kb_data.js?v=0.3', 'hf_kb_data.js?v=0.2', 'cert_std_kb_data.js?v=0.14', 'ac_library_kb_data.js?v=1.0', 'cfr_ruletext_kb_data.js?v=1.0', 'pdf_text.js?v=1.0', 'ai_assistant.js?v=77.05', 'ai_fidelity.js?v=65.25', 'ai_consistency.js?v=1.5'];
+    const FILES = ['fta_kb_data.js?v=1.3', 'sora_kb_data.js?v=0.1', 'stpa_kb_data.js?v=0.3', 'hf_kb_data.js?v=0.2', 'cert_std_kb_data.js?v=0.14', 'ac_library_kb_data.js?v=1.0', 'cfr_ruletext_kb_data.js?v=1.0', 'pdf_text.js?v=1.0', 'ai_assistant.js?v=77.06', 'ai_fidelity.js?v=65.25', 'ai_consistency.js?v=1.5'];
     let _loading = null;
 
     window.slLoadAI = function () {

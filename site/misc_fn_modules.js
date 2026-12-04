@@ -1152,7 +1152,7 @@ function openNewProjectWizard() {
         '<div class="ckpt-m-row" style="border:none;"><label style="display:flex; gap:8px; cursor:pointer;"><input type="radio" name="npw-route" value="sample"> <span><b>Sample project</b> — a pre-built program with FHA, trees, CCA and requirements populated. Best for exploring the workflow.</span></label></div>' +
         '<div class="ckpt-m-row" style="border:none;"><label style="display:flex; gap:8px; cursor:pointer;"><input type="radio" name="npw-route" value="import"> <span><b>Import</b> — bring existing work: Excel/CSV worksheets, a SysML (XMI) model, or Jama Connect requirements. Lands you in the import dialogs.</span></label></div>' +
         '</div>' +
-        '<div class="ckpt-m-foot"><span class="ckpt-m-outputs">Selections are recorded as the initial SSPP — reviewable and changeable under Define → Program Planning</span>' +
+        '<div class="ckpt-m-foot"><span class="ckpt-m-outputs">Selections are recorded as the initial SSPP — reviewable and changeable in the Plan Autopilot\'s System Safety Program Plan</span>' +
         '<span class="ckpt-m-actions"><button class="ckpt-m-btn" onclick="closeCockpitModal()">Cancel</button>' +
         '<button class="ckpt-m-btn ckpt-m-btn-primary" onclick="npwCreate()">Create project</button></span></div></div>';
     ov.addEventListener('click', e => { if (e.target === ov) closeCockpitModal(); });
@@ -1218,7 +1218,7 @@ async function npwCreate() {
         switchTab('ac-func');
         if (typeof showToast === 'function') showToast('Import route: use Data Actions ▾ → Import from Excel/CSV on any worksheet, or Project ▾ → Import SysML / Jama.', 'info', 7000);
     }
-    if (typeof showToast === 'function') showToast('Project created — SSPP recorded (' + basis + '). Review it under Define → Program Planning.', 'success', 5000);
+    if (typeof showToast === 'function') showToast('Project created — SSPP recorded (' + basis + '). Review it in the Plan Autopilot\'s System Safety Program Plan.', 'success', 5000);
     // REQUIRE A SAVE LOCATION — last, so the project already exists and the picker is the
     // sole await under the click's activation.
     try { await _requireSaveLocation(); } catch (_) {}

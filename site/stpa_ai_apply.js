@@ -37,7 +37,7 @@
     //             feedbacks:[{name, from:1-based process, to:1-based controller}] }
     //   prov   — { model, at } stamped onto every row
     function apply(sd, parsed, prov) {
-        if (!sd || !sd.cs) return _bad('no STPA store — turn the STPA lane on in Program Planning → Program scope first (it is opt-in by design)');
+        if (!sd || !sd.cs) return _bad('no STPA store — turn the STPA lane on under Analyses in the program, in the System Safety Program Plan first (it is opt-in by design)');
         if ((sd.losses || []).length || (sd.hazards || []).length)
             return _bad('this analysis already has content (' + (sd.losses || []).length + ' losses, ' + (sd.hazards || []).length + ' hazards) — the draft seeds an EMPTY analysis; extending a living one stays human');
         if (!parsed) return _bad('nothing parsed');

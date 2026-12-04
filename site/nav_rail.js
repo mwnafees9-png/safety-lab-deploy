@@ -140,7 +140,7 @@
             if (PP && PP.CATALOGUE && typeof PP.laneOn === 'function') {
                 PP.CATALOGUE.forEach(function (l) {
                     if (PP.laneOn(l.id)) return;
-                    out.push({ label: l.name, kind: 'cat', tag: 'in catalog — add via SPP', run: function () { if (typeof switchTab === 'function') switchTab('spp'); } });
+                    out.push({ label: l.name, kind: 'cat', tag: 'in the catalog: add it in the plan', run: function () { if (typeof switchTab === 'function') switchTab('spp'); } });
                 });
             }
         } catch (_) {}

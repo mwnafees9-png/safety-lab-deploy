@@ -30,7 +30,7 @@
 // (program_plan.js doctrine); an expected lane holding work is turned off with a signed tailoring entry naming the answer.
 (function (root) {
     'use strict';
-    var VERSION = '3.1';   // 3.1 4 Dec 2026: the full-length preview allows for the text-size zoom (it stopped short at 90%) and refits when the text size, theme or menu style changes   // 3.0 4 Dec 2026: the plan preview runs the full length of the screen   // 2.9 4 Dec 2026: the cards, the plan and every answer no longer read where each objective stands (only the status report does); a click went from about 1.1 s to about 0.15 s on the HL1 demo   // 2.8 4 Dec 2026: the plan cards keep their chips and Open button lined up at the bottom of the card   // 2.7 3 Dec 2026: the plan drives the tool: the PASA, its methods page, the requirement levels and kinds, quantification, budgets and DAL rules (plan_policy.js), with a warning before work is hidden   // 2.6 30 Nov 2026: the SSPP closes the gaps found when it was graded, as a plan, against the ARP4754B checklist (fifteen planning choices, the feedback, assumption and other-plan flows, three diagrams)   // 2.5 23 Nov 2026: dates come from SLAutopilotUI.now, so a built-in demo is dated as filled   // 2.4 10 Nov 2026: each section can carry "How this will be done", written or drafted with the AI once its questions are answered;
+    var VERSION = '3.2';   // 3.2 4 Dec 2026: Program Planning's plan content moves into the SSPP (panel 5 and the plan document): analyses, systems, tools and interfaces, depth of analysis, tailored checklist items, ID numbering; the preview fit is SLAutopilotUI.fitPreview, shared with the report Autopilots   // 3.1 4 Dec 2026: the full-length preview allows for the text-size zoom (it stopped short at 90%) and refits when the text size, theme or menu style changes   // 3.0 4 Dec 2026: the plan preview runs the full length of the screen   // 2.9 4 Dec 2026: the cards, the plan and every answer no longer read where each objective stands (only the status report does); a click went from about 1.1 s to about 0.15 s on the HL1 demo   // 2.8 4 Dec 2026: the plan cards keep their chips and Open button lined up at the bottom of the card   // 2.7 3 Dec 2026: the plan drives the tool: the PASA, its methods page, the requirement levels and kinds, quantification, budgets and DAL rules (plan_policy.js), with a warning before work is hidden   // 2.6 30 Nov 2026: the SSPP closes the gaps found when it was graded, as a plan, against the ARP4754B checklist (fifteen planning choices, the feedback, assumption and other-plan flows, three diagrams)   // 2.5 23 Nov 2026: dates come from SLAutopilotUI.now, so a built-in demo is dated as filled   // 2.4 10 Nov 2026: each section can carry "How this will be done", written or drafted with the AI once its questions are answered;
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function U() { return root.SLAutopilotUI || null; }
     function PP() { return root.PROGRAM_PLAN || null; }
@@ -90,7 +90,7 @@
 
     // ---- the pages the evidence comes from -----------------------------------------------------------------------
     var PAGES = {
-        'plan-auto': 'Plan Autopilot', spp: 'Program Planning', defs: 'Certification basis page', phases: 'Flight phases', 'ac-func': 'Aircraft functions', 'ac-fha': 'AFHA', pasa: 'PASA',
+        'plan-auto': 'Plan Autopilot', spp: 'System Safety Program Plan', defs: 'Certification basis page', phases: 'Flight phases', 'ac-func': 'Aircraft functions', 'ac-fha': 'AFHA', pasa: 'PASA',
         'sys-dir': 'Systems', fta: 'Fault trees', markov: 'Markov models', fmea: 'FMEA', fmes: 'FMES', asa: 'Aircraft Safety Assessment', cma: 'Common modes (CMA)',
         pra: 'Particular risks (PRA)', zsa: 'Zonal safety (ZSA)', stpa: 'STPA', cea: 'Cascading effects', ccmr: 'Latent failures (CCMR)', mmel: 'Dispatch relief (MMEL)',
         'ac-req': 'Aircraft requirements', assumptions: 'Assumptions', validation: 'Validation', 'vv-status': 'Verification status', 'dal-ref': 'DAL credit reference',
@@ -205,7 +205,7 @@
                 if (!p.toolchain) p.toolchain = { sra: { tool: 'Safety Lab Aero' }, rm: { tool: '', mode: 'reqif' }, mbse: { tool: '' } };
                 var r = p.toolchain[section] || (p.toolchain[section] = {});
                 if (v === 'syslab' || v === 'genesys') { r.tool = 'other'; r.toolOther = names[v]; } else { r.tool = v === 'none' ? '' : v; delete r.toolOther; }
-                r.by = ''; r.at = '';   // a changed declaration is signed again on Program Planning
+                r.by = ''; r.at = '';   // a changed declaration is signed again, in the SSPP's Tools and interfaces panel
             } };
     }
     // the certification basis: written to the project the way the basis page writes it, then the page's own refresh runs
@@ -1485,16 +1485,24 @@
         var objTable = function () { var rows = daCover(key === 'sspp' ? null : key).map(function (r) { return { Objective: r.id, 'What it asks': r.text, 'How the program will meet it': r.how.length ? r.how.join('; ') : (r.qs.length ? 'To be decided' : 'By the work itself, as the Objectives matrix shows'), 'Where the evidence will be': r.tools.map(pageName).join(', ') || 'Objectives matrix' }; }); return TBL('objectives', 'Development assurance objectives and how the program will meet them', rows, '{N} lists each objective, how this plan meets it and where its evidence will be.'); };
         var procTable = function () { return TBL('processes', 'How each process will be run', procRows(key), '{N} defines each process: how it will be done, the inputs it needs and when, what it produces, and the checks before it counts.'); };
         if (key === 'sspp') {
-            if (sec === 'Scope and purpose') out.push(TBL('standards', 'Standards and guidance this plan follows', standardsRows(), '{N} lists the standards and documents this plan follows.'));
+            if (sec === 'Scope and purpose') {
+                out.push(TBL('standards', 'Standards and guidance this plan follows', standardsRows(), '{N} lists the standards and documents this plan follows.'));
+                var SY = sysList(); if (SY.length) out.push(TBL('systems', 'The systems and what this program assesses', SY.map(function (sy) { return { System: sy.name || sy.id, Scope: SCOPE_WORDS[sy.assessScope || 'in'] || sy.assessScope }; }), '{N} lists the aircraft\'s systems and whether this program assesses each one.'));   // 3.2
+            }
             if (sec === 'Certification basis and safety objectives') {
                 var cfg = plannedCfg(), T = targetsFor(cfg);
                 out.push(TBL('targets', 'Failure condition classifications, probability targets and development assurance levels (' + (REG_SHORT[canonReg(cfg.regulation)] || cfg.regulation) + ')', T.map(function (t) { return { Classification: t.sev, 'Probability target': probWords(t.prob), 'Function DAL': t.dal || (t.sev === 'No Safety Effect' ? 'E' : 'Set by the basis') }; }), '{N} gives each classification, its probability target and the development assurance level it calls for, under this basis.'));
                 var st = sevTable(cfg);
+                out.push(TBL('depth', 'Depth of analysis by classification', depthRows(cfg), '{N} sets how deep each failure condition is analyzed, by its classification.'));   // 3.2
                 if (st && st.headers && st.rows) out.push(TBL('sevdefs', 'The classifications as the basis defines them', st.rows.map(function (r) { var o = {}; st.headers.forEach(function (h, i) { o[h] = r[i]; }); return o; }), '{N} gives each classification as the basis defines it, with its source.'));
             }
             if (sec === 'The safety assessment process and its methods') { out.push(procTable()); ioSet(key).forEach(function (b) { out.push(b); }); }
             if (sec === 'Development assurance') { out.push(TBL('plans', 'The program\'s other plans and what passes between them', otherPlanRows(), '{N} names each of the program\'s other plans this plan works with, what this plan gives it and what it takes from it.')); out.push(objTable()); }
             if (sec === 'Tools') out.push(TBL('tools', 'The program\'s tools', [{ Work: 'Safety and reliability analyses', Tool: 'Safety Lab Aero', 'Trusted by': A('sspp.toolq') ? optLabelK('sspp.toolq', A('sspp.toolq')) : 'To be decided' }, { Work: 'Requirements management', Tool: A('sspp.rmtool') ? (RM_NAMES[A('sspp.rmtool')] || optLabelK('sspp.rmtool', A('sspp.rmtool'))) : 'To be decided', 'Trusted by': 'Exchange checked at each baseline' }, { Work: 'System architecture', Tool: A('sspp.mbse') ? (MBSE_NAMES[A('sspp.mbse')] || optLabelK('sspp.mbse', A('sspp.mbse'))) : 'To be decided', 'Trusted by': 'Import checked at each baseline' }], '{N} lists the tools the program will use and how their output will be trusted.'));
+            if (sec === 'Tailoring') {   // 3.2: the completion checklist items tailored out, each with its signed reason
+                var TL = (pc() || {}).ckptTailored || {};
+                if (Object.keys(TL).length) out.push(TBL('tailored', 'Completion checklist items tailored out', Object.keys(TL).map(function (k) { var t = TL[k] || {}; return { Item: k, Reason: t.rationale || '', 'Signed by': (t.by || '') + (t.at ? ', ' + String(t.at).slice(0, 10) : '') }; }), '{N} lists each completion checklist item the program tailored out, with its reason and who signed it.'));
+            }
             if (sec === 'Tailoring' && PP()) {
                 var lanes = PP().CATALOGUE.filter(function (l) { return !l.parent; });
                 var why = function (id) { var hit = ''; PLANS.forEach(function (p) { p.qs.forEach(function (q) { (q.set || []).forEach(function (st) { if (st.lane === id && A(q.k) && safe(function () { return st.after(A(q.k)); }, null) === 'Out') hit = store().why[q.k] || optLabel(q, A(q.k)); }); }); }); return hit; };
@@ -2109,6 +2117,7 @@
             + '.pla-ob{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:0}.pla-ol{font-weight:600;font-size:13.5px}.pla-oe{font-size:12.5px;line-height:1.45}.pla-oc{font-size:12px}'
             + '.pla-prev{position:relative}.pla-flash{animation:plaFlash 2.2s ease-out}@keyframes plaFlash{0%,35%{background:var(--pp-flash,#FFF1A8);box-shadow:0 0 0 4px var(--pp-flash,#FFF1A8)}100%{background:transparent;box-shadow:none}}'
             + '.pla-node-panel{border-left:4px solid #1A6EF2}.pla-fig .pla-node:hover rect{stroke-width:2.4}'
+            + '.pla-pp{border-top:1px solid var(--color-border,#e3e5e8);padding:6px 0}.pla-pp>summary{cursor:pointer;font-size:13.5px;padding:4px 0}.pla-pp-body{padding:6px 0 4px;overflow-x:auto}'
             + '.pla-vt{display:flex;gap:4px;margin-bottom:6px}.pla-vt button{font:inherit;font-size:12.5px;padding:6px 12px;border:1px solid var(--color-border-strong,#c7cbd1);border-radius:8px;background:none;color:inherit;cursor:pointer}.pla-vt button.on{background:#101216;color:#fff;border-color:#101216}.pla-vt{flex-wrap:wrap}';
         document.head.appendChild(st);
     }
@@ -2173,6 +2182,48 @@
             + (GROUPS[id] && !mem.length ? '<div class="pla-g" style="margin-top:6px">None of this work is in the program as the plan stands.</div>' : '')
             + '</div>';
     }
+    // ---- 3.2 (4 Dec 2026, Waqas: "plug in the gaps in the plan auto pilot and get rid of program planing page all together";
+    // "for the plan specific content in program planing and find a home for things that dont belong there") ---------------
+    // Box 5 of the System Safety Program Plan: what the plan commits the program to, kept in Safety Lab, drawn by the modules
+    // that own it into hosts with the same ids they always used. Each panel folds shut behind its title and count, and is
+    // drawn only while open (the plan redraws after every answer, and it must stay quick).
+    var DEPTH = { Catastrophic: 'Full qualitative and quantitative analysis, multifunction and multisystem fault trees, common cause analysis and the latent failure sweep',
+        Hazardous: 'Qualitative and quantitative analysis, common cause analysis and the latent failure sweep',
+        Major: 'Qualitative; quantitative where the basis\'s guidance asks for it (for Part 25, AC 25.1309-1B figure 2)', Minor: 'Qualitative' };
+    function depthRows(cfg) { return targetsFor(cfg).filter(function (t) { return DEPTH[t.sev]; }).map(function (t) { return { Classification: t.sev, 'Probability target': probWords(t.prob), DAL: t.dal || '', 'Depth of analysis': DEPTH[t.sev] }; }); }
+    function sysList() { return arr('systemsData').filter(function (sy) { return sy && !sy.deleted; }); }
+    var SCOPE_WORDS = { in: 'Assessed', deferred: 'Deferred', out: 'Out of scope' };
+    var PANELS = [
+        { k: 'lanes', title: 'Analyses in the program', body: '<div id="pp-scope-host"></div>',
+          count: function () { var L = safe(function () { return PP().CATALOGUE.filter(function (l) { return !l.parent; }); }, []); return L.length ? L.filter(function (l) { return laneOn(l.id); }).length + ' of ' + L.length + ' in' : ''; },
+          draw: function () { PP().renderScopeSection(); } },
+        { k: 'systems', title: 'Systems in the program', body: '<div id="spp-sysscope"></div><div id="pp-systems-host"></div>',
+          count: function () { var S = sysList(); return S.length ? S.filter(function (sy) { return (sy.assessScope || 'in') === 'in'; }).length + ' of ' + S.length + ' assessed' : 'none yet'; },
+          draw: function () { safe(function () { root._renderSystemScope(); }, null); safe(function () { PP().renderSystemPlans(); }, null); } },
+        { k: 'tools', title: 'Tools and interfaces', body: '<div id="spp-toolchain"></div>',
+          count: function () { var t = safe(function () { return root.declaredToolchain(); }, null) || {}; var n = ['sra', 'rm', 'mbse'].filter(function (x) { return t[x] && t[x].by; }).length; return n + ' of 3 signed'; },
+          draw: function () { root._renderToolchainPlan(); } },
+        { k: 'depth', title: 'Depth of analysis', body: '<div id="pla-depth-host"></div>', count: function () { return 'from the certification basis'; },
+          draw: function () {
+              var host = document.getElementById('pla-depth-host'); if (!host) return;
+              var rows = depthRows(pc() || {});
+              host.innerHTML = '<p class="pla-g" style="margin:0 0 6px">How deep each failure condition is analyzed, set by its classification under the certification basis. It is written into the plan, in the section on the certification basis and safety objectives.</p>'
+                  + '<table class="pla-wt"><thead><tr><th>Classification</th><th>Probability target</th><th>DAL</th><th>Depth of analysis</th></tr></thead><tbody>'
+                  + rows.map(function (r) { return '<tr><td><b>' + E(r.Classification) + '</b></td><td>' + E(r['Probability target']) + '</td><td>' + E(r.DAL) + '</td><td>' + E(r['Depth of analysis']) + '</td></tr>'; }).join('') + '</tbody></table>';
+          } },
+        { k: 'tailor', title: 'Completion checklist items tailored out', body: '<div id="pla-tailoring-host"></div>',
+          count: function () { var n = Object.keys((pc() || {}).ckptTailored || {}).length; return n ? String(n) : 'none'; },
+          draw: function () { root.renderTailoringRegister(); } },
+        { k: 'ids', title: 'ID numbering', body: '<div id="pp-idscheme-host"></div>', count: function () { return ''; },
+          draw: function () { safe(function () { root.NUMBERING_PLAN.render(); }, null); } }
+    ];
+    function _progBox() {
+        var open = ui0.pp || (ui0.pp = {});
+        return '<div class="pla-box" data-pla-prog="1"><h4>5. What else the plan commits the program to</h4><div class="pla-g" style="margin-bottom:6px">Kept in Safety Lab and written into the plan. The answers above set most of it; these are the parts set here.</div>'
+            + PANELS.map(function (p) { var c = safe(p.count, ''); return '<details class="pla-pp" data-plapp="' + p.k + '"' + (open[p.k] ? ' open' : '') + ' ontoggle="SLPlanAuto.ui.pp(\'' + p.k + '\', this.open)"><summary><b>' + E(p.title) + '</b>' + (c ? ' <span class="pla-g">· ' + E(c) + '</span>' : '') + '</summary><div class="pla-pp-body">' + p.body + '</div></details>'; }).join('')
+            + '</div>';
+    }
+    function drawPanels() { var o = ui0.pp || {}; PANELS.forEach(function (p) { if (o[p.k]) { try { p.draw(); } catch (e) { try { console.warn('[plan panel ' + p.k + ']', e); } catch (_) {} } } }); }
     function _acceptBox(key) {
         var L = acceptance(key); if (!L.length) return '';
         return '<div class="pla-box" data-pla-accept="1"><h4>4. Outputs to accept</h4><div class="pla-g" style="margin-bottom:6px">The outputs this plan commits to. Accept each when it meets its criteria; a change to an accepted output reopens it. Where each stands is kept in Safety Lab and the status report, never in the plan.</div>' + _fold('acc|' + key, 'The outputs', L, function (o) { var pill = o.state === 'accepted' ? '<span class="slap-pill ok">Accepted</span>' : o.state === 'reopened' ? '<span class="slap-pill open">Reopened</span>' : '<span class="slap-pill todo">Open</span>'; return '<tr data-pla-out="' + E(o.id) + '"><td><b>' + E(o.what) + '</b><div class="pla-g">' + E(o.from) + ' · due ' + E(o.due) + ' · ' + E(o.role) + '</div></td><td class="pla-g">' + E(o.accept) + '</td><td>' + pill + (o.by ? '<div class="pla-g">' + E(o.by) + ' ' + E(String(o.at || '').slice(0, 10)) + '</div>' : '') + '</td><td>' + (o.state === 'accepted' ? '<button type="button" class="slap-btn" onclick="SLPlanAuto.ui.unaccept(\'' + E(o.id) + '\')">Undo</button>' : '<button type="button" class="slap-btn p" onclick="SLPlanAuto.ui.accept(\'' + E(o.id) + '\')">Accept</button>') + ' <a href="javascript:void(0)" onclick="switchTab(\'' + E(o.tab) + '\')">Open</a></td></tr>'; }, { cols: 4, tableClass: 'pla-wt', head: '<thead><tr><th>Output</th><th>Accepted when</th><th>State</th><th></th></tr></thead>', open: true }) + '</div>';
@@ -2207,6 +2258,7 @@
         if (mm.length) h += '<div class="pla-box" data-pla-mm="1">' + _fold('mm|' + key, 'Picks that do not work together', mm, function (x) { return '<li><b>' + E(x.q) + '</b> ' + E(x.msg) + '</li>'; }, { ul: true }) + '</div>';
         h += '<div class="pla-box" data-pla-dacov="1"><h4>3. Development assurance objectives this plan covers</h4>' + _fold('da|' + key, 'The objectives', da, function (r) { return '<tr><td title="' + E(r.text) + '"><b>' + E(r.id) + '</b> ' + E(r.text) + '</td><td>' + (r.how.length ? E(r.how.join('; ')) : '<span class="pla-tbd">To be decided</span>') + '</td><td>' + r.tools.map(function (t) { return '<a href="javascript:void(0)" onclick="switchTab(\'' + E(t) + '\')">' + E(pageName(t)) + '</a>'; }).join(', ') + '</td></tr>'; }, { cols: 3, tableClass: 'pla-wt', head: '<thead><tr><th>Objective</th><th>How the program will meet it</th><th>Evidence will be on</th></tr></thead>' }) + '</div>';
         h += _acceptBox(key);
+        if (key === 'sspp') h += _progBox();   // 3.2
         if (gp.length) h += '<div class="pla-box" data-pla-gaps="1">' + _fold('gaps|' + key, 'To be decided', gp, function (x) { return '<li>' + E(x) + '</li>'; }, { ul: true }) + '</div>';
         h += '</div><div class="pla-right"><div class="pla-vt"><button type="button" class="' + (view === 'plan' ? 'on' : '') + '" data-plaview="plan" onclick="SLPlanAuto.ui.view(\'plan\')">The plan</button><button type="button" class="' + (view === 'status' ? 'on' : '') + '" data-plaview="status" onclick="SLPlanAuto.ui.view(\'status\')">' + E(plan.report) + '</button><span style="flex:1"></span>'
             + (view === 'plan' ? '<button type="button" class="' + (ui0.live ? 'on' : '') + '" data-plalive="1" onclick="SLPlanAuto.ui.live()" title="Show where the program stands on the diagrams. Never written into the plan.">' + (ui0.live ? 'Hide where the program stands' : 'Show where the program stands') + '</button>' : '')
@@ -2214,34 +2266,11 @@
             + _nodePanel() + '<div class="pla-prev" data-pladoc="1" data-plakind="' + view + '">' + (function () { LIVE = !!ui0.live && view === 'plan'; C = isDark() ? DARK : LIGHT; try { _previewing = view === 'plan'; return fullHtml(key, view); } finally { _previewing = false; LIVE = false; C = LIGHT; } })() + '</div></div></div>';
         return h;
     }
-    // 3.0 (4 Dec 2026, Waqas: "make it full length of the screen"): the plan preview runs from where it starts down to the
-    // bottom of the window (above the activity line pinned there), less a small margin, and follows the window as it is resized or the page is scrolled
-    // (the column it sits in stays on screen as the questions scroll, so the preview grows to fill what it gains).
-    var PREV_GAP = 16, PREV_MIN = 240, _fitOn = false, _fitRaf = 0;
+    // 3.0 (4 Dec 2026, Waqas: "make it full length of the screen"): the plan preview runs the full length of the screen.
+    // Since 3.2 the fitting is SLAutopilotUI.fitPreview, the one implementation every Autopilot preview uses.
     function fitPreview() {
         if (typeof document === 'undefined') return;
-        var pv = document.querySelector('[data-pladoc]'); if (!pv || !pv.offsetParent) return;
-        var r = pv.getBoundingClientRect(), bottom = root.innerHeight;
-        // a bar pinned to the bottom of the window (the activity line) is not screen the preview can use
-        [r.left + 24, r.left + r.width / 2].forEach(function (x) {
-            var hit = document.elementsFromPoint ? document.elementsFromPoint(x, root.innerHeight - 2) : [];
-            hit.forEach(function (el) {
-                if (pv.contains(el) || el === document.body || el === document.documentElement) return;
-                for (var e = el; e && e !== document.body; e = e.parentElement) { if (getComputedStyle(e).position === 'fixed') { bottom = Math.min(bottom, e.getBoundingClientRect().top); break; } }
-            });
-        });
-        // the text-size setting zooms the page: screen pixels and the preview's own pixels then differ by that zoom
-        var zoom = pv.offsetHeight ? (r.height / pv.offsetHeight) : 1; if (!(zoom > 0.2 && zoom < 5)) zoom = 1;
-        var h = Math.max(PREV_MIN, Math.floor((bottom - Math.max(0, r.top) - PREV_GAP) / zoom));
-        if (pv.style.maxHeight !== h + 'px') { pv.style.maxHeight = h + 'px'; pv.style.height = h + 'px'; }
-        if (!_fitOn && root.addEventListener) {
-            _fitOn = true;
-            var later = function () { if (_fitRaf) return; _fitRaf = (root.requestAnimationFrame || setTimeout)(function () { _fitRaf = 0; fitPreview(); }); };
-            root.addEventListener('resize', later);
-            document.addEventListener('scroll', later, true);   // the app scrolls inside its main area, not the window
-            // the text-size setting and the theme or menu style change the page through the body's style and class
-            try { new MutationObserver(later).observe(document.body, { attributes: true, attributeFilter: ['style', 'class'] }); } catch (_) {}
-        }
+        var pv = document.querySelector('[data-pladoc]'); if (pv && U() && U().fitPreview) U().fitPreview(pv);
     }
     function render() {
         if (typeof document === 'undefined') return;
@@ -2250,6 +2279,7 @@
         var pv0 = document.querySelector('[data-pladoc]'), scroll = pv0 ? pv0.scrollTop : 0;
         host.innerHTML = '<div class="pla">' + (ui0.open && BY[ui0.open] ? _plan(ui0.open) : _cards()) + '</div>';
         var pv = document.querySelector('[data-pladoc]'); if (pv) { fitPreview(); pv.scrollTop = scroll; }
+        if (ui0.open === 'sspp') drawPanels();   // 3.2: the open panels of box 5
         // v2.4: live comments in the margin of the plan preview (report_comments.js)
         if (pv && root.SLReportComments) { try { root.SLReportComments.decorate(pv); } catch (e) { try { console.warn('[report comments]', e); } catch (_) {} } }
         if (ui0.flash) { var k = ui0.flash; ui0.flash = null; flash(k); }
@@ -2264,6 +2294,8 @@
         return true;
     }
     var ui = {
+        // 3.2: a panel of box 5 opened or closed (drawn when it opens; kept open across redraws)
+        pp: function (k, on) { var o = ui0.pp || (ui0.pp = {}), was = !!o[k]; o[k] = !!on; if (on && !was) { var p = PANELS.filter(function (x) { return x.k === k; })[0]; if (p) { try { p.draw(); } catch (e) { try { console.warn('[plan panel ' + k + ']', e); } catch (_) {} } } } },
         open: function (k) { ui0.open = k || null; ui0.msg = null; render(); try { var v = document.getElementById('view-plan-auto'); if (v && v.scrollIntoView) v.scrollIntoView({ block: 'start' }); } catch (_) {} },
         pick: function (k, v) { try { answer(k, v); ui0.msg = null; ui0.flash = k; if (ui0.view === 'status') ui0.view = 'plan'; } catch (e) { ui0.msg = { text: e.message, err: true }; } render(); },
         toggle: function (k, o) { try { toggle(k, o); ui0.msg = null; ui0.flash = k; if (ui0.view === 'status') ui0.view = 'plan'; } catch (e) { ui0.msg = { text: e.message, err: true }; } render(); },

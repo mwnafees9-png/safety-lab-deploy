@@ -43,7 +43,7 @@
     function _arr(name) { const v = _g(name); return Array.isArray(v) ? v : []; }
     function _ai() { return (typeof window !== 'undefined' && window.SafetyLabAI) || null; }
 
-    // ---- plan scoping (Program Planning is the authority) -------------------
+    // ---- plan scoping (the program plan is the authority) -------------------
     // Unknown/unlisted lanes are treated as COMMITTED — the safe direction:
     // never hide a standard step because a catalogue id drifted.
     function _laneOn(laneId) {

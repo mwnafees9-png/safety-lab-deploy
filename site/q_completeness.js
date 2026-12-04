@@ -222,7 +222,7 @@
         const boxes = MAP.map(b => {
             if (b.excluded) return { id: b.id, title: b.title, verdict: 'excluded', detail: b.excludedWhy, lane: b.lane };
             if (!laneCommitted(b.lane)) return { id: b.id, title: b.title, verdict: 'not-in-plan', lane: b.lane,
-                detail: 'lane "' + b.lane + '" is not committed in Program Planning — not a gap' };
+                detail: 'lane "' + b.lane + '" is not committed in the program plan, so not a gap' };
             let r;
             try { r = b.probe() || {}; } catch (e) { r = { have: false, complete: false, detail: 'probe error: ' + (e && e.message) }; }
             const verdict = !r.have ? 'absent' : (r.complete ? 'present' : 'partial');

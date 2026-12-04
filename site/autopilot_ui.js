@@ -10,7 +10,7 @@
 // questions and the answers.
 (function (root) {
     'use strict';
-    var VERSION = '1.6';   // 1.6 23 Nov 2026: fillAs: a built-in demo answers the Autopilots as its named engineer, on a fixed date
+    var VERSION = '1.7';   // 1.7 4 Dec 2026: fitPreview: every Autopilot preview (the plans and the reports) runs the full length of the screen   // 1.6 23 Nov 2026: fillAs: a built-in demo answers the Autopilots as its named engineer, on a fixed date
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     var CSS = ''
         + '.slap{font-size:14px;line-height:1.45}'
@@ -188,6 +188,41 @@
         try { var b = new Blob([doc], { type: 'text/html' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = title.replace(/[^\w-]+/g, '_') + '.html'; a.click(); } catch (_) {}
         return false;
     }
-    root.SLAutopilotUI = { VERSION: VERSION, E: E, importCad: importCad, importZones: importZones, openCad: openCad, importButtons: importButtons, emptyCard: emptyCard, style: style, picture: picture, figure: figure, question: question, pill: pill, rail: rail, progress: progress, who: who, now: now, fillAs: fillAs, filling: filling, save: save, openReport: openReport };
+    // 1.7 (4 Dec 2026, Waqas: "make it full length of the screen", then "you only increased the preview page height for the
+    // planning autopilots not for PASA and other report autopilots"): one implementation for every Autopilot preview, the
+    // SSPP, HF plan and RAM plan and the PASA, PSSA, SSA, ASA, ZSA, PRA and CMA reports. A preview handed to fitPreview
+    // carries data-fit-screen and runs from where it starts to the bottom of the window, above any bar pinned there (the
+    // activity line), less a small margin. It follows resizing, scrolling (its column stays on screen as the questions
+    // scroll, so it grows to fill what it gains) and the text-size zoom, which changes the page through the body's style.
+    var FIT_GAP = 16, FIT_MIN = 240, _fitOn = false, _fitRaf = 0;
+    function fitOne(pv) {
+        if (!pv || !pv.offsetParent || typeof document === 'undefined') return;
+        var r = pv.getBoundingClientRect(), bottom = root.innerHeight;
+        // a bar pinned to the bottom of the window (the activity line) is not screen the preview can use
+        [r.left + 24, r.left + r.width / 2].forEach(function (x) {
+            var hit = document.elementsFromPoint ? document.elementsFromPoint(x, root.innerHeight - 2) : [];
+            hit.forEach(function (el) {
+                if (pv.contains(el) || el === document.body || el === document.documentElement) return;
+                for (var e = el; e && e !== document.body; e = e.parentElement) { if (getComputedStyle(e).position === 'fixed') { bottom = Math.min(bottom, e.getBoundingClientRect().top); break; } }
+            });
+        });
+        // the text-size setting zooms the page: screen pixels and the preview's own pixels then differ by that zoom
+        var zoom = pv.offsetHeight ? (r.height / pv.offsetHeight) : 1; if (!(zoom > 0.2 && zoom < 5)) zoom = 1;
+        var h = Math.max(FIT_MIN, Math.floor((bottom - Math.max(0, r.top) - FIT_GAP) / zoom));
+        if (pv.style.maxHeight !== h + 'px') { pv.style.maxHeight = h + 'px'; pv.style.height = h + 'px'; }
+    }
+    function fitAll() { if (typeof document === 'undefined') return; Array.prototype.forEach.call(document.querySelectorAll('[data-fit-screen]'), fitOne); }
+    function fitPreview(pv) {
+        if (typeof document === 'undefined' || !pv) return;
+        pv.setAttribute('data-fit-screen', '1'); fitOne(pv);
+        if (!_fitOn && root.addEventListener) {
+            _fitOn = true;
+            var later = function () { if (_fitRaf) return; _fitRaf = (root.requestAnimationFrame || setTimeout)(function () { _fitRaf = 0; fitAll(); }); };
+            root.addEventListener('resize', later);
+            document.addEventListener('scroll', later, true);   // the app scrolls inside its main area, not the window
+            try { new MutationObserver(later).observe(document.body, { attributes: true, attributeFilter: ['style', 'class'] }); } catch (_) {}
+        }
+    }
+    root.SLAutopilotUI = { VERSION: VERSION, E: E, fitPreview: fitPreview, importCad: importCad, importZones: importZones, openCad: openCad, importButtons: importButtons, emptyCard: emptyCard, style: style, picture: picture, figure: figure, question: question, pill: pill, rail: rail, progress: progress, who: who, now: now, fillAs: fillAs, filling: filling, save: save, openReport: openReport };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.SLAutopilotUI;
 })(typeof window !== 'undefined' ? window : globalThis);

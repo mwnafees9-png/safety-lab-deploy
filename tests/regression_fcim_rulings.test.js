@@ -178,8 +178,9 @@ console.log('\n[rulings] rename guard: apply + render re-verify against LIVE dat
 // ---- [6] numbering card renders on a plain Program Planning visit -----------
 console.log('\n[rulings] numbering_plan v1.1: the card is there when the page is');
 {
-  check('switchTab wrapped (the internal-closure path the export wrap missed)',
-    /window\.switchTab\._ppnWrapped/.test(np) && /tabId === 'spp'/.test(np));
+  // 4 Dec 2026: Program Planning is gone; the card is drawn into the System Safety Program Plan's ID numbering panel
+  check('the card renders into the SSPP ID numbering panel (pp-idscheme-host), and the plan draws it when the panel opens',
+    /getElementById\('pp-idscheme-host'\)/.test(np) && /window\.NUMBERING_PLAN = \{ render: _render \}/.test(np) && /NUMBERING_PLAN\.render\(\)/.test(fs.readFileSync(path.join(SITE, 'plan_autopilot.js'), 'utf8')));
   check('boot render attempt (early-returns until view + engine exist)',
     /setTimeout\(_render, 300\)/.test(np));
   check('the export wrap stays (external re-renders still refresh the card)',

@@ -2507,7 +2507,7 @@
         'TASK GROUNDING — ARP4754B §5.4 / §6 (validation & verification of the development story), §xx.1309 compliance narrative · FAA Roadmap for AI Safety Assurance (2024), Figure 3 use case: compliance document review. ADVISORY ONLY.',
         'REQUIRED INPUTS: at least one uploaded source document (the AI Inputs, provided in your context) and the PROJECT MODEL DIGEST (the live analyses, provided as JSON). Without a document, return insufficient_information.',
         'YOUR JOB — audit the DOCUMENTS against the MODEL, five checks:',
-        '1. SCOPE — analyses the document claims were performed vs the Program Planning committed scope, BOTH directions (claimed-but-not-committed AND committed-but-unclaimed).',
+        '1. SCOPE — analyses the document claims were performed vs the program plan\'s committed scope (the analyses in the program), BOTH directions (claimed-but-not-committed AND committed-but-unclaimed).',
         '2. COVERAGE — failure-condition ids the document cites that do not exist in the model (dangling-citation), and model conditions of ANY severity the document\'s story never mentions where the document claims to cover that analysis (coverage-gap).',
         '3. CLASSIFICATION / DAL — severities and DAL claims in the document vs the model\'s classifications and allocations.',
         '4. REQUIREMENTS — requirement ids the document cites that do not exist or are marked stale/obsolete; safety requirements in the model the compliance narrative never addresses.',
@@ -8766,9 +8766,9 @@
         if (!Provider.available()) { _toast(Provider.notReadyMessage(), 'warning', 5000); return; }
         // §3.2 — the plan is the authority, checked before any tokens are spent;
         // the stpaData presence check below is a proxy that survives as a backstop.
-        if (!_aiLaneOn('stpa')) { _toast('The STPA lane is opt-in and not in this program\'s scope — add it first: Program Planning → Program scope.', 'warning'); return; }
+        if (!_aiLaneOn('stpa')) { _toast('The STPA lane is opt-in and not in this program\'s scope — add it first: Plan Autopilot → System Safety Program Plan → Analyses in the program.', 'warning'); return; }
         const sd = (typeof stpaData !== 'undefined') ? stpaData : null;
-        if (!sd || !sd.cs) { _toast('The STPA lane is opt-in — turn it on first: Program Planning → Program scope.', 'warning'); return; }
+        if (!sd || !sd.cs) { _toast('The STPA lane is opt-in — turn it on first: Plan Autopilot → System Safety Program Plan → Analyses in the program.', 'warning'); return; }
         if ((sd.losses || []).length || (sd.hazards || []).length) { _toast('This analysis already has content — the AI draft seeds an EMPTY analysis; extending a living one stays human.', 'warning'); return; }
         _runStpaDraft(sd);
     }
@@ -9247,7 +9247,7 @@
             // §3.2 — enforcement at the accept, so every route into the worksheet
             // (classic panels, chat, unified batch) answers to the programme plan.
             const _lane = (level === 'item') ? 'ppfmea' : 'ffmea';
-            if (!_aiLaneOn(_lane)) { _toast('Out of program scope — the ' + (level === 'item' ? 'piece-part' : 'functional') + ' FMEA lane is not in this program\'s plan. Add it on the Program Planning tab first.', 'warning'); return false; }
+            if (!_aiLaneOn(_lane)) { _toast('Out of program scope — the ' + (level === 'item' ? 'piece-part' : 'functional') + ' FMEA lane is not in this program\'s plan. Add it under Analyses in the program, in the System Safety Program Plan first.', 'warning'); return false; }
             // 2 Nov 2026 (item 48): an item row is born linked to the basic event it details, its mode is the split's when
             // the part has one, it is never a second row for a mode the event already has, and its share and rate are the
             // split's, never ANEM's.
@@ -9456,7 +9456,7 @@
         // §3.2 — item-level rows land as piece-part (Table J2), an opt-in lane.
         // Checked before the unified short-circuit so neither path spends tokens
         // drafting into a lane the programme has not committed to.
-        if (!_aiLaneOn('ppfmea')) { _toast('Piece-part FMEA is opt-in and not in this program\'s scope — add it first: Program Planning → Program scope. ARP4761A J.3.2: it is performed as necessary to refine a failure rate.', 'warning'); return; }
+        if (!_aiLaneOn('ppfmea')) { _toast('Piece-part FMEA is opt-in and not in this program\'s scope — add it first: Plan Autopilot → System Safety Program Plan → Analyses in the program. ARP4761A J.3.2: it is performed as necessary to refine a failure rate.', 'warning'); return; }
         // 2 Nov 2026 (item 48): the unified batch route (#272) wrote item rows with no basic event and no mode, so the FMES
         // could not carry their rates to the tree. Every item FMEA now drafts on the linked engine below: all systems with
         // basic events in one review, or the one system asked for.
@@ -13758,7 +13758,7 @@
             const _empty = _actionMissing(a);   // 26 Oct 2026: a row with nothing in it is never written
             if (_empty) { results.push({ ok: false, blocked: true, error: 'not written: ' + _empty }); return; }
             const _offLane = _opLaneBlocked(a);
-            if (_offLane) { results.push({ ok: false, blocked: true, error: 'out of program scope — the ' + _offLane + ' lane is not in this program\'s plan. Add it on the Program Planning tab first; nothing was drafted into it.' }); return; }
+            if (_offLane) { results.push({ ok: false, blocked: true, error: 'out of program scope — the ' + _offLane + ' lane is not in this program\'s plan. Add it under Analyses in the program, in the System Safety Program Plan first; nothing was drafted into it.' }); return; }
             const pre = _preflightAction(a);
             if (pre.length) { results.push({ ok: false, blocked: true, error: 'blocked by consistency check — ' + pre.join('; ') }); return; }
             try {

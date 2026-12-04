@@ -41,8 +41,8 @@ function mutate(file, body) {
 (async () => {
     const idx = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'), pol = fs.readFileSync(path.join(SITE, 'plan_policy.js'), 'utf8');
     check('0 plan_policy.js is loaded before the modules that read it', idx.indexOf('plan_policy.js?v=1.0') > 0 && idx.indexOf('plan_policy.js?v=1.0') < idx.indexOf('support_modules.js?v=') && idx.indexOf('plan_policy.js?v=1.0') < idx.indexOf('assurance_modules.js?v='));
-    check('0 pins: plan_autopilot 3.1, program_plan 2.10, assurance 1.50, support 66.67, fc_auto_trees 2.2, req_trace 1.3, pasa 2.10, pssa 2.6, apx 1.9, hf 2.3, pra 2.12, zsa 1.12, ram_hub 1.4, hl1_showcase 15',
-        ['plan_autopilot.js?v=3.1"', 'program_plan.js?v=2.10"', 'assurance_modules.js?v=1.50"', 'support_modules.js?v=66.67"', 'fc_auto_trees.js?v=2.2"', 'req_trace.js?v=1.3"', 'pasa_autopilot.js?v=2.10"', 'pssa_autopilot.js?v=2.6"', 'apx_autopilots.js?v=1.9"', 'hf_autopilot.js?v=2.3"', 'pra_autopilot.js?v=2.12"', 'zsa_autopilot.js?v=1.12"', 'ram_hub.js?v=1.4"', 'hl1_showcase.js?v=15"'].every(x => idx.indexOf(x) > 0));
+    check('0 pins: plan_autopilot 3.2, program_plan 2.11, assurance 1.50, support 66.68, fc_auto_trees 2.2, req_trace 1.3, pasa 2.10, pssa 2.6, apx 1.9, hf 2.3, pra 2.12, zsa 1.12, ram_hub 1.4, hl1_showcase 15',
+        ['plan_autopilot.js?v=3.2"', 'program_plan.js?v=2.11"', 'assurance_modules.js?v=1.50"', 'support_modules.js?v=66.68"', 'fc_auto_trees.js?v=2.2"', 'req_trace.js?v=1.3"', 'pasa_autopilot.js?v=2.10"', 'pssa_autopilot.js?v=2.6"', 'apx_autopilots.js?v=1.9"', 'hf_autopilot.js?v=2.3"', 'pra_autopilot.js?v=2.12"', 'zsa_autopilot.js?v=1.12"', 'ram_hub.js?v=1.4"', 'hl1_showcase.js?v=15"'].every(x => idx.indexOf(x) > 0));
     check('0 no em dash in plan_policy.js or this test', pol.indexOf(String.fromCharCode(0x2014)) < 0 && fs.readFileSync(__filename, 'utf8').indexOf(String.fromCharCode(0x2014)) < 0);
 
     // ---- 1 node --------------------------------------------------------------------------------------------------------
@@ -124,7 +124,7 @@ function mutate(file, body) {
         });
         check('4 no PASA: the plan shows the lane going out, with a warning naming the hidden work', N.after === 'Out' && /PASA/.test(N.warn || '') && /hidden/.test(N.warn || ''), N);
         check('4 the warning is shown before applying; refused, nothing changes', /hidden/.test(N.asked) && N.refused === true, N);
-        check('4 applied: the PASA page and its methods page disappear (the tab is guarded)', N.lane === false && N.navHidden === 'none' && N.apxTab === false && N.guard === 'spp', N);
+        check('4 applied: the PASA page and its methods page disappear (the tab is guarded)', N.lane === false && N.navHidden === 'none' && N.apxTab === false && N.guard === 'plan-auto', N);
         check('4 no aircraft-level tree is asked for, and the PASA trees and answers are kept (hidden, not deleted)', N.need === 0 && N.noPasa > 0 && N.pages1 === N.pages0 && N.ans1 === N.ans0, N);
         check('4 answered back, the PASA returns', N.back === true, N);
 

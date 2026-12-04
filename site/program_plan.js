@@ -486,9 +486,11 @@
         if (l && (!laneOn(l.id) || (l.parent && !laneOn(l.parent)))) {   // 3 Dec 2026: a sub-lane goes with its parent
             try {
                 if (typeof showToast === 'function')
-                    showToast('"' + l.name + '" isn’t in this program’s plan — flip it on here to use it. Nothing was deleted.', 'info', 5200);
+                    showToast('"' + l.name + '" is not in this program\'s plan. Turn it on under Analyses in the program, in the System Safety Program Plan. Nothing was deleted.', 'info', 6200);
             } catch (_) {}
-            return 'spp';    // land on the plan page: the switch is right there
+            // 4 Dec 2026: land on the System Safety Program Plan with its Analyses panel open: the switch is right there
+            try { const s = window.SLPlanAuto && window.SLPlanAuto.state; if (s) { s.open = 'sspp'; s.view = 'plan'; (s.pp || (s.pp = {})).lanes = true; } } catch (_) {}
+            return 'plan-auto';
         }
         return tabId;
     }
@@ -513,14 +515,10 @@
     }
     function renderScopeSection() {
         if (typeof document === 'undefined') return;
-        const view = document.getElementById('view-spp');
-        if (!view) return;
-        let host = document.getElementById('pp-scope-host');
-        if (!host) {
-            host = document.createElement('div');
-            host.id = 'pp-scope-host';
-            view.appendChild(host);
-        }
+        // 4 Dec 2026 (Waqas: the plan content of Program Planning moves into the Plan Autopilot): this section is drawn into
+        // the System Safety Program Plan's "Analyses in the program" panel; with no panel open there is nothing to draw.
+        const host = document.getElementById('pp-scope-host');
+        if (!host) return;
         const basis = basisNow();
         const grand = !scope();
         const spineN = _spineData();
@@ -646,15 +644,14 @@
         if (typeof window.switchTab === 'function' && !window.switchTab._ppWrapped) {
             const orig = window.switchTab;
             const wrapped = function (tabId) {
+                // 4 Dec 2026: the Program Planning page is gone; an old link to it opens the System Safety Program Plan
+                if (tabId === 'spp') { try { const s = window.SLPlanAuto && window.SLPlanAuto.state; if (s) { s.open = 'sspp'; s.view = 'plan'; } } catch (_) {} tabId = 'plan-auto'; }
                 const routed = _guardTab(tabId);
                 const r = orig.call(this, routed);
                 try {
-                    if (routed === 'spp') setTimeout(function () {
-                        renderScopeSection();
-                        try { renderSystemPlans(); } catch (_) {}
-                        // A11. Rendered on every visit rather than once, because it
-                        // reads live project state — a cached recommendation is a
-                        // recommendation about a project you no longer have.
+                    // A11. What's next is drawn on every visit to the Dashboard (it moved there on 4 Dec 2026), because it
+                    // reads live project state: a cached recommendation is a recommendation about a project you no longer have.
+                    if (routed === 'dashboard') setTimeout(function () {
                         try { if (typeof window.renderNextStep === 'function') window.renderNextStep('next-step-host'); } catch (_) {}
                     }, 0);
                     applyNav();
@@ -765,9 +762,7 @@
     }
     function renderSystemPlans() {
         if (typeof document === 'undefined') return;
-        const view = document.getElementById('view-spp'); if (!view) return;
-        let host = document.getElementById('pp-systems-host');
-        if (!host) { host = document.createElement('div'); host.id = 'pp-systems-host'; view.appendChild(host); }
+        const host = document.getElementById('pp-systems-host'); if (!host) return;   // 4 Dec 2026: the SSPP's "Systems in the program" panel
         const systems = (typeof systemsData !== 'undefined' && systemsData) ? systemsData : [];
         const lanes = planLanes();
         const chip = function (sysId, l) {

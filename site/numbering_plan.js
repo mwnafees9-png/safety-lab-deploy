@@ -1,6 +1,7 @@
 // ============================================================================
 // numbering_plan.js, v1.4 (26 Nov 2026: system failure conditions get their own template; the Autopilots' system lines can be
-// renumbered to it, shown first): ID schemes on the Program Planning page.
+// renumbered to it, shown first): ID schemes, in the System Safety Program Plan's "ID numbering" panel since 4 Dec 2026
+// (v1.5: Program Planning is gone; the card renders into #pp-idscheme-host when that panel is open).
 //
 // Decided by Waqas, 2 Aug 2026: the programme declares its FUNCTION ID scheme
 // and FAILURE CONDITION ID scheme, at aircraft and system level, and numbering
@@ -123,7 +124,7 @@
                     if (p && p.treeLevel === 'system' && String(p.systemId) === sid && p.name) p.name = String(p.name).replace(_tok(a), function (m, pre) { return pre + b; });
                     _walk(p && p.root, function (o) { if (o.sysNode && String(o.sysNode.sysId) === sid && String(o.sysNode.fcId) === a) o.sysNode.fcId = b; if (o.pasaCombo) o.pasaCombo = String(o.pasaCombo).split(sid + '§' + a).join(sid + '§' + b); });
                 });
-                try { if (typeof jrnl === 'function') jrnl('fc-renumbered', (x.sys.name || sid) + ': ' + a + ' renumbered ' + b + ' (Program Planning, system failure condition scheme)'); } catch (_) {}   // eslint-disable-line no-undef
+                try { if (typeof jrnl === 'function') jrnl('fc-renumbered', (x.sys.name || sid) + ': ' + a + ' renumbered ' + b + ' (ID numbering in the System Safety Program Plan, system failure condition scheme)'); } catch (_) {}   // eslint-disable-line no-undef
                 done++;
             });
             if (done) { try { if (window.SLDataChange) window.SLDataChange.bump(); } catch (_) {} try { if (typeof scheduleAutosave === 'function') scheduleAutosave(); } catch (_) {} }   // eslint-disable-line no-undef
@@ -147,10 +148,9 @@
         return h + '</div>';
     }
     function _render() {
-        var view = document.getElementById('view-spp'); if (!view) return;
+        // 4 Dec 2026: drawn into the System Safety Program Plan's "ID numbering" panel (Program Planning is gone)
+        var host = document.getElementById('pp-idscheme-host'); if (!host) return;
         if (!N() || !State() || !State().getScheme()) return;
-        var host = document.getElementById('pp-idscheme-host');
-        if (!host) { host = document.createElement('div'); host.id = 'pp-idscheme-host'; view.appendChild(host); }
         var scheme = N().withDefaults ? N().withDefaults(State().getScheme()) : State().getScheme();
         var rows = KINDS.map(function (k) {
             var t = (scheme.templates || {})[k.kind] || { pattern: '', counterScope: 'global' };
@@ -212,22 +212,6 @@
         var wrapped = function () { var r = _orig.apply(this, arguments); try { _render(); } catch (_) {} return r; };
         wrapped._ppnWrapped = true;
         window.PROGRAM_PLAN.renderScopeSection = wrapped;
-    }
-    // v1.1 (2 Aug, caught live): the export wrap above never fires on a plain
-    // Program Planning visit — program_plan's own switchTab wrapper calls its
-    // internal CLOSURE renderScopeSection, not the exported name. Wrap
-    // switchTab ourselves (this script loads after program_plan.js, so this
-    // wrap sits outside its guard) and render once at load, so the card is
-    // there whenever the page is.
-    if (typeof window.switchTab === 'function' && !window.switchTab._ppnWrapped) {
-        var _origTab = window.switchTab;
-        var wrappedTab = function (tabId) {
-            var r = _origTab.apply(this, arguments);
-            try { if (tabId === 'spp') setTimeout(_render, 50); } catch (_) {}
-            return r;
-        };
-        wrappedTab._ppnWrapped = true;
-        window.switchTab = wrappedTab;
     }
     try { setTimeout(_render, 300); } catch (_) {}   // boot render — _render early-returns until the view + engine exist
     window.NUMBERING_PLAN = { render: _render };

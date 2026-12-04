@@ -8,7 +8,7 @@
  *   [3] grandfathering: no scope record → legacy lanes ON, opt-in OFF.
  *   [4] the author path: signed tailoring REQUIRED to drop a basis-expected
  *       lane with data; free otherwise; data never touched; re-enable clears.
- *   [5] the guard: hidden lane tabs reroute to 'spp'; unknown tabs untouched.
+ *   [5] the guard: hidden lane tabs reroute to the System Safety Program Plan ('plan-auto'); unknown tabs untouched.
  *   [6] wiring: index.html loads program_plan.js cache-busted, after the
  *       panels it gates; npwCreate derives scope from basis.
  * Run: node tests/regression_program_plan.test.js
@@ -147,7 +147,7 @@ check('scope persists inside projectConfig.safetyProgramPlan (no new top-level s
 
 // ---- [5] the guard ------------------------------------------------------------
 PP.setLane('zsa', false);
-check('hidden lane tab reroutes to the plan page', PP._guardTab('zsa') === 'spp');
+check('hidden lane tab reroutes to the System Safety Program Plan', PP._guardTab('zsa') === 'plan-auto');
 check('visible lane + unknown tabs pass through', PP._guardTab('pra') === 'pra' && PP._guardTab('dashboard') === 'dashboard');
 
 // ---- [6] wiring ---------------------------------------------------------------

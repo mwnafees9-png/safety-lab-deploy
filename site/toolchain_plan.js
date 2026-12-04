@@ -1,6 +1,10 @@
 // 13 Sep 2026 (R19 step 3): native alert/confirm/prompt replaced by the app's own dialogs (slAlert/slConfirm/slPrompt) and typed toasts; see tests/regression_native_dialogs.test.js
 // ============================================================================
-// toolchain_plan.js — v1.4 — SPP toolchain & interface declarations.
+// toolchain_plan.js — v1.5 — SPP toolchain & interface declarations.
+// v1.5 (4 Dec 2026, Waqas: the plan content of Program Planning moves into the Plan Autopilot, the rest gets its own home):
+//       the toolchain table and each system's assessment scope are drawn in the System Safety Program Plan's panels
+//       (#spp-toolchain, #spp-sysscope); export control, which describes a system and not the plan, is drawn on the
+//       System workspaces page (#sys-ec-host). One declaration and one signature, shown in both places.
 // v1.4: scope table can ADD systems (reuses promptCreateSystem) → new system
 //       becomes a full System Safety directory entry; empty-state handled.
 // BORN MODULAR: new file, zero monolith edits — wraps renderSppPage and
@@ -93,9 +97,9 @@
             : '<button class="ckpt-m-btn" style="font-size:11px; padding:2px 8px; border-color:var(--color-warning);" onclick="tcSign(\'' + section + '\')">Sign declaration</button>';
     }
     function _render() {
-        const host = document.getElementById('spp-host'); if (!host) return;
-        let sec = document.getElementById('spp-toolchain');
-        if (!sec) { sec = document.createElement('div'); sec.id = 'spp-toolchain'; host.appendChild(sec); }
+        try { _renderSysScope(); } catch (_) {}
+        try { _renderEc(); } catch (_) {}
+        const sec = document.getElementById('spp-toolchain'); if (!sec) return;
         const t = _store();
         const rmName = t.rm.tool === 'other' ? (t.rm.toolOther || 'Other') : (RM_TOOLS.find(x => x[0] === t.rm.tool) || ['', ''])[1];
         const mbseName = t.mbse.tool === 'other' ? (t.mbse.toolOther || 'Other') : (MBSE_TOOLS.find(x => x[0] === t.mbse.tool) || ['', ''])[1];
@@ -124,9 +128,10 @@
             const exchanged = Object.keys(jb.fcMap || {}).length + Object.keys(rq.fcMap || {}).length;
             if (!exchanged) html += '<p style="font-size:11.5px; color:var(--color-warning);">⚠ ' + _esc(rmName) + ' is declared as the RM interface but no failure conditions have been exchanged yet — push (Jama live) or export ReqIF from the AC FHA page to exercise it.</p>';
         }
-        html += _renderScope(sec);
         sec.innerHTML = html;
     }
+    function _renderSysScope() { const h = document.getElementById('spp-sysscope'); if (h) h.innerHTML = _renderScope('scope'); }
+    function _renderEc() { const h = document.getElementById('sys-ec-host'); if (h) h.innerHTML = _renderScope('ec'); }
 
     // ================= System scope & export control (per-system ITAR) =======
     // Export control attaches to TECHNICAL DATA ABOUT SPECIFIC SYSTEMS (an FCS
@@ -209,33 +214,36 @@
         } catch (_) { return ''; }
     }
     function ecTaintedSystems() { return _systems().filter(s => s.exportControl); }
-    function _renderScope(host) {
+    function _renderScope(mode) {   // 'scope': the plan's systems panel · 'ec': the System workspaces page
         const t = _store();
         const sys = _systems();
         const addBtn = '<button class="ckpt-m-btn" style="font-size:11px; padding:2px 10px;" onclick="tcAddSystem()" title="Create a new system — it becomes a full System Safety directory entry (functions, FHA, requirements) and appears here for scope &amp; export-control declaration.">+ Add system</button>';
-        let html = '<h4 style="margin-top: var(--s-5);">System scope &amp; export control — per-system, as the regulations attach it</h4>' +
-            '<p class="cfg-hint" style="margin-bottom: var(--s-3);" title="Control propagates deterministically: an aircraft failure condition implemented by a controlled system is controlled — AI routing, RM push and exports read this declaration. Signature clears when the declaration changes.">Per-system scope &amp; export control · taint propagates via implementing systems.</p>';
+        const EC = mode === 'ec';
+        let html = (EC ? '<h4 style="margin-top: var(--s-5);">Export control, system by system</h4><p class="cfg-hint" style="margin-bottom: var(--s-3);">Export control attaches to the technical data of a system. An aircraft failure condition that a controlled system implements is controlled too: AI calls touching it go to the matching controlled backend, and it is kept off cloud requirements pushes.</p>'
+            : '<h4 style="margin-top: var(--s-2);">Which systems this program assesses</h4>') +
+            (EC ? '' : '<p class="cfg-hint" style="margin-bottom: var(--s-3);">Each system is assessed on this program, deferred, or out of scope. The declaration is signed, and the signature clears when it changes. Export control is set on the System workspaces page.</p>');
         if (!sys.length) {
-            return html + '<p style="font-size:12px;color:var(--color-text-secondary);margin-bottom:var(--s-3);">No systems declared yet. Add one to create its System Safety directory and declare its scope &amp; export control.</p>' + addBtn;
+            return html + '<p style="font-size:12px;color:var(--color-text-secondary);margin-bottom:var(--s-3);">No systems declared yet. Add one to create its System Safety directory' + (EC ? '' : ' and set its scope') + '.</p>' + addBtn;
         }
         const inScope = sys.filter(s => (s.assessScope || 'in') === 'in').length;
         const ec = ecTaintedSystems().length;
-        html += '<table class="data-table" style="width:100%; font-size:12.5px;"><thead><tr><th>System</th><th>Assessment scope</th><th>Export control</th></tr></thead><tbody>';
+        html += '<table class="data-table" style="width:100%; font-size:12.5px;"><thead><tr><th>System</th>' + (EC ? '<th>Export control</th>' : '<th>Assessment scope</th>') + '</tr></thead><tbody>';
         sys.forEach(s => {
             const sel = (field, opts, cur) => '<select class="state-select" style="max-width:220px;" onchange="tcSysSet(\'' + _esc(s.id) + '\',\'' + field + '\', this.value)">' +
                 opts.map(o => '<option value="' + o[0] + '"' + (o[0] === (cur || (field === 'scope' ? 'in' : '')) ? ' selected' : '') + '>' + _esc(o[1]) + '</option>').join('') + '</select>';
             html += '<tr><td>' + _esc(s.name || s.id) + '</td>' +
-                '<td>' + sel('scope', SCOPE_OPTS, s.assessScope) + '</td>' +
-                '<td>' + sel('ec', EC_OPTS, s.exportControl) + (s.exportControl ? ' <span style="font-size:10px;font-weight:700;color:#8E2A2A;">🔒 ' + _esc(String(s.exportControl).toUpperCase()) + '</span>' : '') + '</td></tr>';
+                (EC ? '<td>' + sel('ec', EC_OPTS, s.exportControl) + (s.exportControl ? ' <span style="font-size:10px;font-weight:700;color:#8E2A2A;">🔒 ' + _esc(String(s.exportControl).toUpperCase()) + '</span>' : '') + '</td>'
+                    : '<td>' + sel('scope', SCOPE_OPTS, s.assessScope) + '</td>') + '</tr>';
         });
         html += '</tbody></table>';
         html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
-            '<span style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' + addBtn +
-            '<span style="font-size:12px;color:var(--color-text-secondary);">' + inScope + '/' + sys.length + ' in scope · ' + ec + ' export-controlled system(s)' +
-            (ec ? ' — controlled FCs are blocked from cloud RM push (offline ReqIF lane only); AI calls touching them route to the matching controlled backend (US regimes → Azure Gov; other jurisdictions → local/on-prem only)' : '') + '</span></span>' +
+            '<span style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' + (EC ? '' : addBtn) +
+            '<span style="font-size:12px;color:var(--color-text-secondary);">' + (EC ? ec + ' of ' + sys.length + ' systems export controlled' +
+                (ec ? '. Their failure conditions stay off cloud requirements pushes (offline ReqIF only), and AI calls touching them go to the matching controlled backend (US regimes: Azure Government; elsewhere: local or on-premises only).' : '')
+                : inScope + ' of ' + sys.length + ' systems assessed') + '</span></span>' +
             (t.scopeBy
                 ? '<button class="ckpt-m-btn" style="font-size:11px; padding:2px 8px;" onclick="tcSignScope()" title="Re-sign">✍ ' + _esc(t.scopeBy) + ' · ' + _esc(String(t.scopeAt || '').slice(0, 10)) + '</button>'
-                : '<button class="ckpt-m-btn" style="font-size:11px; padding:2px 8px; border-color:var(--color-warning);" onclick="tcSignScope()">Sign scope declaration</button>') + '</div>';
+                : '<button class="ckpt-m-btn" style="font-size:11px; padding:2px 8px; border-color:var(--color-warning);" onclick="tcSignScope()">Sign the scope and export control declaration</button>') + '</div>';
         return html;
     }
 
@@ -257,4 +265,16 @@
     window.exportControlForFc = ecForFc; window.exportControlForSystem = ecForSystem;
     window.exportControlSystems = ecTaintedSystems;
     window._renderToolchainPlan = _render;
+    window._renderSystemScope = _renderSysScope;
+    window._renderExportControl = _renderEc;
+    // 4 Dec 2026: export control is drawn on the System workspaces page whenever it is opened
+    (function () { function ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); }
+        ready(function () { let tries = 30; const t = setInterval(function () {
+            if (typeof window.switchTab !== 'function') { if (--tries <= 0) clearInterval(t); return; }
+            clearInterval(t);
+            if (window.switchTab._ecWrapped) return;
+            const orig = window.switchTab;
+            const w = function (tabId) { const r = orig.apply(this, arguments); try { if (tabId === 'sys-dir') setTimeout(_renderEc, 0); } catch (_) {} return r; };
+            w._ecWrapped = true; window.switchTab = w;
+        }, 250); }); })();
 })();

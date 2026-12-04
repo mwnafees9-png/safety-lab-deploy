@@ -122,7 +122,7 @@
     const CLAUSES = [
         { id: '4754B-3', fw: 'ARP4754B', ref: 'ARP4754B §3', title: 'Development Assurance Planning',
           objective: 'Plan the development-assurance program: the plan, transition criteria, deviations, and certification-authority coordination.',
-          dischargedBy: ['spp', 'arp-process'], related: ['FAA AC 20-174'] },
+          dischargedBy: ['plan-auto', 'arp-process'], related: ['FAA AC 20-174'] },
         { id: '4754B-4', fw: 'ARP4754B', ref: 'ARP4754B §4', title: 'Aircraft and System Development Process',
           objective: 'The top-down function → architecture → allocation → item flow, and the development-assurance outputs it produces.',
           dischargedBy: ['ac-func', 'ac-fcim', 'sys-dir'], related: [] },
@@ -166,7 +166,7 @@
         // lane that runs that assessment/method.
         { id: '4761A-3.1', fw: 'ARP4761A', ref: 'ARP4761A §3.1', title: 'Safety Assessment Process Overview',
           objective: 'The integral, iterative assessment flow — FHA → PASA → PSSA → SSA → ASA — timed against the development lifecycle.',
-          dischargedBy: ['arp-process', 'spp'], related: ['ARP4754B §5.1'] },
+          dischargedBy: ['arp-process', 'plan-auto'], related: ['ARP4754B §5.1'] },
         { id: '4761A-3.2', fw: 'ARP4761A', ref: 'ARP4761A §3.2', title: 'Aircraft Functional Hazard Assessment (AFHA)',
           objective: 'Identify aircraft-level functions, their failure conditions, and severity classifications — the top of the safety process.',
           dischargedBy: ['ac-fha'], related: ['ARP4754B §5.1.1', 'AC 25.1309-1B'] },
@@ -279,7 +279,7 @@
           coverage: 'pointer-only', dischargedBy: [], related: ['14 CFR §450.107', '14 CFR §450.213'] },
         { id: 'far-450.103', fw: 'Part 450', ref: '14 CFR §450.103', title: 'System safety program (commercial space)',
           objective: 'Requires a documented system-safety program — hazard identification, risk management, tracking — which the safety program plan lane can host.',
-          coverage: 'partial', dischargedBy: ['spp'], related: ['14 CFR §450.107'] },
+          coverage: 'partial', dischargedBy: ['plan-auto'], related: ['14 CFR §450.107'] },
         { id: 'far-450.107', fw: 'Part 450', ref: '14 CFR §450.107', title: 'Flight safety analysis (commercial space)',
           objective: 'Mission-based public-risk analysis — debris dispersion, casualty-area and probability-of-casualty modeling. A distinct method the aircraft FTA lane does NOT run; pointer-only.',
           coverage: 'pointer-only', dischargedBy: [], related: ['14 CFR §450.101', '14 CFR §450.108'] },
@@ -311,7 +311,7 @@
         // basis — the per-applicant deltas the tool records in the Principle Ledger.
         { id: 'far-21.16', fw: 'Part 21', ref: '14 CFR §21.16', title: 'Special conditions',
           objective: 'When the standards lack adequate safety criteria for a novel/unusual design feature, the authority prescribes special conditions — the legal basis for tailoring the cert basis.',
-          dischargedBy: ['ipledger', 'spp'], related: ['AC 21-101', 'SC-VTOL'] },
+          dischargedBy: ['ipledger', 'plan-auto'], related: ['AC 21-101', 'SC-VTOL'] },
         { id: 'far-21.17', fw: 'Part 21', ref: '14 CFR §21.17', title: 'Designation of applicable regulations (cert basis)',
           objective: 'Fixes which amendment level of which Part applies to a type — the frozen regulatory baseline every downstream compliance item is traced against.',
           dischargedBy: ['ipledger'], related: ['14 CFR §21.101', 'AC 21-101'] },
@@ -333,7 +333,7 @@
           dischargedBy: ['ac-fha', 'pssa', 'ssa', 'fta', 'dal-ref'], related: ['14 CFR §23.2510', 'ASTM F3230'] },
         { id: 'ac-20-174', fw: 'AC 20-174', ref: 'AC 20-174', title: 'Development of Civil Aircraft and Systems',
           objective: 'FAA acceptance of the ARP4754 development-assurance process as a means of compliance.',
-          dischargedBy: ['arp-process', 'spp', 'dal-ref'], related: ['ARP4754B'] },
+          dischargedBy: ['arp-process', 'plan-auto', 'dal-ref'], related: ['ARP4754B'] },
 
         // ---- JARUS SORA (Part 107 / specific-category UAS). v0.3 (6 Aug 2026):
         // GRC/mitigations/SAIL/OSOs are two-source verified and computed live.
