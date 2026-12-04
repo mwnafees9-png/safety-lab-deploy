@@ -215,6 +215,9 @@ const CONTENT_PAGES = new Set([
     // 12 Nov 2026: the articles section. /articles is the index; each article is /articles/<slug>,
     // served from site/articles/<slug>.html (its images live beside it in site/articles/<dir>/).
     'articles',
+    'articles/how-to-choose-arp-4761a-software',
+    'articles/american-587-the-test-was-one-push',
+    'articles/swissair-111-the-word-was-non-essential',
     'articles/air-france-4590-the-words-were-sufficiently-low',
     'articles/737-max-the-number-that-changed',
     'articles/united-232-the-word-was-independent',
