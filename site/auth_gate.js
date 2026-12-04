@@ -119,10 +119,9 @@
       '#' + GATE_ID + ' .sl-brand-pane { flex: 0 0 44%; background: linear-gradient(165deg, #0a0c14 0%, #0a0a0d 52%, #110b16 100%); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.45), 0 0 1px rgba(0,0,0,0.30); padding: 56px 56px 40px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }',
       '#' + GATE_ID + ' .sl-brand-pane::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 30% 20%, rgba(255,255,255,0.12), transparent 60%); pointer-events: none; }',
 
-      // Brand mark — matches safety_lab.css .brand-mark (gradient square with white triangle).
+      // Brand mark — matches safety_lab.css .brand-mark (4 Dec 2026: the OR gate aircraft in the gradient, no square).
       '#' + GATE_ID + ' .sl-brand-logo { display: flex; align-items: center; gap: 14px; position: relative; z-index: 1; }',
-      '#' + GATE_ID + ' .sl-brand-mark { width: 44px; height: 44px; border-radius: 11px; background: linear-gradient(135deg, #007aff 0%, #af52de 100%); position: relative; box-shadow: 0 6px 18px rgba(0,0,0,0.25); flex-shrink: 0; }',
-      '#' + GATE_ID + ' .sl-brand-mark::before { content: ""; position: absolute; inset: 11px; background: rgba(255,255,255,0.97); clip-path: polygon(50% 0, 100% 100%, 0 100%); }',
+      '#' + GATE_ID + ' .sl-brand-mark { width: 40px; height: 46px; background: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%279 2 46 52%27%3E%3Cdefs%3E%3ClinearGradient id=%27slmg%27 gradientUnits=%27userSpaceOnUse%27 x1=%2714%27 y1=%275%27 x2=%2750%27 y2=%2752%27%3E%3Cstop offset=%270%27 stop-color=%27%231f84ff%27/%3E%3Cstop offset=%27.55%27 stop-color=%27%234f7bff%27/%3E%3Cstop offset=%271%27 stop-color=%27%23b25ee8%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill=%27none%27 stroke=%27url%28%23slmg%29%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M14,46 C19,34 25,23 32,10 C39,23 45,34 50,46 C43,42 21,42 14,46 Z%27 stroke-width=%275%27/%3E%3Cpath d=%27M32,10 V4.5 M24,43.4 V52 M40,43.4 V52%27 stroke-width=%274%27/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; position: relative; flex-shrink: 0; }',
       '#' + GATE_ID + ' .sl-brand-logo .sl-brand-text { display: flex; flex-direction: column; gap: 2px; }',
       '#' + GATE_ID + ' .sl-brand-logo .name { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; line-height: 1.1; }',
       '#' + GATE_ID + ' .sl-brand-logo .tagline { font-size: 13px; font-weight: 400; color: rgba(255,255,255,0.78); letter-spacing: 0.1px; line-height: 1.2; }',
@@ -191,7 +190,7 @@
   // -------------------------------------------------------------------------
   function brandPaneHTML() {
     // Phase 56.14h — Brand mark replaces the "SL" placeholder dot; matches the
-    // gradient-square + white-triangle styling of safety_lab.css .brand-mark.
+    // mark of safety_lab.css .brand-mark (4 Dec 2026: the OR gate aircraft, no square).
     // Marketing copy block removed (user request); brand pane is now logo on
     // top and "Built for" regulatory badges at bottom, with the gradient
     // background providing the visual interest.

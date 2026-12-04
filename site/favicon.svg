@@ -1,10 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Safety Lab Aero">
-  <defs>
-    <linearGradient id="sl-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#007aff"/>
-      <stop offset="100%" stop-color="#af52de"/>
-    </linearGradient>
-  </defs>
-  <rect x="0" y="0" width="64" height="64" rx="14" ry="14" fill="url(#sl-bg)"/>
-  <polygon points="32,16 48,48 16,48" fill="#ffffff"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="9 2 46 52" role="img" aria-label="Safety Lab Aero"><defs><linearGradient id="slmg" gradientUnits="userSpaceOnUse" x1="14" y1="5" x2="50" y2="52"><stop offset="0" stop-color="#1f84ff"/><stop offset=".55" stop-color="#4f7bff"/><stop offset="1" stop-color="#b25ee8"/></linearGradient></defs><g fill="none" stroke="url(#slmg)" stroke-linecap="round" stroke-linejoin="round"><path d="M14,46 C19,34 25,23 32,10 C39,23 45,34 50,46 C43,42 21,42 14,46 Z" stroke-width="6"/><path d="M32,10 V4.5 M24,43.4 V52 M40,43.4 V52" stroke-width="5"/></g></svg>

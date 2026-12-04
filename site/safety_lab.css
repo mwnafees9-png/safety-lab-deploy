@@ -235,18 +235,13 @@ body::before, body::after { display: none !important; }
 .global-header h1 { display: flex; align-items: center; gap: 12px; }
 
 /* Brand mark — small geometric glyph beside the wordmark */
+/* 4 Dec 2026 (Waqas): the logo is an OR gate drawn as an aircraft seen from above, in the brand gradient, with no square
+   behind it. The same drawing as favicon.svg and brand-mark.svg (kept inline here so it works from a file too). */
 .brand-mark {
-    width: 28px; height: 28px;
-    border-radius: 8px;
-    background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-purple) 100%);
+    width: 26px; height: 30px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='9 2 46 52'%3E%3Cdefs%3E%3ClinearGradient id='slmg' gradientUnits='userSpaceOnUse' x1='14' y1='5' x2='50' y2='52'%3E%3Cstop offset='0' stop-color='%231f84ff'/%3E%3Cstop offset='.55' stop-color='%234f7bff'/%3E%3Cstop offset='1' stop-color='%23b25ee8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='none' stroke='url%28%23slmg%29' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14,46 C19,34 25,23 32,10 C39,23 45,34 50,46 C43,42 21,42 14,46 Z' stroke-width='5'/%3E%3Cpath d='M32,10 V4.5 M24,43.4 V52 M40,43.4 V52' stroke-width='4'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
     position: relative;
-    box-shadow: 0 4px 14px var(--color-accent-soft);
     flex-shrink: 0;
-}
-.brand-mark::before {
-    content: ""; position: absolute; inset: 7px;
-    background: rgba(255,255,255,0.95);
-    clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 .brand-tag { font-size: 12px; color: var(--color-text-tertiary); font-weight: 500; margin-top: 2px; letter-spacing: -0.005em; }
 
@@ -6113,3 +6108,65 @@ tr.sl-find-row > td { box-shadow: inset 0 0 0 9999px rgba(255, 226, 122, .18); }
 #fta-tree-integrated, #fta-tree-exchange, #fta-tree-delete, #fta-tree-promote { background: var(--color-surface-1) !important; background-image: none !important;
     color: var(--color-text-primary) !important; border: 1px solid var(--color-border-hair) !important; box-shadow: none !important; }
 #fta-tree-integrated:hover, #fta-tree-exchange:hover, #fta-tree-delete:hover, #fta-tree-promote:hover { background: var(--color-surface-2) !important; }
+
+/* =========================================================================
+   4 Dec 2026 (Waqas): the side nav is WHITE in light mode, black text, with the
+   gradient line kept on the seam between the nav and the work area. Dark mode
+   keeps the dark nav above, unchanged. Every light-text rule the dark nav set is
+   answered here, at higher specificity, so nothing is left white on white.
+   ========================================================================= */
+body.nav-sidebar:not(.theme-dark) .app-sidebar {
+    background: #FFFFFF; color: #14171C; text-shadow: none;
+    scrollbar-color: rgba(20,23,28,0.3) transparent;
+}
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-brandtxt,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-item,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-grp > summary,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-item.sub,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-lbl,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-cat-lbl,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-subhead,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-empty,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-chev,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-scope-l { color: #14171C; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-add-system .asb-lbl { color: #1A6EF2; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-item:hover,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-grp > summary:hover,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-grp.asb-cat > summary:hover { background: rgba(20,23,28,0.06); color: #14171C; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-grp.asb-cat > summary:hover .asb-cat-lbl { color: #14171C; }
+/* the selected page: a black pill with white text (the gradient bar on its left edge stays) */
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-item.snav-active,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-item.sub.snav-active,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-grp > summary.snav-active { background: #0B0B0D !important; color: #FFFFFF !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-item.snav-active .asb-lbl,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-grp > summary.snav-active .asb-lbl,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-grp > summary.snav-active .asb-cat-lbl,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-grp > summary.snav-active .asb-chev { color: #FFFFFF !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-foot { border-top-color: rgba(20,23,28,0.14); }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-classic,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-rail-btn { background: #FFFFFF; border-color: #14171C; color: #14171C; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-classic:hover,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-rail-btn:hover { background: rgba(20,23,28,0.06); color: #14171C; }
+/* the Working on picker (nav_areas.js) */
+body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-scope { border-color: #14171C; background: #FFFFFF; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar input,
+body.nav-sidebar:not(.theme-dark) .app-sidebar select { color: #14171C !important; -webkit-text-fill-color: #14171C; background: #FFFFFF !important; border: 1px solid #14171C !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar input::placeholder { color: rgba(20,23,28,0.6); }
+/* labs and fault tree lists that sit in the nav */
+body.nav-sidebar:not(.theme-dark) .app-sidebar .oos-labnote,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .oos-labnote.dim { color: #14171C !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .oos-enable,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .oos-enable .asb-lbl,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .oos-enable:hover,
+body.nav-sidebar:not(.theme-dark) .app-sidebar .oos-enable:hover .asb-lbl { color: #6B2FB3 !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .oos-enable:hover { background: rgba(20,23,28,0.06) !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .oos-beta { background: #0B0B0D !important; color: #FFFFFF !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .fta-sidebar-section { border-bottom-color: rgba(20,23,28,0.14) !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .fta-sidebar-section span { color: #14171C !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .fta-page-item { color: #14171C !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .fta-page-item:hover { background: rgba(20,23,28,0.06) !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .fta-page-item.active { background: #0B0B0D !important; color: #FFFFFF !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar .fta-page-item [style*="background"] { background: rgba(20,23,28,0.08) !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar a:focus-visible,
+body.nav-sidebar:not(.theme-dark) .app-sidebar summary:focus-visible,
+body.nav-sidebar:not(.theme-dark) .app-sidebar button:focus-visible { outline-color: rgba(20,23,28,0.55); }

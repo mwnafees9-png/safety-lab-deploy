@@ -9,7 +9,7 @@
  *      administrator, and hides Microsoft sign-in until the server says it is turned on
  *   3  the rule: the server is asked once; it says on, off, or cannot be reached (then hidden)
  *   4  the code: auth_gate.js and ms_sso.js both follow SLSignInOptions; the wrong-password words come from it
- *   5  index.html: signin_options.js 1.0 loads right before local_start.js; auth_gate 62.80, ms_sso 1.2
+ *   5  index.html: signin_options.js 1.0 loads right before local_start.js; auth_gate 62.81, ms_sso 1.2
  *   6  browser, own server without Microsoft sign-in: the screen as asked, no button, no trial words, no Create account
  *   7  browser, own server with Microsoft sign-in: the button appears once the server answers, what was typed is kept
  *   8  browser, own server: asking for Create account still shows Sign in
@@ -70,7 +70,7 @@ function load(win) {
         const fp = ag.slice(ag.indexOf('function formPaneHTML() {'), ag.indexOf('// Inactivity timeout'));
         check('4  auth_gate.js takes the screen words, Create account and the Microsoft button from SLSignInOptions; ms_sso.js follows it too', /try \{ if \(!_opt\(\)\.microsoft\(\)\) return ''; \}/.test(ag) && !/Start a 10-day trial/.test(fp) && /T\.signupSub : T\.signinSub/.test(fp) && /\? _opt\(\)\.text\(\)\.wrongPassword/.test(ag) && /window\.SLSignInOptions\.microsoft\(\) === true/.test(ms));
         const HTML = rd('index.html');
-        check('5  signin_options.js 1.0 loads right before local_start.js and auth_gate.js 62.80; ms_sso.js 1.2', /signin_options\.js\?v=1\.0" defer><\/script>\s*<script src="local_start\.js\?v=1\.0" defer><\/script>\s*<script src="auth_gate\.js\?v=62\.80"/.test(HTML) && HTML.indexOf('ms_sso.js?v=1.2') > 0);
+        check('5  signin_options.js 1.0 loads right before local_start.js and auth_gate.js 62.81; ms_sso.js 1.2', /signin_options\.js\?v=1\.0" defer><\/script>\s*<script src="local_start\.js\?v=1\.0" defer><\/script>\s*<script src="auth_gate\.js\?v=62\.81"/.test(HTML) && HTML.indexOf('ms_sso.js?v=1.2') > 0);
     }
 
     // ---- the browser -----------------------------------------------------------------------------------------------------

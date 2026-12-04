@@ -73,7 +73,7 @@
   ]
 }
 </script>
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=2">
 <style>
 /* ============================================================================
    Safety Lab Aero — landing page
@@ -164,16 +164,16 @@ a:hover { text-decoration: underline; }
 .brand-mark {
     width: 32px;
     height: 32px;
-    border-radius: 8px;
-    background: var(--grad);
+    border-radius: 0;
+    background: none;   /* 4 Dec 2026: the OR gate aircraft mark, no square behind it */
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
 }
-.brand-mark svg { width: 18px; height: 18px; }
-.brand-mark.lg { width: 56px; height: 56px; border-radius: 14px; }
-.brand-mark.lg svg { width: 32px; height: 32px; }
+.brand-mark svg { width: 100%; height: 100%; }
+.brand-mark.lg { width: 56px; height: 56px; }
+.brand-mark.lg svg { width: 100%; height: 100%; }
 
 /* ─── Navigation */
 .nav {
@@ -1075,7 +1075,7 @@ body{text-align:center}
     <div class="nav-inner">
         <a href="/" class="nav-brand" aria-label="Safety Lab Aero home">
             <span class="brand-mark" aria-hidden="true">
-                <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><polygon points="32,16 48,48 16,48" fill="#fff"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="9 2 46 52" aria-hidden="true" focusable="false"><defs><linearGradient id="slmg" gradientUnits="userSpaceOnUse" x1="14" y1="5" x2="50" y2="52"><stop offset="0" stop-color="#1f84ff"/><stop offset=".55" stop-color="#4f7bff"/><stop offset="1" stop-color="#b25ee8"/></linearGradient></defs><g fill="none" stroke="url(#slmg)" stroke-linecap="round" stroke-linejoin="round"><path d="M14,46 C19,34 25,23 32,10 C39,23 45,34 50,46 C43,42 21,42 14,46 Z" stroke-width="5"/><path d="M32,10 V4.5 M24,43.4 V52 M40,43.4 V52" stroke-width="4"/></g></svg>
             </span>
             Safety Lab Aero
         </a>
@@ -2411,7 +2411,7 @@ body{text-align:center}
     <div class="foot-inner">
         <div class="foot-brand">
             <span class="brand-mark" aria-hidden="true">
-                <svg viewBox="0 0 64 64"><polygon points="32,16 48,48 16,48" fill="#fff"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="9 2 46 52" aria-hidden="true" focusable="false"><defs><linearGradient id="slmg" gradientUnits="userSpaceOnUse" x1="14" y1="5" x2="50" y2="52"><stop offset="0" stop-color="#1f84ff"/><stop offset=".55" stop-color="#4f7bff"/><stop offset="1" stop-color="#b25ee8"/></linearGradient></defs><g fill="none" stroke="url(#slmg)" stroke-linecap="round" stroke-linejoin="round"><path d="M14,46 C19,34 25,23 32,10 C39,23 45,34 50,46 C43,42 21,42 14,46 Z" stroke-width="5"/><path d="M32,10 V4.5 M24,43.4 V52 M40,43.4 V52" stroke-width="4"/></g></svg>
             </span>
             Safety Lab Aero
         </div>

@@ -87,3 +87,7 @@ footer a, .foot a, .foot-links a, .foot-copy{color:var(--sl-ink) !important;}
 /* the second next step beside the trial (7 Nov 2026): outlined, so the two buttons read as two choices */
 .btn.btn-ghost{background:transparent !important;color:inherit !important;border:1.5px solid currentColor !important;margin-left:8px;text-decoration:none !important}
 .btn.btn-ghost:hover{background:rgba(26,110,242,.08) !important}
+
+/* 4 Dec 2026: the logo is the OR gate aircraft in the gradient, with no square behind it (every page's own .brand-mark box loses its fill) */
+.brand-mark{background:none !important;box-shadow:none !important;border-radius:0 !important;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.brand-mark svg{width:100% !important;height:100% !important}
