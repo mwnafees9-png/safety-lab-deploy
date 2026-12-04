@@ -3,13 +3,14 @@
  * Regression (browser): the plan preview runs the full length of the screen. 4 Dec 2026.
  *
  * WAQAS (screenshot of the SSPP preview stopping short with an empty band below it): "make it full length of the screen".
- *   [F1] plan_autopilot.js 3.0 is pinned
+ *   [F1] plan_autopilot.js 3.1 is pinned
  *   [F2] with a plan open, the preview's bottom edge sits 16 px above the bottom of the window, or above the activity
  *        line pinned there when it shows (within 3 px)
  *   [F3] after the questions are scrolled (the preview column stays on screen), it still reaches the bottom
  *   [F4] on a shorter window it still reaches the bottom; on a taller one too
  *   [F5] the preview still scrolls inside itself (its content is longer than the box)
- * MUTATION PROOF: SL_PPF_MUTATE=off (the fit never runs; the old 80% height) must turn F2, F3 and F4 red.
+ *   [F6] with the text size zoomed (90% and 110%) it still reaches the bottom (on the live site at 90% it stopped 70 px short)
+ * MUTATION PROOF: SL_PPF_MUTATE=off (the fit never runs; the old 80% height) must turn F2, F3 and F4 red; =zoom (the text-size zoom ignored) must turn F6 red.
  * Run: node tests/regression_plan_preview_full_20261204.test.js   (Playwright + Chromium)
  */
 'use strict';
@@ -20,11 +21,12 @@ const SITE = path.join(__dirname, '..', 'site');
 const MUT = process.env.SL_PPF_MUTATE || '';
 const mutate = (file, body) => {
     if (file !== 'plan_autopilot.js') return body;
+    if (MUT === 'zoom') return body.replace('var zoom = pv.offsetHeight ? (r.height / pv.offsetHeight) : 1;', 'var zoom = 1;');
     if (MUT === 'off') return body.replace("if (typeof document === 'undefined') return;\n        var pv = document.querySelector('[data-pladoc]'); if (!pv || !pv.offsetParent) return;", "return;");
     return body;
 };
 const HTML = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
-check('F1 plan_autopilot.js 3.0 is pinned', HTML.indexOf('plan_autopilot.js?v=3.0"') > 0);
+check('F1 plan_autopilot.js 3.1 is pinned', HTML.indexOf('plan_autopilot.js?v=3.1"') > 0);
 
 (async function main() {
     let pw = null;
@@ -49,7 +51,7 @@ check('F1 plan_autopilot.js 3.0 is pinned', HTML.indexOf('plan_autopilot.js?v=3.
         check('F2 with a plan open, the preview reaches 16 px above the bottom of the window', near(g0), JSON.stringify(g0));
         check('F5 the preview still scrolls inside itself', g0.scrolls === true);
         // scroll the questions: whatever scrolls the page (the window or the app's main area)
-        await page.evaluate(() => { const q = [...document.querySelectorAll('.pla-q')].pop(); if (q) q.scrollIntoView({ block: 'center' }); window.scrollBy(0, 400); });
+        await page.evaluate(() => { const qs = [...document.querySelectorAll('.pla-q')]; const q = qs[Math.floor(qs.length / 2)]; if (q) q.scrollIntoView({ block: 'center' }); });   /* the middle of the questions, where the preview column stays on screen */
         await page.waitForTimeout(400);
         const g1 = await gap();
         check('F3 after the questions are scrolled, the preview still reaches the bottom', near(g1), JSON.stringify(g1));
@@ -58,6 +60,11 @@ check('F1 plan_autopilot.js 3.0 is pinned', HTML.indexOf('plan_autopilot.js?v=3.
         await page.setViewportSize({ width: 1600, height: 1200 }); await page.waitForTimeout(400);
         const g3 = await gap();
         check('F4 on a shorter window (720 px) and a taller one (1200 px) it still reaches the bottom', near(g2) && near(g3), JSON.stringify({ short: g2, tall: g3 }));
+        // the text-size setting zooms the whole page (body zoom); the preview must still reach the bottom
+        const zoomed = [];
+        for (const z of ['0.9', '1.1']) { await page.evaluate(z => { document.body.style.zoom = z; }, z); /* as the text-size buttons do: no resize event */ await page.waitForTimeout(400); zoomed.push(await gap()); }
+        await page.evaluate(() => { document.body.style.zoom = ''; });
+        check('F6 with the text size at 90% and at 110% it still reaches the bottom', zoomed.every(near), JSON.stringify(zoomed));
     } finally { await browser.close(); srv.close(); }
     finish();
 })().catch(e => { console.log('  FAIL  ' + (e && e.stack || e)); process.exit(1); });

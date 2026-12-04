@@ -30,7 +30,7 @@
 // (program_plan.js doctrine); an expected lane holding work is turned off with a signed tailoring entry naming the answer.
 (function (root) {
     'use strict';
-    var VERSION = '3.0';   // 3.0 4 Dec 2026: the plan preview runs the full length of the screen   // 2.9 4 Dec 2026: the cards, the plan and every answer no longer read where each objective stands (only the status report does); a click went from about 1.1 s to about 0.15 s on the HL1 demo   // 2.8 4 Dec 2026: the plan cards keep their chips and Open button lined up at the bottom of the card   // 2.7 3 Dec 2026: the plan drives the tool: the PASA, its methods page, the requirement levels and kinds, quantification, budgets and DAL rules (plan_policy.js), with a warning before work is hidden   // 2.6 30 Nov 2026: the SSPP closes the gaps found when it was graded, as a plan, against the ARP4754B checklist (fifteen planning choices, the feedback, assumption and other-plan flows, three diagrams)   // 2.5 23 Nov 2026: dates come from SLAutopilotUI.now, so a built-in demo is dated as filled   // 2.4 10 Nov 2026: each section can carry "How this will be done", written or drafted with the AI once its questions are answered;
+    var VERSION = '3.1';   // 3.1 4 Dec 2026: the full-length preview allows for the text-size zoom (it stopped short at 90%) and refits when the text size, theme or menu style changes   // 3.0 4 Dec 2026: the plan preview runs the full length of the screen   // 2.9 4 Dec 2026: the cards, the plan and every answer no longer read where each objective stands (only the status report does); a click went from about 1.1 s to about 0.15 s on the HL1 demo   // 2.8 4 Dec 2026: the plan cards keep their chips and Open button lined up at the bottom of the card   // 2.7 3 Dec 2026: the plan drives the tool: the PASA, its methods page, the requirement levels and kinds, quantification, budgets and DAL rules (plan_policy.js), with a warning before work is hidden   // 2.6 30 Nov 2026: the SSPP closes the gaps found when it was graded, as a plan, against the ARP4754B checklist (fifteen planning choices, the feedback, assumption and other-plan flows, three diagrams)   // 2.5 23 Nov 2026: dates come from SLAutopilotUI.now, so a built-in demo is dated as filled   // 2.4 10 Nov 2026: each section can carry "How this will be done", written or drafted with the AI once its questions are answered;
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function U() { return root.SLAutopilotUI || null; }
     function PP() { return root.PROGRAM_PLAN || null; }
@@ -2230,13 +2230,17 @@
                 for (var e = el; e && e !== document.body; e = e.parentElement) { if (getComputedStyle(e).position === 'fixed') { bottom = Math.min(bottom, e.getBoundingClientRect().top); break; } }
             });
         });
-        var h = Math.max(PREV_MIN, Math.floor(bottom - Math.max(0, r.top) - PREV_GAP));
+        // the text-size setting zooms the page: screen pixels and the preview's own pixels then differ by that zoom
+        var zoom = pv.offsetHeight ? (r.height / pv.offsetHeight) : 1; if (!(zoom > 0.2 && zoom < 5)) zoom = 1;
+        var h = Math.max(PREV_MIN, Math.floor((bottom - Math.max(0, r.top) - PREV_GAP) / zoom));
         if (pv.style.maxHeight !== h + 'px') { pv.style.maxHeight = h + 'px'; pv.style.height = h + 'px'; }
         if (!_fitOn && root.addEventListener) {
             _fitOn = true;
             var later = function () { if (_fitRaf) return; _fitRaf = (root.requestAnimationFrame || setTimeout)(function () { _fitRaf = 0; fitPreview(); }); };
             root.addEventListener('resize', later);
             document.addEventListener('scroll', later, true);   // the app scrolls inside its main area, not the window
+            // the text-size setting and the theme or menu style change the page through the body's style and class
+            try { new MutationObserver(later).observe(document.body, { attributes: true, attributeFilter: ['style', 'class'] }); } catch (_) {}
         }
     }
     function render() {

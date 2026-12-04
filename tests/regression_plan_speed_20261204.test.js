@@ -7,7 +7,7 @@
  * Measured on the HL1 demo: about 90% of every plan redraw (the cards, opening a plan, every answer) was the
  * objectives matrix reading where all 28 objectives stand on the evidence, which the plan never shows, and that read
  * asked where each assessment stands six times over.
- *   [P1] plan_autopilot.js 3.0 and objectives_matrix.js 1.5 are pinned
+ *   [P1] plan_autopilot.js 3.1 and objectives_matrix.js 1.5 are pinned
  *   [P2] the plan cards, opening each plan and answering a question never read the objectives' evidence
  *   [P3] the status report still reads it, and shows where each objective stands
  *   [P4] one pass over the objectives asks where each assessment stands once (it asked six times)
@@ -29,7 +29,7 @@ const mutate = (file, body) => {
     return body;
 };
 const HTML = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
-check('P1 plan_autopilot.js 3.0 and objectives_matrix.js 1.5 are pinned', HTML.indexOf('plan_autopilot.js?v=3.0"') > 0 && HTML.indexOf('objectives_matrix.js?v=1.5"') > 0);
+check('P1 plan_autopilot.js 3.1 and objectives_matrix.js 1.5 are pinned', HTML.indexOf('plan_autopilot.js?v=3.1"') > 0 && HTML.indexOf('objectives_matrix.js?v=1.5"') > 0);
 
 (async function main() {
     let pw = null;
