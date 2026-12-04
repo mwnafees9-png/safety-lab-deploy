@@ -30,7 +30,7 @@
 // (program_plan.js doctrine); an expected lane holding work is turned off with a signed tailoring entry naming the answer.
 (function (root) {
     'use strict';
-    var VERSION = '2.8';   // 2.8 4 Dec 2026: the plan cards keep their chips and Open button lined up at the bottom of the card   // 2.7 3 Dec 2026: the plan drives the tool: the PASA, its methods page, the requirement levels and kinds, quantification, budgets and DAL rules (plan_policy.js), with a warning before work is hidden   // 2.6 30 Nov 2026: the SSPP closes the gaps found when it was graded, as a plan, against the ARP4754B checklist (fifteen planning choices, the feedback, assumption and other-plan flows, three diagrams)   // 2.5 23 Nov 2026: dates come from SLAutopilotUI.now, so a built-in demo is dated as filled   // 2.4 10 Nov 2026: each section can carry "How this will be done", written or drafted with the AI once its questions are answered;
+    var VERSION = '2.9';   // 2.9 4 Dec 2026: the cards, the plan and every answer no longer read where each objective stands (only the status report does); a click went from about 1.1 s to about 0.15 s on the HL1 demo   // 2.8 4 Dec 2026: the plan cards keep their chips and Open button lined up at the bottom of the card   // 2.7 3 Dec 2026: the plan drives the tool: the PASA, its methods page, the requirement levels and kinds, quantification, budgets and DAL rules (plan_policy.js), with a warning before work is hidden   // 2.6 30 Nov 2026: the SSPP closes the gaps found when it was graded, as a plan, against the ARP4754B checklist (fifteen planning choices, the feedback, assumption and other-plan flows, three diagrams)   // 2.5 23 Nov 2026: dates come from SLAutopilotUI.now, so a built-in demo is dated as filled   // 2.4 10 Nov 2026: each section can carry "How this will be done", written or drafted with the AI once its questions are answered;
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function U() { return root.SLAutopilotUI || null; }
     function PP() { return root.PROGRAM_PLAN || null; }
@@ -66,7 +66,11 @@
         return v;
     }
     function forget() { _memo = {}; if (_memoT && typeof clearTimeout === 'function') clearTimeout(_memoT); _memoT = null; }
-    function objectives() { return memo('obj', function () { return safe(function () { return root.appAMatrixRows(); }, []) || []; }); }
+    // 2.9 (4 Dec 2026, Waqas: "switching to the planning pages is very slow", "even when you answer the questions its very slow"):
+    // the cards, the plan and every answer need only which objectives exist and their wording. Where each one stands
+    // on the evidence (a walk of the whole project) is read only by the status report, which shows it.
+    function objectives() { return memo('objl', function () { return safe(function () { return root.appAObjectiveList ? root.appAObjectiveList() : root.appAMatrixRows(); }, []) || []; }); }
+    function objectiveStates() { return memo('obj', function () { return safe(function () { return root.appAMatrixRows(); }, []) || []; }); }
     var STATE_WORD = { satisfied: 'Met', attested: 'Signed', partial: 'Partly', open: 'Not yet' };
 
     // ---- the project (the status reports read these; the plans do not) -------------------------------------------
@@ -934,9 +938,9 @@
     }
     function gaps(key) { return questions(key).filter(function (q) { return !complete(q); }).map(function (q) { return q.text.replace(/\?$/, '') + (A(q.k) ? (needsWhy(q) ? ' (the reason is not written)' : ' (your own way is not written)') : ''); }); }
     // the objectives each plan answers: how the program will meet each (the plan); where each stands is the status report
-    function daCover(key) {
+    function daCover(key, withState) {
         var qs = key ? questions(key) : PLANS.reduce(function (a, p) { return a.concat(questions(p.key)); }, []);
-        return objectives().map(function (o) {
+        return (withState ? objectiveStates() : objectives()).map(function (o) {
             var by = qs.filter(function (q) { return q.da.indexOf(o.id) >= 0; }), ans = by.filter(function (q) { return A(q.k); });
             return { id: o.id, grp: o.grp, text: o.text, state: o.state, detail: o.detail, qs: by, answered: ans, how: ans.map(function (q) { return optLabel(q, A(q.k)); }), tools: by.reduce(function (a, q) { q.tools.forEach(function (t) { if (a.indexOf(t) < 0) a.push(t); }); return a; }, []) };
         }).filter(function (r) { return !key || r.qs.length; });
@@ -1607,7 +1611,7 @@
             if (PP()) b.push(TBL('st-ram', 'Reliability and maintainability work held', PP().CATALOGUE.filter(function (l) { return l.group === 'ram' && !l.parent; }).map(function (l) { return { Lane: l.name, 'In the program': laneOn(l.id) ? 'Yes' : 'No', 'Items held': String(laneItems(l.id)) }; }), '{N} gives the work held in each lane.'));
         }
         b.push(H(1, '3. Development assurance objectives'));
-        b.push(TBL('st-obj', 'Where each objective stands', daCover(key === 'sspp' ? null : key).map(function (r) { return { Objective: r.id + ' ' + r.text, 'Where it stands': STATE_WORD[r.state] || r.state, Evidence: r.detail || '' }; }), '{N} gives where each objective stands on the evidence in the project.'));
+        b.push(TBL('st-obj', 'Where each objective stands', daCover(key === 'sspp' ? null : key, true).map(function (r) { return { Objective: r.id + ' ' + r.text, 'Where it stands': STATE_WORD[r.state] || r.state, Evidence: r.detail || '' }; }), '{N} gives where each objective stands on the evidence in the project.'));
         b.push(figObjectives(key));
         b.push(H(1, '4. Outputs and acceptance'));
         b.push(TBL('st-accept', 'Where each output stands', acceptance(key).map(function (o) { return { Output: o.what, State: o.state === 'accepted' ? 'Accepted' : o.state === 'reopened' ? 'Reopened: changed since it was accepted' : 'Not yet accepted', By: o.by || '', When: o.at ? String(o.at).slice(0, 10) : '' }; }), '{N} gives where each output the plan commits to stands.'));
@@ -1738,7 +1742,7 @@
     }
     // 4. the development assurance objectives, area by area: where they stand, and how many this plan has decided
     function figObjectives(key) {
-        var rows = daCover(key === 'sspp' ? null : key), grp = [];
+        var rows = daCover(key === 'sspp' ? null : key, true), grp = [];
         rows.forEach(function (r) { var gx = grp.filter(function (x) { return x.g === r.grp; })[0]; if (!gx) { gx = { g: r.grp, met: 0, part: 0, open: 0, dec: 0, n: 0 }; grp.push(gx); } gx.n++; if (r.state === 'satisfied' || r.state === 'attested') gx.met++; else if (r.state === 'partial') gx.part++; else gx.open++; if (r.how.length || !r.qs.length) gx.dec++; });
         var s = head('Development assurance objectives, area by area', 'Bar: where the objectives stand on the evidence now. Right: how many of them this plan says how the program meets.');
         grp.forEach(function (gx, i) {

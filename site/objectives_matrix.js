@@ -32,7 +32,11 @@
 
     // ------------------------------------------------------- evidence reads
     const _allReqs = () => (typeof acReqData !== 'undefined' ? acReqData : []).concat((typeof systemsData !== 'undefined' ? systemsData : []).flatMap(s => s.req || []));
-    function _phases() { try { return applyCockpitStatuses(computePhaseStatus()); } catch (_) { return {}; } }
+    // 1.5 (4 Dec 2026, Waqas: "switching to the planning pages is very slow"): one pass over the objectives reads
+    // where each assessment stands ONCE. Six objectives ask for it, and each read walks the whole project; the data
+    // cannot change in the middle of one pass, so every objective sees exactly the same answer as before.
+    let _phSnap = null;
+    function _phases() { if (_phSnap) return _phSnap; try { return applyCockpitStatuses(computePhaseStatus()); } catch (_) { return {}; } }
     function _gateState(keys) {
         const ph = _phases();
         const done = keys.filter(k => ph[k] && (ph[k].status === 'complete' || ph[k].status === 'handed-off')).length;
@@ -118,7 +122,14 @@
     ];
 
     // ------------------------------------------------------------- evaluate
+    // 1.5: the objectives with no evidence read: what the plans need (ids, areas and wording), at no cost
+    function appAObjectiveList() { return OBJECTIVES.map(o => ({ id: o.id, grp: o.grp, text: o.text, kind: o.kind })); }
     function appAMatrixRows() {
+        const outer = !_phSnap;
+        if (outer) _phSnap = _phases();
+        try { return _matrixRows(); } finally { if (outer) _phSnap = null; }
+    }
+    function _matrixRows() {
         const attests = _store().attests;
         return OBJECTIVES.map(o => {
             if (o.kind === 'attest') {
@@ -209,6 +220,7 @@
     // ------------------------------------------------------------ exports
     window.renderAppAPage = renderAppAPage;
     window.appAMatrixRows = appAMatrixRows;
+    window.appAObjectiveList = appAObjectiveList;
     window.appAAttest = appAAttest;
     window.appAClearAttest = appAClearAttest;
 })();

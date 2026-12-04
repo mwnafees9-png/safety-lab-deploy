@@ -41,8 +41,8 @@ function mutate(file, body) {
 (async () => {
     const idx = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'), pol = fs.readFileSync(path.join(SITE, 'plan_policy.js'), 'utf8');
     check('0 plan_policy.js is loaded before the modules that read it', idx.indexOf('plan_policy.js?v=1.0') > 0 && idx.indexOf('plan_policy.js?v=1.0') < idx.indexOf('support_modules.js?v=') && idx.indexOf('plan_policy.js?v=1.0') < idx.indexOf('assurance_modules.js?v='));
-    check('0 pins: plan_autopilot 2.8, program_plan 2.10, assurance 1.50, support 66.67, fc_auto_trees 2.2, req_trace 1.3, pasa 2.10, pssa 2.6, apx 1.9, hf 2.3, pra 2.12, zsa 1.12, ram_hub 1.4, hl1_showcase 15',
-        ['plan_autopilot.js?v=2.8"', 'program_plan.js?v=2.10"', 'assurance_modules.js?v=1.50"', 'support_modules.js?v=66.67"', 'fc_auto_trees.js?v=2.2"', 'req_trace.js?v=1.3"', 'pasa_autopilot.js?v=2.10"', 'pssa_autopilot.js?v=2.6"', 'apx_autopilots.js?v=1.9"', 'hf_autopilot.js?v=2.3"', 'pra_autopilot.js?v=2.12"', 'zsa_autopilot.js?v=1.12"', 'ram_hub.js?v=1.4"', 'hl1_showcase.js?v=15"'].every(x => idx.indexOf(x) > 0));
+    check('0 pins: plan_autopilot 2.9, program_plan 2.10, assurance 1.50, support 66.67, fc_auto_trees 2.2, req_trace 1.3, pasa 2.10, pssa 2.6, apx 1.9, hf 2.3, pra 2.12, zsa 1.12, ram_hub 1.4, hl1_showcase 15',
+        ['plan_autopilot.js?v=2.9"', 'program_plan.js?v=2.10"', 'assurance_modules.js?v=1.50"', 'support_modules.js?v=66.67"', 'fc_auto_trees.js?v=2.2"', 'req_trace.js?v=1.3"', 'pasa_autopilot.js?v=2.10"', 'pssa_autopilot.js?v=2.6"', 'apx_autopilots.js?v=1.9"', 'hf_autopilot.js?v=2.3"', 'pra_autopilot.js?v=2.12"', 'zsa_autopilot.js?v=1.12"', 'ram_hub.js?v=1.4"', 'hl1_showcase.js?v=15"'].every(x => idx.indexOf(x) > 0));
     check('0 no em dash in plan_policy.js or this test', pol.indexOf(String.fromCharCode(0x2014)) < 0 && fs.readFileSync(__filename, 'utf8').indexOf(String.fromCharCode(0x2014)) < 0);
 
     // ---- 1 node --------------------------------------------------------------------------------------------------------

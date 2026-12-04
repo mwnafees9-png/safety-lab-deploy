@@ -3,7 +3,7 @@
  * Regression (browser): the three plan cards keep their chips and Open button lined up at the bottom. 4 Dec 2026.
  *
  * WAQAS (screenshot of the SSPP, HF plan and RAM plan cards): "these should be lined up to the bottom of the card".
- *   [C1] plan_autopilot.js 2.8 is pinned
+ *   [C1] plan_autopilot.js 2.9 is pinned
  *   [C2] the three cards are the same height
  *   [C3] the three Open buttons end at the same height, at the bottom of each card (within 1px)
  *   [C4] the chip rows sit at the same height on all three cards, right above the Open button
@@ -23,7 +23,7 @@ const mutate = (file, body) => {
     return body;
 };
 const HTML = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
-check('C1 plan_autopilot.js 2.8 is pinned', HTML.indexOf('plan_autopilot.js?v=2.8"') > 0);
+check('C1 plan_autopilot.js 2.9 is pinned', HTML.indexOf('plan_autopilot.js?v=2.9"') > 0);
 
 (async function main() {
     let pw = null;
