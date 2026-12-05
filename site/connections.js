@@ -1,5 +1,7 @@
 // ============================================================================
-// connections.js, v1.4, 28 Nov 2026 (v1.4: warnings, a History entry's items and the not-sent list fold behind their count
+// connections.js, v1.5, 4 Dec 2026 (v1.5, Waqas: "why does this look like this?": a card that is also a row (the History
+// filters, the Incoming changes Show bar) is a row; the card's own top-to-bottom stacking won over the row, so those bars
+// came out as a centered column with the search box stretched into a tall gap. v1.4: warnings, a History entry's items and the not-sent list fold behind their count
 // and page inside, never "and N more". v1.3: the MCP server among the tools, and a read-only tool says so on its card. v1.2: tools can be added while the app runs, a tool is told what an engineer decided on its
 // lines, and a module can add a card to the Connections page: the Safety Lab API, api_connect.js). v1.1, 28 Oct 2026 (a change the
 // person made a moment ago is collected as theirs before the framework writes): Safety Lab Connections.
@@ -799,7 +801,7 @@
             '.cx-body{display:flex;flex-direction:column;gap:14px;max-width:1320px}',
             '.cx-head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}.cx-head h3{margin:0}.cx-head p{margin:4px 0 0;color:var(--color-text-secondary,#4a4f57);max-width:820px;font-size:13px}',
             '.cx-card{background:var(--color-surface,#fff);border:1px solid var(--color-border,#c9ced6);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}',
-            '.cx-card h4{margin:0;font-size:16px}.cx-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.cx-gap{gap:8px}.cx-right{margin-left:auto}.cx-grow{flex:1 1 260px}',
+            '.cx-card h4{margin:0;font-size:16px}.cx-row{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}.cx-row>.cx-lab{flex:0 0 auto}.cx-row>.cx-grow{flex:1 1 260px}.cx-gap{gap:8px}.cx-right{margin-left:auto}.cx-grow{flex:1 1 260px}',
             '.cx-dim{color:var(--color-text-secondary,#4a4f57);font-size:12.5px}.cx-nowrap{white-space:nowrap}',
             '.cx-pill{font-size:11px;font-weight:700;border-radius:10px;padding:2px 8px;white-space:nowrap;background:#ededea;color:#4a4f57}',
             '.cx-pill.ok{background:#e6f2e8;color:#1f5e2a}.cx-pill.wait{background:#fbf0dd;color:#7a4700}.cx-pill.red{background:#fbe6e4;color:#a3211a}.cx-pill.tool{background:#e8f0fb;color:#1a4fa8}',

@@ -500,7 +500,7 @@ function relay() {
   }
   check('the page can save it (secret_store.js) and the relay reads "<tool>_token"', /mcp_token: 1/.test(read('site/secret_store.js')) && /readUserSecret\(env, caller\.userId, tool \+ "_token"\)/.test(read(PX)));
   const idx = read('site/index.html');
-  check('index.html loads this build of the engine, the Connections page and the secret store', /alm_engine\.js\?v=1\.3"/.test(idx) && /connections\.js\?v=1\.4"/.test(idx) && /secret_store\.js\?v=1\.3"/.test(idx), (idx.match(/(alm_engine|connections|secret_store)\.js\?v=[0-9.]+/g) || []).join(' '));
+  check('index.html loads this build of the engine, the Connections page and the secret store', /alm_engine\.js\?v=1\.3"/.test(idx) && /connections\.js\?v=1\.5"/.test(idx) && /secret_store\.js\?v=1\.3"/.test(idx), (idx.match(/(alm_engine|connections|secret_store)\.js\?v=[0-9.]+/g) || []).join(' '));
   check('the Connections page lists the MCP server among the tools, read only', /\{ id: 'mcp', label: 'MCP server', how: 'Model Context Protocol, read only' \}/.test(read('site/connections.js')));
 
   console.log('\n[E] the real app');
