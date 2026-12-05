@@ -82,7 +82,7 @@ if (d) {
   // Depth: these are the numbers that make it a worked example rather than a stub.
   // 23 Nov 2026: the full-scale aircraft (Waqas: "please expand the size of the demo")
   check('36 aircraft sub-functions', n(d.acFunctionsData) === 36, String(n(d.acFunctionsData)));
-  check('60 aircraft failure conditions', n(d.acFhaData) === 60, String(n(d.acFhaData)));
+  check('60 aircraft failure conditions', new Set((d.acFhaData || []).map(r => r.fcId)).size === 60, String(new Set((d.acFhaData || []).map(r => r.fcId)).size));   // 4 Dec 2026: counted by condition; evaluating every phase added rows (a condition can have several), not conditions
   check('twenty-four systems, the redundant installations modelled as their units on top', n(d.systemsData.filter(x => !/^sys-(prp|hyd-)[0-9a-c]$/.test(x.id))) === 24, String(n(d.systemsData)));
   // §7.3, again: these were `=== 14` and `=== 18` and broke the moment the
   // propulsion and hydraulic units were modelled and the mirrors landed. Assert

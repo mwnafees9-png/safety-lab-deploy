@@ -4032,12 +4032,12 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="numbering.js?v=1.0.2" defer></script>
     <!-- demo_showcase.js (~88KB) is lazy-loaded on demand by loadSampleProject() in data_ops_modules.js
          so it stays off the critical path for real users. It self-installs (SL_SHOWCASE) on execution. -->
-    <script>window.SL_SHOWCASE_SRC = 'demo_showcase.js?v=65.43';</script>
-    <script>window.SL_SHOWCASE_SORA_SRC = 'demo_showcase_sora.js?v=3';</script>
-    <script>window.SL_SHOWCASE_KESTREL25_SRC = 'demo_showcase_kestrel25.js?v=2';</script>
-    <script>window.SL_SHOWCASE_HL1_SRC = 'demo_showcase_hl1.js?v=8';</script>
-    <script>window.SL_SHOWCASE_HALCYON_SRC = 'demo_showcase_halcyon.js?v=7';</script>
-    <script>window.SL_SHOWCASE_VAYU_SRC = 'demo_showcase_vayu.js?v=2';</script>
+    <script>window.SL_SHOWCASE_SRC = 'demo_showcase.js?v=65.44';</script>
+    <script>window.SL_SHOWCASE_SORA_SRC = 'demo_showcase_sora.js?v=4';</script>
+    <script>window.SL_SHOWCASE_KESTREL25_SRC = 'demo_showcase_kestrel25.js?v=3';</script>
+    <script>window.SL_SHOWCASE_HL1_SRC = 'demo_showcase_hl1.js?v=9';</script>
+    <script>window.SL_SHOWCASE_HALCYON_SRC = 'demo_showcase_halcyon.js?v=8';</script>
+    <script>window.SL_SHOWCASE_VAYU_SRC = 'demo_showcase_vayu.js?v=3';</script>
     <!-- Stage 2 (9 Sep 2026): live CRDT co-editing is the source of truth on open;
          the whole-document snapshot becomes a periodic backup. Self-healing reconcile
          (a stale copy can never overwrite good data) — see crdt_sync.js authOn(). -->
@@ -4071,7 +4071,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="table_find.js?v=1.0" defer></script>
     <script src="paginate.js?v=1.5" defer></script>
     <!-- 14 Nov 2026: every list folds shut behind its title and count, and every row of tabs or filter chips inside a page is one drop-down (SLFold, SLMenus). -->
-    <script src="fold.js?v=1.0" defer></script>
+    <script src="fold.js?v=1.1" defer></script>
     <script src="fta_engine.js?v=1.14" defer></script>
     <!-- 13 Oct 2026 (math audit F1/F8): SLTopBasis: one exact top-event number and one per-flight-hour time basis for every pass/fail screen. -->
     <script src="top_basis.js?v=1.0" defer></script>
@@ -4476,7 +4476,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="zsa_autopilot.js?v=1.12" defer></script>
     <script src="pra_autopilot.js?v=2.12" defer></script>
     <!-- 6 Nov 2026: the HF Autopilot (SLHfAuto): the human factors work through the design cycle, one plain question at a time, written into the HF tables -->
-    <script src="hf_autopilot.js?v=2.3" defer></script>
+    <script src="hf_autopilot.js?v=2.4" defer></script>
     <!-- 6 Nov 2026: the Plan Autopilot. After autopilot_ui.js (the shared look), objectives_matrix.js (the objectives) and program_plan.js (the lanes). -->
     <script src="plan_autopilot.js?v=3.3" defer></script>
     <!-- 18 Oct 2026: the live state of every generated requirement, written beside the project for Sys Lab (requirement-states.json). -->
@@ -4569,7 +4569,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- Combined & conditioned FCs — M6 (A.8.3-5). Born-modular: combined-FC rows,
          operational/environmental tags, coupling-derived candidates, INV-29/30. -->
     <script src="fc_variants.js?v=2.2" defer></script>
-    <script src="fha_phase_cover.js?v=1.0" defer></script>
+    <script src="fha_phase_cover.js?v=1.1" defer></script>
     <script src="fc_tree_flow.js?v=1.05" defer></script>
     <!-- 24 Oct 2026: fc_auto_trees.js (SLFcTrees): every Major-or-worse failure condition the 1309 chart sends to a quantitative analysis (or whose chart is not answered) gets its PASA or PSSA tree, its top event filled in; a system tree takes the stricter of the aircraft allocation and its class target. After fc_tree_flow.js. -->
     <script src="fc_auto_trees.js?v=2.2" defer></script>

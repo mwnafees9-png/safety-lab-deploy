@@ -69,7 +69,7 @@ if (d) {
     d.projectConfig.regulation === 'part-23', d.projectConfig.regulation);
   // Depth — never SHRINK below what has been demonstrated.
   check('at least twenty aircraft sub-functions', n(d.acFunctionsData) >= 20, String(n(d.acFunctionsData)));
-  check('thirty aircraft failure conditions', n(d.acFhaData) === 30, String(n(d.acFhaData)));
+  check('thirty aircraft failure conditions', new Set((d.acFhaData || []).map(r => r.fcId)).size === 30, String(new Set((d.acFhaData || []).map(r => r.fcId)).size));   // 4 Dec 2026: counted by condition; evaluating every phase added rows, not conditions
   check('at least fourteen systems, and never fewer', n(d.systemsData) >= 14, String(n(d.systemsData)));
   check('at least eighteen fault trees, and never fewer', n(d.ftaPages) >= 18, String(n(d.ftaPages)));
   check('every allocation tree has exactly one verification mirror',

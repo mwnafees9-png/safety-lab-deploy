@@ -7,6 +7,113 @@
 (function () {
     'use strict';
 
+    // Every failure condition, every phase (4 Dec 2026). See evaluateEveryPhase below.
+    const HOVER = 'Vertical takeoff, Approach and hover, Vertical landing';
+    const PHASE_EVAL = {
+        ac: {
+            'FC-01': [[HOVER, 'In hover pitch is controlled by differential lift-rotor thrust (FC-07); the wing-borne pitch surfaces have no authority at hover speed.']],
+            'FC-02': [{ p: 'Transition to hover', sev: 'Hazardous', ac: 'Erroneous pitch command while decelerating from wing-borne flight; attitude excursion at low height.', crew: 'Workload very high.', pax: 'Serious injuries possible.' },
+                      [HOVER, 'In hover the pitch command goes to the lift rotors; an erroneous attitude command there is a loss of attitude control in hover, FC-07.']],
+            'FC-03': [{ p: 'Transition to cruise, Transition to hover', sev: 'Hazardous', ac: 'Through the transitions the lift rotors still give roll authority; the transition is completed or reversed on rotor control.', crew: 'Workload very high.', pax: 'Serious injuries possible.' },
+                      [HOVER, 'In hover roll is controlled by differential lift-rotor thrust (FC-07).']],
+            'FC-04': [{ p: 'Transition to cruise, Transition to hover', sev: 'Major', ac: 'Through the transitions the lift rotors give yaw authority by differential torque.', crew: 'Workload raised.', pax: 'Discomfort.' },
+                      [HOVER, 'In hover yaw is controlled by differential lift-rotor torque (FC-07).']],
+            'FC-05': [{ p: 'Transition to cruise, Transition to hover', sev: 'Catastrophic', ac: 'Below wing-borne speed the lift rotors still carry part of the weight; without control the aircraft cannot hold height or attitude.', crew: 'No recovery available.', pax: 'Fatalities.' },
+                      ['Cruise', 'In wing-borne cruise the lift rotors are stopped and locked and the wing carries the aircraft.']],
+            'FC-06': [{ p: 'Vertical takeoff, Transition to cruise, Transition to hover', sev: 'Catastrophic', ac: 'An erroneous collective command while the lift rotors carry the weight, close to the ground.', crew: 'No recovery available.', pax: 'Fatalities.' },
+                      ['Cruise', 'In wing-borne cruise the lift rotors are stopped and locked; there is no collective command.']],
+            'FC-07': [{ p: 'Transition to cruise, Transition to hover', sev: 'Catastrophic', ac: 'Below wing-borne speed the attitude is held by the lift rotors; without it the aircraft departs from controlled flight.', crew: 'No recovery available.', pax: 'Fatalities.' },
+                      ['Cruise', 'In wing-borne cruise the attitude is held by the flight-control surfaces (FC-01, FC-03, FC-04), not by the lift rotors.']],
+            'FC-09': [['Vertical takeoff, Cruise, Approach and hover, Vertical landing', 'The condition is a transition, which happens only in the two transition phases.']],
+            'FC-10': [['Vertical takeoff, Cruise, Approach and hover, Vertical landing', 'The condition is a departure from the transition corridor, which exists only in the two transition phases.']],
+            'FC-11': [{ p: 'Transition to cruise, Transition to hover', sev: 'Hazardous', ac: 'Partly wing-borne: the transition is continued to wing-borne flight, or the aircraft descends to a landing on the remaining rotors.', crew: 'Workload very high.', pax: 'Serious injuries possible.' },
+                      ['Cruise', 'In wing-borne cruise the lift rotors are stopped and locked; their thrust is not used.']],
+            'FC-12': [{ p: 'Vertical takeoff, Vertical landing', sev: 'Hazardous', ac: 'Uncommanded thrust on one rotor close to the ground; an attitude upset the control laws must counter.', crew: 'Workload very high.', pax: 'Serious injuries possible.' },
+                      { p: 'Transition to cruise, Transition to hover', sev: 'Major', ac: 'The wing carries part of the weight; the control laws counter the upset.', crew: 'Workload raised.', pax: 'Discomfort.' },
+                      ['Cruise', 'In wing-borne cruise the lift rotors are stopped and locked and their controllers are de-energized.']],
+            'FC-15': [['Transition to cruise', 'Early in the flight most of the charge is still there; the shortfall shows at the end of the flight.'],
+                      { p: 'Transition to hover, Approach and hover, Vertical landing', sev: 'Catastrophic', ac: 'The energy runs out in the final transition and hover, the highest-power phases, at the end of the flight.', crew: 'No reserve to divert or hold.', pax: 'Fatalities.' }],
+            'FC-16': [['Vertical takeoff, Transition to cruise', 'The wrong reading is accepted before and just after departure, but its effect, running out of energy, comes at the end of the flight.'],
+                      { p: 'Transition to hover, Vertical landing', sev: 'Catastrophic', ac: 'The energy runs out in the final transition or the vertical landing, believed to be in reserve.', crew: 'No warning of the shortfall.', pax: 'Fatalities.' }],
+            'FC-17': [{ p: 'Transition to cruise, Transition to hover', sev: 'Hazardous', ac: 'Partly wing-borne: the transition is continued to wing-borne flight, or the aircraft descends on the remaining rotors.', crew: 'Workload very high.', pax: 'Serious injuries possible.' },
+                      ['Cruise', 'In wing-borne cruise the lift rotors are stopped and their controllers are not in use.']],
+            'FC-18': [{ p: 'Vertical takeoff, Vertical landing', sev: 'Hazardous', ac: 'Uncommanded torque on one rotor close to the ground; an attitude upset the control laws must counter.', crew: 'Workload very high.', pax: 'Serious injuries possible.' },
+                      { p: 'Transition to cruise, Transition to hover', sev: 'Major', ac: 'The wing carries part of the weight; the control laws counter the upset.', crew: 'Workload raised.', pax: 'Discomfort.' },
+                      ['Cruise', 'In wing-borne cruise the lift rotors are stopped and locked and their controllers are de-energized.']],
+            'FC-24': [['Vertical takeoff, Transition to cruise', 'Early in the flight the battery and motors start cool; the loss is annunciated and the aircraft returns to land well before a temperature limit.'],
+                      { p: 'Transition to hover, Vertical landing', sev: 'Catastrophic', ac: 'Cooling lost at the end of the flight, when the battery and motors are hottest and the power demand highest.', crew: 'Power limited at low height.', pax: 'Fatalities.' }],
+            'FC-25': [['Vertical takeoff', 'Before take-off the aircraft stands on the pad with the brakes set; deceleration and steering matter after a landing.'],
+                      ['Transition to cruise, Cruise, Transition to hover, Approach and hover', 'Airborne the wheel brakes and steering have no part.']],
+            'FC-26': [['Vertical takeoff, Transition to cruise, Cruise, Transition to hover', 'The vertipad guidance is used from the approach and hover on.'],
+                      { p: 'Vertical landing', sev: 'Hazardous', ac: 'The final descent is flown to the wrong spot on a confined pad.', crew: 'No independent cue at low height.', pax: 'Serious injuries possible.' }],
+            'FC-27': [{ p: 'Transition to cruise, Cruise, Transition to hover, Approach and hover', sev: 'Hazardous', ac: 'A forced landing from any phase ends in an impact the occupants survive only if they are restrained.', crew: 'Injury in the impact.', pax: 'Serious injuries.' }],
+            'FC-30': [{ p: 'Transition to hover', sev: 'Hazardous', ac: 'Ice on the rotors and wing as the aircraft slows to hover in icing.', crew: 'Workload very high.', pax: 'Serious injuries possible.' },
+                      ['Vertical takeoff', 'The aircraft does not depart into known icing from the pad, and the rotors and wing are checked clear before take-off.'],
+                      ['Vertical landing', 'The vertical landing is the last seconds after the hover; ice carried to it is in the Approach and hover row.']]
+        },
+        sys: {
+            'FC-DEP03': [{ p: 'Vertical takeoff, Vertical landing', sev: 'Hazardous', ac: 'Uncommanded torque from one rotor drive close to the ground (FC-18 Vertical takeoff, Vertical landing row).', crew: 'Workload very high.', pax: '' },
+                         { p: 'Transition to cruise, Transition to hover', sev: 'Major', ac: 'The wing carries part of the weight; the control laws counter the upset (FC-18 transition row).', crew: 'Workload raised.', pax: '' }],
+            'FC-MCA02': [{ p: 'Vertical takeoff, Vertical landing', sev: 'Hazardous', ac: 'Uncommanded torque from one controller close to the ground (FC-18 Vertical takeoff, Vertical landing row).', crew: 'Workload very high.', pax: '' },
+                         { p: 'Transition to cruise, Transition to hover', sev: 'Major', ac: 'The wing carries part of the weight; the control laws counter the upset (FC-18 transition row).', crew: 'Workload raised.', pax: '' }],
+            'FC-FCS01': [{ p: 'Transition to cruise, Transition to hover', sev: 'Catastrophic', ac: 'The elevator is also used through the transitions; losing it there is the FC-01 transition case.', crew: 'No recovery available.', pax: '' }],
+            'FC-FCS02': [{ p: 'Transition to cruise, Transition to hover', sev: 'Hazardous', ac: 'Roll actuation lost through a transition; the lift rotors still give roll authority (FC-03 transition row).', crew: 'Workload very high.', pax: '' }],
+            'FC-FCS03': [{ p: 'Transition to cruise, Transition to hover', sev: 'Major', ac: 'Yaw actuation lost through a transition; the lift rotors give yaw authority (FC-04 transition row).', crew: 'Workload raised.', pax: '' }],
+            'FC-AVI04': [{ p: 'Vertical landing', sev: 'Hazardous', ac: 'The final descent is flown to the wrong spot on the pad (FC-26 Vertical landing row).', crew: 'No independent cue at low height.', pax: '' }],
+            'FC-THM01': [{ p: 'Transition to hover, Vertical landing', sev: 'Catastrophic', ac: 'Cooling lost at the end of the flight, when the battery and motors are hottest (FC-24 row).', crew: 'Power limited at low height.', pax: '' }],
+            'FC-LDG02': [['Vertical takeoff', 'The condition is a hard vertical landing; at take-off the rotors lift the weight off the gear.'],
+                         ['Transition to cruise, Cruise, Transition to hover, Approach and hover', 'Airborne the gear carries no load.']],
+            'FC-OCC01': [{ p: 'Transition to cruise, Cruise, Transition to hover, Approach and hover', sev: 'Hazardous', ac: 'A forced landing from any phase ends in an impact the occupants survive only if restrained (FC-27 row).', crew: 'Injury in the impact.', pax: '' }],
+            'FC-IPS01': [{ p: 'Transition to cruise, Transition to hover', sev: 'Hazardous', ac: 'The lift rotors turn through both transitions; ice on them there unbalances the lift (FC-30 rows).', crew: 'Workload very high.', pax: '' }]
+        }
+    };
+
+    // 4 Dec 2026 (Waqas: "we should be evaluating for every phase not highlighting what we didnt assess"): every failure
+    // condition in this demo is evaluated in every phase of its mission profile. Each phase is on one of the condition's
+    // rows, or recorded as not applying with the reason (phaseNA on its first row, shown at the top of its Comments cell).
+    // PHASE_EVAL holds those calls: ['Phases', 'reason'] for phases that do not apply, { p, sev, ac, crew, pax } for a row
+    // the phases need. A system condition takes the not-applying phases of the aircraft condition it leads to (its acTrace,
+    // or PHASE_EVAL.trace where the demo's system rows carry no trace), with that condition's reason, unless PHASE_EVAL
+    // says otherwise for it. A call that names a phase already covered, or a
+    // condition that is not in the FHA, stops the build: the demo tests build every demo.
+    function evaluateEveryPhase(P, T, by, at) {
+        const key = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]+/g, '');
+        const prof = (P.flightPhasesData || []).map(p => String((p && p.phase) || '').trim()).filter(x => x && !/^all phases$/i.test(x));
+        const phases = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const q = prof.find(y => key(y) === key(x)); if (!q) throw new Error('PHASE_EVAL: "' + x + '" is not a phase of this mission profile'); return q; });
+        const condOf = r => String((r && (r.sourceCondId || r.srcCondId || r.fcId)) || '').trim();
+        const allRows = (P.acFhaData || []).concat(...(P.systemsData || []).map(s => s.fha || []));
+        let nid = Math.max(Number(P.internalIdCounter) || 0, ...allRows.map(r => Number(r && r.internalId) || 0)) + 1;
+        const covered = (rows, c) => { const s = new Set(); rows.forEach(r => { if (!r || r.obsolete || condOf(r) !== c) return; String(r.phases || '').split(',').map(x => x.trim()).filter(Boolean).forEach(p => { if (/^all phases$/i.test(p)) prof.forEach(q => s.add(key(q))); else s.add(key(p)); }); (r.phaseNA || []).forEach(x => s.add(key(x.phase))); }); return s; };
+        const headOf = (rows, c) => rows.find(r => r && !r.obsolete && condOf(r) === c);
+        const na = (rows, head, ph, why) => { if (covered(rows, condOf(head)).has(key(ph))) throw new Error('PHASE_EVAL: ' + condOf(head) + ' already covers ' + ph); (head.phaseNA = head.phaseNA || []).push({ phase: ph, reason: why, by: by, at: at }); };
+        const used = new Set();
+        const apply = (rows, E, some) => Object.keys(E || {}).forEach(c => {
+            const head = headOf(rows, c); if (!head) { if (some) return; throw new Error('PHASE_EVAL names ' + c + ', which is not in the aircraft FHA'); }
+            used.add(c);
+            E[c].forEach(it => {
+                if (Array.isArray(it)) { phases(it[0]).forEach(ph => na(rows, head, ph, it[1])); return; }
+                const ps = phases(it.p), have = covered(rows, c); ps.forEach(ph => { if (have.has(key(ph))) throw new Error('PHASE_EVAL: ' + c + ' already covers ' + ph); });
+                const row = Object.assign({}, head, { internalId: nid++, phases: ps.join(', '), severity: it.sev, effAc: it.ac, effCrew: it.crew || '', effPax: it.pax || '', comments: '', assumptionIds: (head.assumptionIds || []).slice() });
+                delete row.phaseNA; delete row.severityRationale; delete row.reqSource;
+                let last = -1; rows.forEach((r, i) => { if (r && condOf(r) === c) last = i; }); rows.splice(last + 1, 0, row);
+            });
+        });
+        apply(P.acFhaData, T.ac);
+        const acById = new Map((P.acFhaData || []).map(r => [String(r.internalId), r]));
+        (P.systemsData || []).forEach(s => {
+            const rows = s.fha || []; apply(rows, T.sys, true);
+            [...new Set(rows.filter(r => r && !r.obsolete).map(condOf))].forEach(c => {
+                const head = headOf(rows, c), have = covered(rows, c);
+                const tr = [].concat(head.acTrace != null ? head.acTrace : [], head.acTraces || []).map(x => acById.get(String(x))).filter(Boolean)[0];
+                const acHead = (T.trace && T.trace[c]) ? headOf(P.acFhaData, T.trace[c]) : (tr && headOf(P.acFhaData, condOf(tr))); if (!acHead) return;
+                (acHead.phaseNA || []).forEach(x => { if (!have.has(key(x.phase))) na(rows, head, x.phase, 'As ' + condOf(acHead) + ', the aircraft failure condition it leads to: ' + x.reason); });
+            });
+        });
+        Object.keys(T.sys || {}).forEach(c => { if (!used.has(c)) throw new Error('PHASE_EVAL names ' + c + ', which is in no system FHA'); });
+        P.internalIdCounter = nid + 1;
+        return P;
+    }
+
     function build() {
         let _nid = 7000;
         const id = () => _nid++;
@@ -1142,7 +1249,7 @@
             by: 'Safety Lab Aero', at: NOW
         }];
 
-        return {
+        return evaluateEveryPhase({
             projectName: 'Vayu V-1 · eVTOL Air Taxi',
             acFunctionsData, acFcimData, acExtractedFCs: [],
             acFhaData, acReqData, acAssumptionsData, acAsmCounter: acAssumptionsData.length + 1,
@@ -1156,7 +1263,7 @@
             ftaConfig: { mode: 'top-down', apportion: 'equal', targetP: 1e-9, linkedFhaId: '', exposureTime: 0.67, exposureSource: 'manual' },
             projectConfig,
             reviewApprovalsData, reviewCommentsData, reviewCounter: _cmt + 1,
-        };
+        }, PHASE_EVAL, 'Safety Lab Aero', NOW);
     }
 
     function postLoad() {

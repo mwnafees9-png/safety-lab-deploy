@@ -19,7 +19,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '1.0';
+    var VERSION = '1.1';   // 1.1 4 Dec 2026: a row thrown away takes its menu with it (the menus no longer pile up)
     var PAGE = 50;
     var _open = {};          // key -> true while open (this page visit only)
     var _lists = {};         // key -> { items, row, cols, page, pageSize }
@@ -172,6 +172,7 @@
         return groups.filter(function (g) { return g.parts.some(function (p) { return p.items.length; }); });
     }
     function menuize(row) {
+        if (row && !row.isConnected && row.__slPm) { if (row.__slPm.parentNode) row.__slPm.parentNode.removeChild(row.__slPm); row.__slPm = null; }
         if (!row || !row.isConnected || !row.parentNode || row.closest(SKIP)) return;
         var old = row.__slPm; if (old && old.parentNode) old.parentNode.removeChild(old); row.__slPm = null;
         row.classList.remove('sl-pm-src'); row.classList.remove('sl-pm-switch');
@@ -211,6 +212,15 @@
         var r = n.closest ? n.closest(ROWS) : null; if (r) { _queue(r); return; }
         if (n.querySelectorAll) Array.prototype.forEach.call(n.querySelectorAll(ROWS), _queue);
     }
+    // 1.1 (4 Dec 2026, Waqas: "why are there so many of these dropdowns"): a row a page throws away takes its menu with
+    // it. The menu sits beside the row, not inside it, so a page that redrew a row (the bar above the fault trees, on every
+    // visit) left the old menu behind and the menus piled up, one more per visit.
+    function _drop(n) {
+        if (!n || n.nodeType !== 1) return;
+        var rows = (n.matches && n.matches(ROWS)) ? [n] : [];
+        if (n.querySelectorAll) rows = rows.concat(Array.prototype.slice.call(n.querySelectorAll(ROWS)));
+        rows.forEach(function (row) { if (row.isConnected) return; var b = row.__slPm; if (b && b.parentNode) b.parentNode.removeChild(b); row.__slPm = null; });
+    }
     function _wireMenus() {
         if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || root.__slMenusWired) return;
         root.__slMenusWired = true;
@@ -222,6 +232,7 @@
                 var t = m.target; if (!t || t.nodeType !== 1 || (t.closest && t.closest('.sl-pm'))) return;
                 if (m.type === 'attributes') { if (t.matches && t.matches(ROWS)) return; var r = t.closest(ROWS); if (r) _queue(r); return; }
                 var r2 = t.closest ? t.closest(ROWS) : null; if (r2) _queue(r2);
+                Array.prototype.forEach.call(m.removedNodes, _drop);
                 Array.prototype.forEach.call(m.addedNodes, _scan);
             }); })
                 .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected', 'aria-pressed'] });

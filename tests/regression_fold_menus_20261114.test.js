@@ -64,7 +64,7 @@ function load() { const G = {}; vm.runInNewContext(SRC, { globalThis: G, Math, N
 }
 // ---- D
 {
-    const iP = IDX.indexOf('<script src="paginate.js?v='), iF = IDX.indexOf('<script src="fold.js?v=1.0" defer></script>');
+    const iP = IDX.indexOf('<script src="paginate.js?v='), iF = IDX.indexOf('<script src="fold.js?v=1.1" defer></script>');
     check('D1 fold.js 1.0 loads once, right after paginate.js', iF > iP && IDX.slice(iP, iF).split('<script').length === 2 && (IDX.match(/fold\.js\?v=/g) || []).length === 1);
     check('D2 no em dash, no eval', !SRC.includes(EM) && !/\beval\(|new Function\(/.test(SRC));
     check('D3 the rows made drop-downs, and the navigation left alone', /\.prove-tabbar/.test(SRC) && /#sl-areabar/.test(SRC) && /items\.length <= 3/.test(SRC));

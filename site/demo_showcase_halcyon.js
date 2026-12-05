@@ -41,6 +41,172 @@
 (function () {
     'use strict';
 
+    // Every failure condition, every phase (4 Dec 2026). See evaluateEveryPhase below.
+    const NOT_RUNNING = 'The propulsion units are started for the water taxi; moored or parked they are off.';
+    const PHASE_EVAL = {
+        ac: {
+            'SF-01-TL': [['Standing', NOT_RUNNING],
+                         { p: 'Water taxi', sev: 'Major', ac: 'Adrift on the water with no propulsion; drift toward moored craft or the shore.', crew: 'Anchor deployed, tow called.', pax: 'Delay; possible minor injuries if the hull strikes something.' },
+                         ['Rejected Takeoff', 'In a rejected take-off the thrust is already brought to idle to stop; losing it does not change the stop.'],
+                         { p: 'Go-around', sev: 'Catastrophic', ac: 'All thrust lost in the go-around at low height and low speed; forced alighting or landing straight ahead.', crew: 'No recovery to a climb.', pax: 'Fatalities possible.' }],
+            'SF-01-TL2': [['Standing', NOT_RUNNING],
+                          ['Water taxi', 'On the water the crew sees at once that the aircraft has stopped moving; the loss is the detected case, SF-01-TL.'],
+                          ['Cruise, Descent', 'Away from the ground the loss shows within seconds on the power and speed indications and becomes the detected case, SF-01-TL.'],
+                          ['Approach', 'Power is low on the approach; an undetected loss matters when power is next called for, in the go-around (Go-around row).'],
+                          ['Landing', 'In the landing the power is at idle and the aircraft is committed to alight or land.'],
+                          ['Rejected Takeoff', 'In a rejected take-off the thrust is already brought to idle to stop.'],
+                          { p: 'Go-around', sev: 'Catastrophic', ac: 'The go-around is begun on thrust that is not there; the aircraft settles before the crew sees why.', crew: 'Late recognition at low height.', pax: 'Fatalities possible.' }],
+            'SF-01-PL': [['Standing', NOT_RUNNING],
+                         { p: 'Water taxi', sev: 'Minor', ac: 'Reduced thrust on the water; slow taxi with the aircraft yawing toward the weaker side.', crew: 'Water rudder and differential power.', pax: 'Delay.' },
+                         { p: 'Cruise, Descent', sev: 'Major', ac: 'Continued flight on reduced power to the nearest suitable water or strip.', crew: 'Diversion; workload raised.', pax: 'Discomfort.' },
+                         ['Rejected Takeoff', 'In a rejected take-off the thrust is already brought to idle to stop.'],
+                         { p: 'Go-around', sev: 'Hazardous', ac: 'Go-around climb gradient not assured on reduced thrust at maximum weight.', crew: 'Workload very high.', pax: 'Serious injuries possible.' }],
+            'SF-01-M': [['Standing', NOT_RUNNING],
+                        { p: 'Water taxi', sev: 'Major', ac: 'Uncommanded thrust rise on the water, where there are no brakes; the aircraft surges toward moored craft or the shore.', crew: 'Power off on the affected unit; water rudder.', pax: 'Minor injuries possible.' },
+                        { p: 'Rejected Takeoff', sev: 'Hazardous', ac: 'Thrust rises on one side while stopping; directional excursion and a longer stop.', crew: 'Power off on the affected unit.', pax: 'Serious injuries possible.' },
+                        { p: 'Go-around', sev: 'Hazardous', ac: 'Thrust on one side does not follow the go-around command; asymmetry at low speed.', crew: 'Workload very high.', pax: 'Serious injuries possible.' }],
+            'SF-02-TL': [['Standing', NOT_RUNNING],
+                         { p: 'Water taxi', sev: 'Major', ac: 'No energy to the propulsion units; adrift on the water.', crew: 'Anchor deployed, tow called.', pax: 'Delay.' },
+                         ['Rejected Takeoff', 'In a rejected take-off the thrust is already brought to idle to stop.'],
+                         { p: 'Go-around', sev: 'Catastrophic', ac: 'No energy to the propulsion units in the go-around; forced alighting or landing straight ahead.', crew: 'No recovery to a climb.', pax: 'Fatalities possible.' }],
+            'SF-02-PL': [['Standing', NOT_RUNNING],
+                         { p: 'Water taxi', sev: 'Minor', ac: 'Reduced energy on the water; slow taxi back.', crew: 'Return to the mooring.', pax: 'Delay.' },
+                         ['Rejected Takeoff', 'In a rejected take-off the thrust is already brought to idle to stop.'],
+                         { p: 'Go-around', sev: 'Major', ac: 'Go-around on reduced power; the climb is shallower but the remaining source supports it.', crew: 'Workload raised.', pax: 'Discomfort.' }],
+            'SF-02-M2': [{ p: 'Standing, Water taxi', sev: 'Major', ac: 'The energy store runs outside its limits with no warning on the ground or water; a thermal event is possible with the occupants able to leave.', crew: 'Late recognition.', pax: 'Minor injuries possible during an evacuation.' },
+                         { p: 'Rejected Takeoff', sev: 'Major', ac: 'The store outside its limits during the stop; the aircraft is on the surface and the occupants can leave.', crew: 'Late recognition.', pax: 'Minor injuries possible during an evacuation.' },
+                         { p: 'Go-around', sev: 'Hazardous', ac: 'The store outside its limits when the go-around calls for full power; power may be cut back.', crew: 'Workload very high.', pax: 'Serious injuries possible.' }],
+            'SF-03-TL': [['Standing, Water taxi', 'On the surface the hull carries the aircraft; the flight-path controls have no part until lift-off, and directional control on the water is SF-07-TL.'],
+                         ['Rejected Takeoff', 'In a rejected take-off the aircraft stays on the surface; the flight-path controls have no part.'],
+                         { p: 'Go-around', sev: 'Catastrophic', ac: 'Flight-path control lost in the go-around at low height.', crew: 'No recovery available.', pax: 'Fatalities.' }],
+            'SF-03-PL': [['Standing, Water taxi', 'On the surface the hull carries the aircraft; the flight-path controls have no part until lift-off.'],
+                         ['Rejected Takeoff', 'In a rejected take-off the aircraft stays on the surface; the flight-path controls have no part.'],
+                         { p: 'Go-around', sev: 'Hazardous', ac: 'Reduced flight-path control in the go-around at low height.', crew: 'Workload very high.', pax: 'Serious injuries possible.' }],
+            'SF-03-M2': [['Standing, Water taxi', 'On the surface the hull carries the aircraft; a control response has no effect before lift-off.'],
+                         ['Rejected Takeoff', 'In a rejected take-off the aircraft stays on the surface; a control response has no effect.'],
+                         { p: 'Go-around', sev: 'Catastrophic', ac: 'Erroneous control response in the go-around at low height, with no cue that it is wrong.', crew: 'No recovery available.', pax: 'Fatalities.' }],
+            'SF-04-TL': [['Standing', 'Moored or parked, nothing is being controlled; the loss is found before departure and the aircraft does not leave.'],
+                         { p: 'Water taxi', sev: 'Major', ac: 'Electric propulsion, displays and controls lost on the water; adrift.', crew: 'Anchor deployed, tow called.', pax: 'Delay.' },
+                         { p: 'Rejected Takeoff', sev: 'Major', ac: 'Displays and electric propulsion lost during the stop; water drag or wheel braking stops the aircraft.', crew: 'Stop with what remains.', pax: 'Discomfort.' },
+                         { p: 'Go-around', sev: 'Catastrophic', ac: 'All electrical power lost in the go-around: no propulsion, no displays, at low height.', crew: 'No recovery to a climb.', pax: 'Fatalities.' }],
+            'SF-04-PL': [['Standing', 'Moored or parked, nothing is being controlled; the loss is found before departure.'],
+                         { p: 'Water taxi', sev: 'Minor', ac: 'One channel lost on the water; the other carries the load for the taxi back.', crew: 'Return to the mooring.', pax: 'Delay.' },
+                         ['Rejected Takeoff', 'In a rejected take-off the remaining channel carries everything the stop needs.'],
+                         { p: 'Go-around', sev: 'Major', ac: 'One channel lost in the go-around; the other carries the load.', crew: 'Workload raised.', pax: 'Discomfort.' }],
+            'SF-05-M2': [['Standing, Water taxi', 'On the surface the aircraft is not controlled by attitude or air data; they are cross-checked at the start of the take-off, which the Takeoff row covers.'],
+                         ['Rejected Takeoff', 'The decision to reject is made in the take-off, which the Takeoff row covers; once stopping, the information is not used.'],
+                         { p: 'Go-around', sev: 'Catastrophic', ac: 'Erroneous attitude or air data presented as valid in the go-around at low height.', crew: 'Crew acts on false data.', pax: 'Fatalities.' }],
+            'SF-05-TL': [['Standing, Water taxi', 'On the surface the displays are not needed to control the aircraft; the loss is found before take-off and the aircraft does not depart.'],
+                         ['Rejected Takeoff', 'Stopping does not need the flight displays.'],
+                         { p: 'Go-around', sev: 'Hazardous', ac: 'All flight-crew information lost in the go-around; standby only.', crew: 'Workload very high.', pax: 'Serious injuries possible.' }],
+            'SF-06-TL': [{ p: 'Standing', sev: 'Major', ac: 'The hull floods at the mooring; the aircraft settles and may sink.', crew: 'Occupants leave onto the dock.', pax: 'No injuries expected; aircraft may be lost.' },
+                         ['Initial Climb, Cruise, Descent, Approach, Go-around', 'Airborne the hull carries no water load; it matters again on the water (Landing row).'],
+                         { p: 'Rejected Takeoff', sev: 'Catastrophic', ac: 'Hull breached at high speed on the water during the stop; rapid flooding.', crew: 'Evacuation onto the water.', pax: 'Fatalities possible.' }],
+            'SF-06-PL': [{ p: 'Standing', sev: 'Minor', ac: 'A slow leak at the mooring; pumped out or hauled out.', crew: 'Bilge pump; maintenance.', pax: 'Delay.' },
+                         ['Initial Climb, Cruise, Descent, Approach, Go-around', 'Airborne the hull carries no water load; it matters again on the water (Landing row).'],
+                         { p: 'Rejected Takeoff', sev: 'Hazardous', ac: 'Hull leaking during a high-speed stop on the water.', crew: 'Return to the shore and evacuate.', pax: 'Serious injuries possible.' }],
+            'SF-07-TL': [['Standing', 'Moored, the aircraft is not moving.'],
+                         ['Initial Climb, Cruise, Descent, Approach, Go-around', 'Airborne the water rudder and differential power on the water have no part.'],
+                         { p: 'Landing', sev: 'Hazardous', ac: 'Directional control lost on the water after alighting; the aircraft swings toward obstacles at speed.', crew: 'Power off.', pax: 'Serious injuries possible.' },
+                         { p: 'Rejected Takeoff', sev: 'Hazardous', ac: 'Directional control lost on the water during a high-speed stop.', crew: 'Power off.', pax: 'Serious injuries possible.' }],
+            'SF-08-PL': [['Standing', 'On land the gear is down and locked with the ground locks fitted; moored, it is retracted.'],
+                         ['Water taxi', 'On the water the gear is retracted.'],
+                         ['Takeoff, Rejected Takeoff', 'The gear is down and locked through a take-off or stop on a strip, and retracted for one on water.'],
+                         ['Initial Climb, Go-around', 'A leg that stays down after retraction has its effect at the next landing (Approach and Landing rows).'],
+                         ['Cruise, Descent', 'In these phases the gear is retracted and carries no load.']],
+            'SF-08-M': [['Standing, Water taxi, Takeoff, Rejected Takeoff', 'The configuration for the surface is set and checked before the take-off roll; a wrong indication matters when the gear is selected for the landing surface (Approach and Landing rows).'],
+                        ['Initial Climb, Go-around', 'After retraction a wrong indication has its effect when the gear is next selected for landing (Approach and Landing rows).'],
+                        ['Cruise, Descent', 'The gear is retracted and its indication is not used.']],
+            'SF-09-TL': [{ p: 'Standing, Water taxi', sev: 'Major', ac: 'A fire or thermal event on the ground or water goes undetected; the occupants can leave once it is seen.', crew: 'Late recognition.', pax: 'Minor injuries possible during an evacuation.' },
+                         ['Rejected Takeoff', 'The stop lasts seconds and ends with the aircraft on the surface, where the Standing and Water taxi row applies.'],
+                         { p: 'Go-around', sev: 'Hazardous', ac: 'A fire goes undetected through the go-around.', crew: 'Late recognition.', pax: 'Serious injuries possible.' }],
+            'SF-10-PL': [['Standing, Water taxi, Takeoff, Initial Climb, Descent, Approach, Landing, Rejected Takeoff, Go-around', 'These phases are short, and on the surface the doors can be opened; the cabin environment matters over the cruise.']]
+        },
+        trace: { 'PRL-FC-01': 'SF-01-PL', 'PRL-FC-02': 'SF-01-M', 'PRR-FC-01': 'SF-01-PL', 'PRR-FC-02': 'SF-01-M', 'EST-FC-01': 'SF-02-PL', 'EST-FC-02': 'SF-02-M2', 'EGN-FC-01': 'SF-02-PL',
+                 'FCA-FC-01': 'SF-03-PL', 'FCA-FC-02': 'SF-03-M2', 'FCB-FC-01': 'SF-03-PL', 'EL1-FC-01': 'SF-04-PL', 'EL2-FC-01': 'SF-04-PL', 'DPP-FC-01': 'SF-05-M2', 'DPS-FC-01': 'SF-05-TL',
+                 'HUF-FC-01': 'SF-06-PL', 'HUA-FC-01': 'SF-06-PL', 'HUA-FC-02': 'SF-07-TL', 'LG-FC-01': 'SF-08-M' },
+        sys: {
+            'PRL-FC-01': [{ p: 'Water taxi', sev: 'Minor', ac: 'Left unit lost on the water; slow taxi on the right unit and the water rudder.', crew: 'Return to the mooring.', pax: '' },
+                          { p: 'Go-around', sev: 'Major', ac: 'Go-around on the right unit alone (SF-01-PL Go-around row, one unit).', crew: 'Asymmetric go-around.', pax: '' }],
+            'PRR-FC-01': [{ p: 'Water taxi', sev: 'Minor', ac: 'Right unit lost on the water; slow taxi on the left unit and the water rudder.', crew: 'Return to the mooring.', pax: '' },
+                          { p: 'Go-around', sev: 'Major', ac: 'Go-around on the left unit alone (SF-01-PL Go-around row, one unit).', crew: 'Asymmetric go-around.', pax: '' }],
+            'PRL-FC-02': [{ p: 'Water taxi', sev: 'Major', ac: 'Left thrust rises uncommanded on the water (SF-01-M Water taxi row).', crew: 'Power off on the left unit.', pax: '' },
+                          { p: 'Rejected Takeoff', sev: 'Hazardous', ac: 'Left thrust rises while stopping (SF-01-M Rejected Takeoff row).', crew: 'Power off on the left unit.', pax: '' },
+                          { p: 'Go-around', sev: 'Hazardous', ac: 'Left thrust does not follow the go-around command (SF-01-M Go-around row).', crew: 'Workload very high.', pax: '' }],
+            'PRR-FC-02': [{ p: 'Water taxi', sev: 'Major', ac: 'Right thrust rises uncommanded on the water (SF-01-M Water taxi row).', crew: 'Power off on the right unit.', pax: '' },
+                          { p: 'Rejected Takeoff', sev: 'Hazardous', ac: 'Right thrust rises while stopping (SF-01-M Rejected Takeoff row).', crew: 'Power off on the right unit.', pax: '' },
+                          { p: 'Go-around', sev: 'Hazardous', ac: 'Right thrust does not follow the go-around command (SF-01-M Go-around row).', crew: 'Workload very high.', pax: '' }],
+            'EST-FC-01': [{ p: 'Water taxi', sev: 'Minor', ac: 'The turbogenerator carries the taxi back on the water.', crew: 'Return to the mooring.', pax: '' },
+                          { p: 'Go-around', sev: 'Major', ac: 'Go-around on turbogenerator power alone (SF-02-PL Go-around row).', crew: 'Workload raised.', pax: '' }],
+            'EGN-FC-01': [{ p: 'Water taxi', sev: 'Negligible', ac: 'The energy store carries the taxi on the water.', crew: 'Noted for maintenance.', pax: '' },
+                          { p: 'Go-around', sev: 'Major', ac: 'Go-around on the energy store alone (SF-02-PL Go-around row).', crew: 'Workload raised.', pax: '' }],
+            'EST-FC-02': [{ p: 'Standing, Water taxi', sev: 'Major', ac: 'The store runs outside its envelope with no warning on the ground or water (SF-02-M2 Standing, Water taxi row).', crew: 'Late recognition.', pax: '' },
+                          { p: 'Rejected Takeoff', sev: 'Major', ac: 'The store outside its envelope during the stop (SF-02-M2 Rejected Takeoff row).', crew: 'Late recognition.', pax: '' },
+                          { p: 'Go-around', sev: 'Hazardous', ac: 'The store outside its envelope when the go-around calls for full power (SF-02-M2 Go-around row).', crew: 'Workload very high.', pax: '' }],
+            'FCA-FC-01': [{ p: 'Go-around', sev: 'Minor', ac: 'Channel B carries the go-around.', crew: 'Noted.', pax: '' }],
+            'FCB-FC-01': [{ p: 'Go-around', sev: 'Minor', ac: 'Channel A carries the go-around.', crew: 'Noted.', pax: '' }],
+            'FCA-FC-02': [{ p: 'Go-around', sev: 'Catastrophic', ac: 'Undetected erroneous channel A response in the go-around (SF-03-M2 Go-around row).', crew: 'No recovery available.', pax: '' }],
+            'EL1-FC-01': [{ p: 'Water taxi', sev: 'Negligible', ac: 'Channel 2 carries the load on the water.', crew: 'Noted for maintenance.', pax: '' },
+                          { p: 'Go-around', sev: 'Minor', ac: 'Channel 2 carries the load in the go-around.', crew: 'Noted.', pax: '' }],
+            'EL2-FC-01': [{ p: 'Water taxi', sev: 'Negligible', ac: 'Channel 1 carries the load on the water.', crew: 'Noted for maintenance.', pax: '' },
+                          { p: 'Go-around', sev: 'Minor', ac: 'Channel 1 carries the load in the go-around.', crew: 'Noted.', pax: '' }],
+            'DPP-FC-01': [{ p: 'Go-around', sev: 'Catastrophic', ac: 'Erroneous attitude or air data presented as valid in the go-around (SF-05-M2 Go-around row).', crew: 'Crew acts on false data.', pax: '' }],
+            'DPS-FC-01': [{ p: 'Go-around', sev: 'Minor', ac: 'The primary display carries the go-around without its standby.', crew: 'Noted.', pax: '' }],
+            'HUF-FC-01': [{ p: 'Standing', sev: 'Minor', ac: 'The forward compartment floods at the mooring; the others keep the aircraft afloat.', crew: 'Pump out or haul out.', pax: '' },
+                          { p: 'Rejected Takeoff', sev: 'Major', ac: 'The forward compartment floods during a high-speed stop on the water; the others keep the aircraft afloat.', crew: 'Return to the shore.', pax: '' }],
+            'HUA-FC-01': [{ p: 'Standing', sev: 'Minor', ac: 'The aft compartment floods at the mooring; the others keep the aircraft afloat.', crew: 'Pump out or haul out.', pax: '' },
+                          { p: 'Rejected Takeoff', sev: 'Major', ac: 'The aft compartment floods during a high-speed stop on the water; the others keep the aircraft afloat.', crew: 'Return to the shore.', pax: '' }],
+            'HUA-FC-02': [{ p: 'Landing', sev: 'Hazardous', ac: 'Water-rudder authority lost after alighting (SF-07-TL Landing row).', crew: 'Power off.', pax: '' },
+                          { p: 'Rejected Takeoff', sev: 'Hazardous', ac: 'Water-rudder authority lost during a high-speed stop (SF-07-TL Rejected Takeoff row).', crew: 'Power off.', pax: '' }]
+        }
+    };
+
+    // 4 Dec 2026 (Waqas: "we should be evaluating for every phase not highlighting what we didnt assess"): every failure
+    // condition in this demo is evaluated in every phase of its mission profile. Each phase is on one of the condition's
+    // rows, or recorded as not applying with the reason (phaseNA on its first row, shown at the top of its Comments cell).
+    // PHASE_EVAL holds those calls: ['Phases', 'reason'] for phases that do not apply, { p, sev, ac, crew, pax } for a row
+    // the phases need. A system condition takes the not-applying phases of the aircraft condition it leads to (its acTrace,
+    // or PHASE_EVAL.trace where the demo's system rows carry no trace), with that condition's reason, unless PHASE_EVAL
+    // says otherwise for it. A call that names a phase already covered, or a
+    // condition that is not in the FHA, stops the build: the demo tests build every demo.
+    function evaluateEveryPhase(P, T, by, at) {
+        const key = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]+/g, '');
+        const prof = (P.flightPhasesData || []).map(p => String((p && p.phase) || '').trim()).filter(x => x && !/^all phases$/i.test(x));
+        const phases = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const q = prof.find(y => key(y) === key(x)); if (!q) throw new Error('PHASE_EVAL: "' + x + '" is not a phase of this mission profile'); return q; });
+        const condOf = r => String((r && (r.sourceCondId || r.srcCondId || r.fcId)) || '').trim();
+        const allRows = (P.acFhaData || []).concat(...(P.systemsData || []).map(s => s.fha || []));
+        let nid = Math.max(Number(P.internalIdCounter) || 0, ...allRows.map(r => Number(r && r.internalId) || 0)) + 1;
+        const covered = (rows, c) => { const s = new Set(); rows.forEach(r => { if (!r || r.obsolete || condOf(r) !== c) return; String(r.phases || '').split(',').map(x => x.trim()).filter(Boolean).forEach(p => { if (/^all phases$/i.test(p)) prof.forEach(q => s.add(key(q))); else s.add(key(p)); }); (r.phaseNA || []).forEach(x => s.add(key(x.phase))); }); return s; };
+        const headOf = (rows, c) => rows.find(r => r && !r.obsolete && condOf(r) === c);
+        const na = (rows, head, ph, why) => { if (covered(rows, condOf(head)).has(key(ph))) throw new Error('PHASE_EVAL: ' + condOf(head) + ' already covers ' + ph); (head.phaseNA = head.phaseNA || []).push({ phase: ph, reason: why, by: by, at: at }); };
+        const used = new Set();
+        const apply = (rows, E, some) => Object.keys(E || {}).forEach(c => {
+            const head = headOf(rows, c); if (!head) { if (some) return; throw new Error('PHASE_EVAL names ' + c + ', which is not in the aircraft FHA'); }
+            used.add(c);
+            E[c].forEach(it => {
+                if (Array.isArray(it)) { phases(it[0]).forEach(ph => na(rows, head, ph, it[1])); return; }
+                const ps = phases(it.p), have = covered(rows, c); ps.forEach(ph => { if (have.has(key(ph))) throw new Error('PHASE_EVAL: ' + c + ' already covers ' + ph); });
+                const row = Object.assign({}, head, { internalId: nid++, phases: ps.join(', '), severity: it.sev, effAc: it.ac, effCrew: it.crew || '', effPax: it.pax || '', comments: '', assumptionIds: (head.assumptionIds || []).slice() });
+                delete row.phaseNA; delete row.severityRationale; delete row.reqSource;
+                let last = -1; rows.forEach((r, i) => { if (r && condOf(r) === c) last = i; }); rows.splice(last + 1, 0, row);
+            });
+        });
+        apply(P.acFhaData, T.ac);
+        const acById = new Map((P.acFhaData || []).map(r => [String(r.internalId), r]));
+        (P.systemsData || []).forEach(s => {
+            const rows = s.fha || []; apply(rows, T.sys, true);
+            [...new Set(rows.filter(r => r && !r.obsolete).map(condOf))].forEach(c => {
+                const head = headOf(rows, c), have = covered(rows, c);
+                const tr = [].concat(head.acTrace != null ? head.acTrace : [], head.acTraces || []).map(x => acById.get(String(x))).filter(Boolean)[0];
+                const acHead = (T.trace && T.trace[c]) ? headOf(P.acFhaData, T.trace[c]) : (tr && headOf(P.acFhaData, condOf(tr))); if (!acHead) return;
+                (acHead.phaseNA || []).forEach(x => { if (!have.has(key(x.phase))) na(rows, head, x.phase, 'As ' + condOf(acHead) + ', the aircraft failure condition it leads to: ' + x.reason); });
+            });
+        });
+        Object.keys(T.sys || {}).forEach(c => { if (!used.has(c)) throw new Error('PHASE_EVAL names ' + c + ', which is in no system FHA'); });
+        P.internalIdCounter = nid + 1;
+        return P;
+    }
+
     function build() {
         let _nid = 9000;
         const id = () => _nid++;
@@ -1050,7 +1216,7 @@
             });
         })();
 
-        return {
+        return evaluateEveryPhase({
             projectName: 'Halcyon HA-10 · Hybrid-Electric Amphibian',
             acFunctionsData, acFcimData, acExtractedFCs: [],
             acFhaData, acReqData, acAssumptionsData, acAsmCounter: acAssumptionsData.length + 1,
@@ -1064,7 +1230,7 @@
             ftaConfig: { mode: 'top-down', apportion: 'equal', targetP: 1e-9, linkedFhaId: '', exposureTime: 1.6, exposureSource: 'manual' },
             projectConfig,
             reviewApprovalsData, reviewCommentsData, reviewCounter: _cmt + 1,
-        };
+        }, PHASE_EVAL, 'Safety Lab Aero', NOW);
     }
 
     // Run the real engines over the loaded model — nothing here is precomputed.

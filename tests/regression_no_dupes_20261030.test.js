@@ -247,7 +247,7 @@ const STUB = `window.__phases = ['All phases']; window.AiClient = Object.assign(
             return Object.assign(st, { panel, text });
         };
         const h1 = await fhaRun(), h2 = await fhaRun();
-        check('D5 the first SFHA draft adds one row per condition (all phases)', h1.n === 1 + 9, JSON.stringify({ n: h1.n }));
+        check('D5 the first SFHA draft adds one row per condition (all phases)', h1.n === 3 + 9, JSON.stringify({ n: h1.n }));   // 4 Dec 2026: FC-PRR01 starts with three rows now (the K350 demo evaluates every phase)
         check('D5 drafting it again updates those rows in place: no condition assessed twice', h2.n === h1.n && h2.redrafts >= 9, JSON.stringify({ n1: h1.n, n2: h2.n, re: h2.redrafts }));
         await pg.evaluate(() => { window.__phases = ['Cruise']; });
         const h3 = await fhaRun();

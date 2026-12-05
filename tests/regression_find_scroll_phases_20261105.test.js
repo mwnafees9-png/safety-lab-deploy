@@ -9,8 +9,8 @@
  *   [S]  the mission profile verbatim in every FHA turn; the coverage pass repeated (up to three); the phase note at the
  *        top of the Comments cell (the Phases cell stays the ticked phases only); edits come back to their row;
  *        the pager registers every page with the find bar.
- *   [B]  the real app (HL-1 demo, made 150 rows long): the bar over the table and the note in Comments; Does not apply
- *        through the form; Edit then Save comes back to the row and lights it; Ctrl+F finds a row on page 3, turns the
+ *   [B]  the real app (HL-1 demo, made 150 rows long): no bar and no "not assessed" note (4 Dec 2026); a phase that
+ *        does not apply shows with its reason; Edit then Save comes back to the row and lights it; Ctrl+F finds a row on page 3, turns the
  *        pager, lights the words, does not search the row menu, Esc clears; the desktop searches the page.
  * MUTATION PROOFS: SL_FSP_MUTATE=na | shape | back | pages | passes. Each turns this red.
  * Run: node tests/regression_find_scroll_phases_20261105.test.js
@@ -63,7 +63,7 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0));
   const m2 = g.find(x => x.cond === '2.1.6-M2');
   check('the condition with Cruise left out is named, with every phase it never assessed', m2 && m2.missing.join() === 'Standing,Taxi,Cruise', JSON.stringify(g));
   check('"All phases" covers the profile; rows that together cover every phase are complete; an obsolete row is not checked', !g.some(x => x.cond === '2.1.6-PL2' || x.cond === '2.1.6-TL' || x.cond === '9.9-X'), JSON.stringify(g.map(x => x.cond)));
-  check('the note opens the first row only, naming the phases', /Phases not assessed for this condition: Standing, Taxi, Cruise/.test(C.cellNote(ctx.acFhaData[0], ctx.acFhaData)) && C.cellNote(ctx.acFhaData[1], ctx.acFhaData) === '');
+  check('the Comments cell no longer flags phases not assessed (4 Dec 2026: nothing is flagged on the table)', !/not assessed/.test(C.cellNote(ctx.acFhaData[0], ctx.acFhaData)) && C.cellNote(ctx.acFhaData[1], ctx.acFhaData) === '');   // gaps() above still names them, for ANEM's own coverage passes
   let threw = ''; try { C.markNA('ac', null, '2.1.6-M2', ['Standing', 'Taxi'], '  ', 'Brian'); } catch (e) { threw = e.message; }
   check('Does not apply needs the reason', /Say why/.test(threw));
   C.markNA('ac', null, '2.1.6-M2', ['Standing', 'taxi'], 'Yaw control is engaged from the take-off roll on; on the ground at rest it is not powered.', 'Brian');
@@ -100,12 +100,12 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0));
   check('the phase-coverage pass repeats (up to three) and stops when a pass adds nothing', /for \(let _pass = 0; _pass < 3 && _gaps\.length/.test(ai) && /if \(_gapCount\(_gaps\) >= _before\) break;/.test(ai));
   check('what ANEM returns is shaped before the coverage is measured', /const _shape = function \(\) \{ if \(typeof cfg\.shapeActions === 'function'\)/.test(ai) && /shapeActions: _fill \? function \(acts\) \{ return _fill\.shape\(acts, _condOf\); \} : null/.test(ai) && /shapeActions: _fill \? function \(acts\) \{ return _fill\.shape\(acts, condOf\); \} : null/.test(ai));
   check('the note opens the Comments cell of both tables; the Phases cell is the ticked phases only', /_grpBadge\.replace\('margin-left:6px;', 'margin-left:0;'\)\}<\/div>` : ''\) \+ _fhaPhaseNote\(row, acFhaData\);|: '' \+ _fhaPhaseNote\(row, acFhaData\);/.test(hm) && /const _findingHtml = _fhaPhaseNote\(row, \(sys\(\) && sys\(\)\.fha\) \|\| \[\]\);/.test(hm) && /return list\.map\(esc\)\.join\('<br>'\);\n\}/.test(hm));
-  check('the bar over both tables', /SLPhaseCover\.bar\('ac', null, 'ac-fha-body'\)/.test(hm) && /SLPhaseCover\.bar\('sys', sys\(\)\.id, 'sys-fha-body'\)/.test(hm));
+  check('both tables clear any bar left from an earlier draw', /SLPhaseCover\.bar\('ac', null, 'ac-fha-body'\)/.test(hm) && /SLPhaseCover\.bar\('sys', sys\(\)\.id, 'sys-fha-body'\)/.test(hm));
   check('an edit remembers its place when it opens and comes back on Save or Cancel', /function setEditMode\(module\) \{ _slEditRemember\(module\);/.test(sm) && /_slEditReturnTo\(module\);   \/\/ 5 Nov 2026: back to the row edited/.test(sm));
   check('the pager hands the find bar every row and every page', /window\.SLFind\.register\(tbody, \{ key: opts\.key, rows, rowHtml, goto: i => \{/.test(pgn) && /window\.SLFind\.register\(host, \{ key, page: \(\) => st\.page/.test(pgn));
   check('Ctrl+F and Cmd+F open the bar where a table is in view; elsewhere the browser keeps its own find (the desktop searches the page)', /\(e\.ctrlKey \|\| e\.metaKey\) && !e\.altKey && \(e\.key === 'f' \|\| e\.key === 'F'\)/.test(tf) && /if \(tablesInView\(\)\.length\) \{ e\.preventDefault\(\); open\('tables'\); return; \}/.test(tf) && /if \(desktop\(\)\) \{ e\.preventDefault\(\); open\('page'\); \}/.test(tf));
   const idx = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
-  check('the new files are loaded, the find bar before the pager', /<script src="table_find\.js\?v=1\.0" defer><\/script>\n    <script src="paginate\.js\?v=1\.5" defer><\/script>/.test(idx) && /<script src="fha_phase_cover\.js\?v=1\.0" defer><\/script>/.test(idx));
+  check('the new files are loaded, the find bar before the pager', /<script src="table_find\.js\?v=1\.0" defer><\/script>\n    <script src="paginate\.js\?v=1\.5" defer><\/script>/.test(idx) && /<script src="fha_phase_cover\.js\?v=1\.1" defer><\/script>/.test(idx));
 
   let pw = null; try { pw = require('playwright'); } catch (_) {}
   if (!pw) console.log('  SKIP  Playwright is not installed here; [U] and [S] above prove the code');
@@ -128,20 +128,13 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0));
       await pg.evaluate(() => window.loadHL1Demo()); await tick(9000);
       await pg.evaluate(() => { const base = acFhaData.slice(); for (let k = 0; k < 4; k++) base.forEach((r, i) => acFhaData.push(Object.assign({}, r, { internalId: 'x' + k + '_' + i, fcId: r.fcId + '-c' + k }))); acFhaData[147].fcDesc = 'Zebra crossing failure on page three'; /* 23 Nov 2026: 60 failure conditions now, so the row on page 3 is picked by its place */ renderACFHA(); switchTab('ac-fha'); });
       await tick(1500);
-      // the phase check
-      const P = await pg.evaluate(() => ({ bar: !!document.getElementById('fha-phase-bar-ac'), text: (document.getElementById('fha-phase-bar-ac') || {}).innerText || '', notes: document.querySelectorAll('#ac-fha-body .fha-phase-gap').length, inComments: [...document.querySelectorAll('#ac-fha-body .fha-phase-gap')].every(n => /Comments|comment/i.test(document.querySelector('#ac-fha-table thead').querySelectorAll('th')[n.closest('td').cellIndex].innerText)), gaps: SLPhaseCover.gaps(acFhaData).length }));
-      check('the bar over the table names the conditions with phases left out, with Draft and Does not apply', P.bar && /failure conditions leave flight phases unassessed/.test(P.text) && /Draft every missing phase with ANEM/.test(P.text) && /Does not apply/.test(P.text), P.text.slice(0, 200));
-      check('the note opens the Comments cell of each such condition\'s first row (on this page)', P.notes > 0 && P.inComments, JSON.stringify(P));
-      const cond = await pg.evaluate(() => SLPhaseCover.gaps(acFhaData)[0].cond);
-      await pg.evaluate((c) => { const d = document.querySelector('#fha-phase-bar-ac details'); if (d) d.open = true; [...document.querySelectorAll('#fha-phase-bar-ac .fha-phase-gaprow')].find(r => r.dataset.cond === c).querySelector('button:last-child').click(); }, cond);
-      await tick(300);
-      const miss = await pg.evaluate((c) => SLPhaseCover.gaps(acFhaData).find(x => x.cond === c).missing, cond);
-      for (const p of miss) await pg.check('.fha-na-modal [data-na-phase="' + p + '"]');
-      await pg.click('.fha-na-modal [data-na-ok]'); await tick(300);
-      check('Does not apply without a reason is refused in the form', await pg.locator('.fha-na-modal').count() === 1 && /Say why/.test(await pg.locator('.fha-na-modal [data-na-err]').innerText()));
-      await pg.fill('.fha-na-modal [data-na-why]', 'Test reason: not powered in these phases.'); await pg.click('.fha-na-modal [data-na-ok]'); await tick(800);
-      const after = await pg.evaluate((c) => ({ still: SLPhaseCover.gaps(acFhaData).some(x => x.cond === c), na: (acFhaData.find(r => SLPhaseCover.condOf(r) === c).phaseNA || []).length, n: SLPhaseCover.gaps(acFhaData).length }), cond);
-      check('marked does not apply: the condition leaves the bar, the reason is kept on its row', !after.still && after.na === miss.length && after.n === P.gaps - 1, JSON.stringify(after));
+      // the phase check. 4 Dec 2026 (Waqas: "we should be evaluating for every phase not highlighting what we didnt
+      // assess"; "for hand written rows they worry about them themselves"): nothing is flagged on the table; a phase
+      // recorded as not applying still shows with its reason at the top of the Comments cell
+      const P = await pg.evaluate(() => ({ bar: !!document.getElementById('fha-phase-bar-ac') || !!document.querySelector('.fha-phase-bar'), notes: document.querySelectorAll('#ac-fha-body .fha-phase-gap').length }));
+      check('no bar over the table and no "not assessed" note in Comments', P.bar === false && P.notes === 0, JSON.stringify(P));
+      const naShown = await pg.evaluate(() => { const r = acFhaData[0]; const c = SLPhaseCover.condOf(r); SLPhaseCover.markNA('ac', null, c, ['Standing'], 'Test reason: on the ground the control surfaces are not in use for flight.', 'Test'); const tr = [...document.querySelectorAll('#ac-fha-body tr')].find(t => t.innerHTML.indexOf("editACFHA('" + r.internalId + "')") >= 0); return tr ? (tr.querySelector('.fha-phase-na') || {}).innerText || '' : 'no row'; });
+      check('a phase recorded as not applying shows at the top of Comments, its reason kept', /Phases that do not apply:[^\n]*Standing/.test(naShown), naShown);
       // Edit then Save comes back to the row
       const Y = () => pg.evaluate(() => window.scrollY);
       const iid = await pg.evaluate(() => { const tr = document.querySelector('#ac-fha-body tr:nth-child(20)'); tr.scrollIntoView({ block: 'center' }); const id = acFhaData.find(r => tr.innerHTML.indexOf("editACFHA('" + r.internalId + "')") >= 0).internalId; return id; });
@@ -155,7 +148,7 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0));
       check('Ctrl+F opens the find bar, saying it searches every row and page', await pg.locator('.sl-find-bar').isVisible() && (await pg.locator('.sl-find-scope').innerText()).indexOf('every row of this table (' + (await pg.evaluate(() => acFhaData.length)) + ' rows), pages included') >= 0);
       await pg.keyboard.type('zebra'); await tick(1500);
       const F = await pg.evaluate(() => ({ count: document.querySelector('.sl-find-count').innerText, marks: document.querySelectorAll('mark.sl-find-hit').length, page: document.querySelector('#slp-fha-ac input[data-pg=jump]').value, inRow: !!document.querySelector('tr.sl-find-row mark.sl-find-hit') }));
-      check('a row on page 3 is found: the pager turns to it and the word is lit', F.count === '1 of 1 row' && F.marks === 1 && F.page === '3' && F.inRow, JSON.stringify(F));
+      check('a row on a later page (3 or beyond: the demo has more rows since 4 Dec 2026) is found: the pager turns to it and the word is lit', F.count === '1 of 1 row' && F.marks === 1 && Number(F.page) >= 3 && F.inRow, JSON.stringify(F));
       await pg.fill('.sl-find-bar input', 'Edit'); await tick(1500);
       check('the row menu is not searched (every row has Edit in its menu)', /Not found/.test(await pg.locator('.sl-find-count').innerText()));
       await pg.fill('.sl-find-bar input', 'pitch'); await tick(1500); const c1 = await pg.locator('.sl-find-count').innerText();

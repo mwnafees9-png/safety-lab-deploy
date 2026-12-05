@@ -18,6 +18,126 @@
 (function () {
     'use strict';
 
+    // Every failure condition, every phase (4 Dec 2026). See evaluateEveryPhase below.
+    const PHASE_EVAL = {
+        ac: {
+            'FC-01': [['Standing, Taxi', 'On the ground the landing gear holds the pitch attitude; the elevator has no part until rotation, which the Takeoff row covers.']],
+            'FC-02': [['Standing, Taxi', 'On the ground the landing gear holds the pitch attitude; a pitch command has no effect before rotation.'],
+                      { p: 'Climb, Cruise, Descent', sev: 'Major', ac: 'Pitch excursion away from the ground, with height and time to recover.', crew: 'Opposite-sense correction; workload raised.', pax: 'Possible minor injuries to anyone not seated.' }],
+            'FC-03': [['Standing, Taxi', 'On the ground the landing gear holds the aircraft level; roll control has no part until lift-off.']],
+            'FC-04': [['Standing, Taxi', 'At taxi speed the rudder has little authority; ground directional control is by nose-wheel steering and differential braking (FC-15).'],
+                      { p: 'Climb, Cruise, Descent', sev: 'Major', ac: 'The fin keeps the aircraft directionally stable with symmetric thrust; an engine failure at climb or cruise speed is held with the remaining rudder trim, thrust and bank.', crew: 'Workload raised.', pax: 'Discomfort.' }],
+            'FC-05': [['Standing', 'Standing, thrust is not used; ground power or the battery supplies the aircraft.'],
+                      { p: 'Taxi', sev: 'Minor', ac: 'The aircraft stops on the taxiway and is towed clear.', crew: 'Stop, set the parking brake, call for a tow.', pax: 'Delay.' },
+                      { p: 'Descent, Approach', sev: 'Hazardous', ac: 'Forced landing from the descent or approach; a suitable surface may be within gliding range.', crew: 'Forced-landing procedure; workload very high.', pax: 'Serious injuries possible.' },
+                      ['Landing', 'In the landing the thrust is at idle and the aircraft is committed; losing it changes nothing.']],
+            'FC-06': [['Standing, Taxi', 'Taxi thrust is near idle; an asymmetry is held with steering and brakes.'],
+                      ['Cruise, Descent', 'Well above the minimum control speed the rudder controls any asymmetry, and the asymmetry is soon seen on the engine instruments.'],
+                      { p: 'Approach', sev: 'Hazardous', ac: 'An undetected engine failure in a go-around near the minimum control speed; directional divergence before the crew identifies it.', crew: 'Misidentification of the failed engine.', pax: 'Serious injuries possible.' },
+                      ['Landing', 'After touchdown power is at idle or in reverse; an asymmetric reverse on the ground is the rollout case of FC-PRL02 and FC-15.']],
+            'FC-07': [['Standing', 'Standing, the aircraft is chocked with the parking brake set.'],
+                      { p: 'Taxi', sev: 'Minor', ac: 'Unable to stop with the wheel brakes at taxi speed; the propellers in beta slow the aircraft.', crew: 'Beta and the emergency brake.', pax: 'No effect.' },
+                      { p: 'Takeoff', sev: 'Hazardous', ac: 'A rejected take-off without wheel braking; overrun possible.', crew: 'Reverse only.', pax: 'Serious injuries possible.' },
+                      ['Climb, Cruise, Descent, Approach', 'Airborne: the wheel brakes, the lift dump and reverse have no part until touchdown, which the Landing row covers.']],
+            'FC-08': [['Standing, Taxi', 'On the ground the displays are not needed to control the aircraft; the loss is found before take-off and the aircraft is not dispatched.']],
+            'FC-09': [['Standing, Taxi', 'On the ground the aircraft is not controlled by attitude or airspeed; the displays are cross-checked at the start of the take-off roll, which the Takeoff row covers.']],
+            'FC-10': [['Standing, Taxi', 'On the ground the hazardous states alerting serves have not begun; the take-off configuration warning, at power advance, is in the Takeoff row.']],
+            'FC-11': [['Standing, Taxi, Takeoff', 'The airframe is de-iced before departure and the holdover time covers the ground and the take-off roll; ice protection is first needed once airborne.'],
+                      ['Landing', 'After touchdown ice on the wing no longer matters; ice carried to the landing is in the Approach row.']],
+            'FC-12': [['Standing', 'Standing, thrust is not used; ground power or the battery supplies the aircraft.'],
+                      { p: 'Taxi', sev: 'Minor', ac: 'Both engines run down at taxi; the aircraft stops and is towed clear.', crew: 'Stop and call for a tow.', pax: 'Delay.' },
+                      { p: 'Takeoff', sev: 'Catastrophic', ac: 'Both engines lost just after lift-off with no surface ahead to land on.', crew: 'Forced landing straight ahead.', pax: 'Fatalities.' },
+                      { p: 'Approach', sev: 'Hazardous', ac: 'Both engines lost on the approach; a field may be within gliding range.', crew: 'Forced-landing procedure.', pax: 'Serious injuries possible.' },
+                      ['Landing', 'In the landing the power is at idle and the aircraft is committed; starvation then changes nothing.']],
+            'FC-13': [['Takeoff, Climb, Cruise, Descent, Approach', 'The condition is retraction on the ground; airborne a gear retraction is the normal selection.']],
+            'FC-14': [['Standing, Taxi', 'On the ground the crew navigates by sight and by ATC instruction.'],
+                      ['Takeoff, Landing', 'The take-off and the landing are flown visually or on the instrument approach guidance, which this condition does not include.']],
+            'FC-15': [['Standing', 'Standing, the aircraft is not moving.'],
+                      ['Climb, Cruise, Descent, Approach', 'Airborne: nose-wheel steering acts only with weight on wheels.']],
+            'FC-16': [['Standing, Taxi', 'On the ground the landing gear holds the aircraft level; a roll command has no effect before lift-off.'],
+                      { p: 'Climb, Cruise, Descent', sev: 'Major', ac: 'Roll excursion away from the ground, with height and time to recover.', crew: 'Opposite-sense correction; workload raised.', pax: 'Possible minor injuries to anyone not seated.' }]
+        },
+        sys: {
+            'FC-FCS02': [{ p: 'Climb, Cruise, Descent', sev: 'Major', ac: 'Pitch excursion away from the ground, with height to recover (FC-02 Climb, Cruise, Descent row).', crew: 'Opposite-sense correction.', pax: '' }],
+            'FC-FCS03': [['Taxi', 'The lift dump deploys only at touchdown or in a rejected take-off; at taxi speed it adds nothing.'],
+                         { p: 'Takeoff', sev: 'Major', ac: 'A longer stop in a rejected take-off; the brakes and reverse remain (FC-07 Takeoff row).', crew: 'Maximum braking.', pax: '' }],
+            'FC-FCS05': [{ p: 'Climb, Cruise, Descent', sev: 'Major', ac: 'Roll excursion away from the ground, with height to recover (FC-16 Climb, Cruise, Descent row).', crew: 'Opposite-sense correction.', pax: '' }],
+            'FC-PRL01': [['Standing', 'Standing, thrust is not used; ground power or the battery supplies the aircraft.'],
+                         { p: 'Taxi', sev: 'Negligible', ac: 'One engine stops at taxi; the other keeps the aircraft moving and the crew returns to the stand.', crew: 'Return to the stand.', pax: '' },
+                         { p: 'Descent, Approach', sev: 'Major', ac: 'One-engine approach and landing; a go-around on one engine is within the single-engine climb performance.', crew: 'Single-engine procedure; workload raised.', pax: '' },
+                         ['Landing', 'In the landing the power is at idle; losing one engine then changes nothing beyond asymmetric reverse, which is FC-PRL02.']],
+            'FC-PRR01': [['Standing', 'Standing, thrust is not used; ground power or the battery supplies the aircraft.'],
+                         { p: 'Taxi', sev: 'Negligible', ac: 'One engine stops at taxi; the other keeps the aircraft moving and the crew returns to the stand.', crew: 'Return to the stand.', pax: '' },
+                         { p: 'Descent, Approach', sev: 'Major', ac: 'One-engine approach and landing; a go-around on one engine is within the single-engine climb performance.', crew: 'Single-engine procedure; workload raised.', pax: '' },
+                         ['Landing', 'In the landing the power is at idle; losing one engine then changes nothing beyond asymmetric reverse, which is FC-PRL02.']],
+            'FC-PRL02': [['Standing', 'Standing, the propellers are feathered or at ground idle.'],
+                         { p: 'Taxi', sev: 'Minor', ac: 'Uncommanded beta on one side at taxi; the aircraft swings and is held with steering and brakes.', crew: 'Power to idle, stop.', pax: '' },
+                         { p: 'Takeoff', sev: 'Catastrophic', ac: 'Uncommanded reverse on one propeller during the take-off; loss of control at low height.', crew: 'No recovery available.', pax: '' },
+                         { p: 'Climb, Cruise, Descent, Approach', sev: 'Catastrophic', ac: 'Uncommanded reverse in flight; loss of control.', crew: 'No recovery available.', pax: '' }],
+            'FC-EPS01': [['Standing, Taxi', 'On the ground the battery and ground power supply the buses; the loss is found before take-off and the aircraft is not dispatched.']],
+            'FC-EPS02': [['Standing, Taxi', 'On the ground a transient that takes equipment off line is found before take-off; the aircraft is not dispatched.']],
+            'FC-HYD01': [['Standing', 'Standing, the parking brake holds on its accumulator.'],
+                         { p: 'Taxi', sev: 'Minor', ac: 'Hydraulic brakes lost at taxi; the propellers in beta and the emergency brake stop the aircraft (FC-07 Taxi row).', crew: 'Beta and the emergency brake.', pax: '' },
+                         { p: 'Takeoff', sev: 'Hazardous', ac: 'A rejected take-off without hydraulic braking (FC-07 Takeoff row).', crew: 'Reverse only.', pax: '' },
+                         ['Climb, Cruise, Descent, Approach', 'On this aircraft hydraulics serve only the brakes; airborne they have no part until touchdown.']],
+            'FC-FUE01': [{ p: 'Taxi', sev: 'Minor', ac: 'Both engines run down at taxi (FC-12 Taxi row).', crew: 'Stop and call for a tow.', pax: '' },
+                         { p: 'Takeoff', sev: 'Catastrophic', ac: 'Both engines lost just after lift-off (FC-12 Takeoff row).', crew: 'Forced landing straight ahead.', pax: '' },
+                         { p: 'Approach', sev: 'Hazardous', ac: 'Both engines lost on the approach (FC-12 Approach row).', crew: 'Forced-landing procedure.', pax: '' }],
+            'FC-FUE02': [{ p: 'Taxi', sev: 'Negligible', ac: 'One engine runs down at taxi; the crew returns to the stand.', crew: 'Return to the stand.', pax: '' },
+                         { p: 'Takeoff', sev: 'Major', ac: 'One engine lost in the take-off; the take-off is continued or rejected by the one-engine-inoperative procedure.', crew: 'Engine-failure procedure.', pax: '' },
+                         { p: 'Approach', sev: 'Major', ac: 'One-engine approach and landing.', crew: 'Single-engine procedure.', pax: '' }],
+            'FC-LDG01': [{ p: 'Taxi', sev: 'Minor', ac: 'Unable to stop with the wheel brakes at taxi speed (FC-07 Taxi row).', crew: 'Beta and the emergency brake.', pax: '' },
+                         { p: 'Takeoff', sev: 'Hazardous', ac: 'A rejected take-off without wheel braking (FC-07 Takeoff row).', crew: 'Reverse only.', pax: '' }],
+            'FC-SBY01': [['Standing, Taxi', 'On the ground the standby instruments are not needed; they are checked before take-off and the aircraft is not dispatched without them.']]
+        }
+    };
+
+    // 4 Dec 2026 (Waqas: "we should be evaluating for every phase not highlighting what we didnt assess"): every failure
+    // condition in this demo is evaluated in every phase of its mission profile. Each phase is on one of the condition's
+    // rows, or recorded as not applying with the reason (phaseNA on its first row, shown at the top of its Comments cell).
+    // PHASE_EVAL holds those calls: ['Phases', 'reason'] for phases that do not apply, { p, sev, ac, crew, pax } for a row
+    // the phases need. A system condition takes the not-applying phases of the aircraft condition it leads to (its acTrace,
+    // or PHASE_EVAL.trace where the demo's system rows carry no trace), with that condition's reason, unless PHASE_EVAL
+    // says otherwise for it. A call that names a phase already covered, or a
+    // condition that is not in the FHA, stops the build: the demo tests build every demo.
+    function evaluateEveryPhase(P, T, by, at) {
+        const key = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]+/g, '');
+        const prof = (P.flightPhasesData || []).map(p => String((p && p.phase) || '').trim()).filter(x => x && !/^all phases$/i.test(x));
+        const phases = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const q = prof.find(y => key(y) === key(x)); if (!q) throw new Error('PHASE_EVAL: "' + x + '" is not a phase of this mission profile'); return q; });
+        const condOf = r => String((r && (r.sourceCondId || r.srcCondId || r.fcId)) || '').trim();
+        const allRows = (P.acFhaData || []).concat(...(P.systemsData || []).map(s => s.fha || []));
+        let nid = Math.max(Number(P.internalIdCounter) || 0, ...allRows.map(r => Number(r && r.internalId) || 0)) + 1;
+        const covered = (rows, c) => { const s = new Set(); rows.forEach(r => { if (!r || r.obsolete || condOf(r) !== c) return; String(r.phases || '').split(',').map(x => x.trim()).filter(Boolean).forEach(p => { if (/^all phases$/i.test(p)) prof.forEach(q => s.add(key(q))); else s.add(key(p)); }); (r.phaseNA || []).forEach(x => s.add(key(x.phase))); }); return s; };
+        const headOf = (rows, c) => rows.find(r => r && !r.obsolete && condOf(r) === c);
+        const na = (rows, head, ph, why) => { if (covered(rows, condOf(head)).has(key(ph))) throw new Error('PHASE_EVAL: ' + condOf(head) + ' already covers ' + ph); (head.phaseNA = head.phaseNA || []).push({ phase: ph, reason: why, by: by, at: at }); };
+        const used = new Set();
+        const apply = (rows, E, some) => Object.keys(E || {}).forEach(c => {
+            const head = headOf(rows, c); if (!head) { if (some) return; throw new Error('PHASE_EVAL names ' + c + ', which is not in the aircraft FHA'); }
+            used.add(c);
+            E[c].forEach(it => {
+                if (Array.isArray(it)) { phases(it[0]).forEach(ph => na(rows, head, ph, it[1])); return; }
+                const ps = phases(it.p), have = covered(rows, c); ps.forEach(ph => { if (have.has(key(ph))) throw new Error('PHASE_EVAL: ' + c + ' already covers ' + ph); });
+                const row = Object.assign({}, head, { internalId: nid++, phases: ps.join(', '), severity: it.sev, effAc: it.ac, effCrew: it.crew || '', effPax: it.pax || '', comments: '', assumptionIds: (head.assumptionIds || []).slice() });
+                delete row.phaseNA; delete row.severityRationale; delete row.reqSource;
+                let last = -1; rows.forEach((r, i) => { if (r && condOf(r) === c) last = i; }); rows.splice(last + 1, 0, row);
+            });
+        });
+        apply(P.acFhaData, T.ac);
+        const acById = new Map((P.acFhaData || []).map(r => [String(r.internalId), r]));
+        (P.systemsData || []).forEach(s => {
+            const rows = s.fha || []; apply(rows, T.sys, true);
+            [...new Set(rows.filter(r => r && !r.obsolete).map(condOf))].forEach(c => {
+                const head = headOf(rows, c), have = covered(rows, c);
+                const tr = [].concat(head.acTrace != null ? head.acTrace : [], head.acTraces || []).map(x => acById.get(String(x))).filter(Boolean)[0];
+                const acHead = (T.trace && T.trace[c]) ? headOf(P.acFhaData, T.trace[c]) : (tr && headOf(P.acFhaData, condOf(tr))); if (!acHead) return;
+                (acHead.phaseNA || []).forEach(x => { if (!have.has(key(x.phase))) na(rows, head, x.phase, 'As ' + condOf(acHead) + ', the aircraft failure condition it leads to: ' + x.reason); });
+            });
+        });
+        Object.keys(T.sys || {}).forEach(c => { if (!used.has(c)) throw new Error('PHASE_EVAL names ' + c + ', which is in no system FHA'); });
+        P.internalIdCounter = nid + 1;
+        return P;
+    }
+
     function build() {
         let _nid = 5000;
         const id = () => _nid++;
@@ -944,7 +1064,7 @@
             });
         })();
 
-        return {
+        return evaluateEveryPhase({
             projectName: 'K350 Kestrel · Program Showcase',
             acFunctionsData, acFcimData, acExtractedFCs: [],
             acFhaData, acReqData, acAssumptionsData, acAsmCounter: 7,
@@ -958,7 +1078,7 @@
             ftaConfig: { mode: 'top-down', apportion: 'equal', targetP: 1e-5, linkedFhaId: '', exposureTime: 1.5, exposureSource: 'manual' },
             projectConfig,
             reviewApprovalsData, reviewCommentsData, reviewCounter: 1,
-        };
+        }, PHASE_EVAL, 'R. Váldez', NOW);
     }
 
     // postLoad — run the real engines over the loaded model: compile the MAC

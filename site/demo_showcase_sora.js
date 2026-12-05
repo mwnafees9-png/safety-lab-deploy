@@ -9,6 +9,66 @@
 (function () {
     'use strict';
 
+    // Every failure condition, every phase (4 Dec 2026). See evaluateEveryPhase below.
+    const PHASE_EVAL = {
+        ac: {
+            'FC-U02': [{ p: 'Launch, Climb-out', sev: 'Hazardous', ac: 'Erroneous control response close to the launch site; the vehicle may come down inside or just outside it.', crew: 'Flight termination if it leaves the volume.', pax: 'Third parties near the site at risk.' },
+                       { p: 'Recovery', sev: 'Hazardous', ac: 'Erroneous control response on the run-in to the recovery point, before the parachute.', crew: 'Early parachute deployment.', pax: 'Third parties near the site at risk.' }],
+            'FC-U03': [{ p: 'Launch, Climb-out, Recovery', sev: 'Catastrophic', ac: 'Navigation lost close to the site; the vehicle departs the operational volume at low height.', crew: 'Flight termination.', pax: 'Third parties outside the volume at risk.' }],
+            'FC-U05': [{ p: 'Launch, Climb-out, Recovery', sev: 'Catastrophic', ac: 'Detect-and-avoid lost close to the site, where other low-level traffic may cross.', crew: 'Operator relies on the air-picture monitor.', pax: 'Occupants of other aircraft at risk.' }],
+            'FC-U06': [{ p: 'Launch, Climb-out, Recovery', sev: 'Catastrophic', ac: 'A geofence breach close to the site is not arrested.', crew: 'Flight termination.', pax: 'Third parties outside the volume at risk.' }],
+            'FC-U09': [{ p: 'Launch', sev: 'Major', ac: 'Propulsion lost in the launch; the vehicle comes down inside the cleared launch area.', crew: 'Parachute deployed.', pax: 'No third parties in the cleared area.' },
+                       ['Recovery', 'Recovery is by parachute with the propulsion shut down; it is not needed.']]
+        },
+        sys: {}
+    };
+
+    // 4 Dec 2026 (Waqas: "we should be evaluating for every phase not highlighting what we didnt assess"): every failure
+    // condition in this demo is evaluated in every phase of its mission profile. Each phase is on one of the condition's
+    // rows, or recorded as not applying with the reason (phaseNA on its first row, shown at the top of its Comments cell).
+    // PHASE_EVAL holds those calls: ['Phases', 'reason'] for phases that do not apply, { p, sev, ac, crew, pax } for a row
+    // the phases need. A system condition takes the not-applying phases of the aircraft condition it leads to (its acTrace,
+    // or PHASE_EVAL.trace where the demo's system rows carry no trace), with that condition's reason, unless PHASE_EVAL
+    // says otherwise for it. A call that names a phase already covered, or a
+    // condition that is not in the FHA, stops the build: the demo tests build every demo.
+    function evaluateEveryPhase(P, T, by, at) {
+        const key = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]+/g, '');
+        const prof = (P.flightPhasesData || []).map(p => String((p && p.phase) || '').trim()).filter(x => x && !/^all phases$/i.test(x));
+        const phases = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const q = prof.find(y => key(y) === key(x)); if (!q) throw new Error('PHASE_EVAL: "' + x + '" is not a phase of this mission profile'); return q; });
+        const condOf = r => String((r && (r.sourceCondId || r.srcCondId || r.fcId)) || '').trim();
+        const allRows = (P.acFhaData || []).concat(...(P.systemsData || []).map(s => s.fha || []));
+        let nid = Math.max(Number(P.internalIdCounter) || 0, ...allRows.map(r => Number(r && r.internalId) || 0)) + 1;
+        const covered = (rows, c) => { const s = new Set(); rows.forEach(r => { if (!r || r.obsolete || condOf(r) !== c) return; String(r.phases || '').split(',').map(x => x.trim()).filter(Boolean).forEach(p => { if (/^all phases$/i.test(p)) prof.forEach(q => s.add(key(q))); else s.add(key(p)); }); (r.phaseNA || []).forEach(x => s.add(key(x.phase))); }); return s; };
+        const headOf = (rows, c) => rows.find(r => r && !r.obsolete && condOf(r) === c);
+        const na = (rows, head, ph, why) => { if (covered(rows, condOf(head)).has(key(ph))) throw new Error('PHASE_EVAL: ' + condOf(head) + ' already covers ' + ph); (head.phaseNA = head.phaseNA || []).push({ phase: ph, reason: why, by: by, at: at }); };
+        const used = new Set();
+        const apply = (rows, E, some) => Object.keys(E || {}).forEach(c => {
+            const head = headOf(rows, c); if (!head) { if (some) return; throw new Error('PHASE_EVAL names ' + c + ', which is not in the aircraft FHA'); }
+            used.add(c);
+            E[c].forEach(it => {
+                if (Array.isArray(it)) { phases(it[0]).forEach(ph => na(rows, head, ph, it[1])); return; }
+                const ps = phases(it.p), have = covered(rows, c); ps.forEach(ph => { if (have.has(key(ph))) throw new Error('PHASE_EVAL: ' + c + ' already covers ' + ph); });
+                const row = Object.assign({}, head, { internalId: nid++, phases: ps.join(', '), severity: it.sev, effAc: it.ac, effCrew: it.crew || '', effPax: it.pax || '', comments: '', assumptionIds: (head.assumptionIds || []).slice() });
+                delete row.phaseNA; delete row.severityRationale; delete row.reqSource;
+                let last = -1; rows.forEach((r, i) => { if (r && condOf(r) === c) last = i; }); rows.splice(last + 1, 0, row);
+            });
+        });
+        apply(P.acFhaData, T.ac);
+        const acById = new Map((P.acFhaData || []).map(r => [String(r.internalId), r]));
+        (P.systemsData || []).forEach(s => {
+            const rows = s.fha || []; apply(rows, T.sys, true);
+            [...new Set(rows.filter(r => r && !r.obsolete).map(condOf))].forEach(c => {
+                const head = headOf(rows, c), have = covered(rows, c);
+                const tr = [].concat(head.acTrace != null ? head.acTrace : [], head.acTraces || []).map(x => acById.get(String(x))).filter(Boolean)[0];
+                const acHead = (T.trace && T.trace[c]) ? headOf(P.acFhaData, T.trace[c]) : (tr && headOf(P.acFhaData, condOf(tr))); if (!acHead) return;
+                (acHead.phaseNA || []).forEach(x => { if (!have.has(key(x.phase))) na(rows, head, x.phase, 'As ' + condOf(acHead) + ', the aircraft failure condition it leads to: ' + x.reason); });
+            });
+        });
+        Object.keys(T.sys || {}).forEach(c => { if (!used.has(c)) throw new Error('PHASE_EVAL names ' + c + ', which is in no system FHA'); });
+        P.internalIdCounter = nid + 1;
+        return P;
+    }
+
     function build() {
         let _nid = 6000;
         const id = () => _nid++;
@@ -428,7 +488,7 @@
             });
         })();
 
-        return {
+        return evaluateEveryPhase({
             projectName: 'Barracuda · SORA Specific-category Showcase',
             acFunctionsData, acFcimData, acExtractedFCs: [],
             acFhaData, acReqData, acAssumptionsData, acAsmCounter: 7,
@@ -442,7 +502,7 @@
             ftaConfig: { mode: 'top-down', apportion: 'equal', targetP: 1e-5, linkedFhaId: '', exposureTime: 1.6, exposureSource: 'manual' },
             projectConfig,
             reviewApprovalsData, reviewCommentsData, reviewCounter: _cmt + 1,
-        };
+        }, PHASE_EVAL, 'Safety Lab Aero', NOW);
     }
 
     function postLoad() {

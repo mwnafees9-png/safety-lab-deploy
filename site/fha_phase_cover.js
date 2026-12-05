@@ -6,7 +6,13 @@
    that is neither is flagged: at the top of the Comments cell of the condition's first row (where group findings go), and in a bar over the table, with
    "Draft the missing phases with ANEM" (only those phases, the rows already there kept) and "Does not apply".
    It reads every row, ANEM's and hand-written alike, so a gap is seen whoever made the rows. Both the aircraft FHA and
-   each system FHA. Pure apart from markNA / clearNA, which edit a row and save. */
+   each system FHA. Pure apart from markNA / clearNA, which edit a row and save.
+   1.1 (4 Dec 2026, Waqas: "we should be evaluating for every phase not highlighting what we didnt assess"; "for hand
+   written rows they worry about them themselves"): nothing is flagged on the table any more. ANEM evaluates every phase
+   when it drafts (ai_assistant.js: the mission profile in every turn and up to three coverage passes, gapsOf below), the
+   built-in demos carry every phase on a row or as does not apply with its reason, and a row an engineer writes is theirs.
+   The bar over the table and the red note in Comments are gone; the phases recorded as not applying still show, with
+   their reasons, at the top of the Comments cell. */
 (function () {
     'use strict';
     const keyP = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -64,30 +70,12 @@
         let out = '';
         const na = Array.isArray(row.phaseNA) ? row.phaseNA.filter(x => x && x.phase) : [];
         if (na.length) out += '<div class="fha-phase-na" style="font-size:11px;margin:0 0 4px 0;">Phases that do not apply: ' + na.map(x => '<span title="' + esc(x.reason + (x.by ? ' (' + x.by + ')' : '')) + '">' + esc(x.phase) + '</span>').join(', ') + '</div>';
-        const g = index(rows).get(String(row.internalId));
-        if (g) out += '<div class="fha-phase-gap" data-fha-phase-gap="' + esc(g.cond) + '" style="font-size:11px;margin:0 0 4px 0;color:var(--color-danger,#b42318);font-weight:600;">Phases not assessed for this condition: ' + esc(g.missing.join(', ')) + '</div>';
         return out;
     }
 
-    // ---- the bar over the table ----
-    function bar(scope, systemId, tbodyId) {
-        try {
-            const tb = document.getElementById(tbodyId); const table = tb && tb.closest('table'); if (!table) return;
-            const id = 'fha-phase-bar-' + (scope === 'ac' ? 'ac' : 'sys');
-            let el = document.getElementById(id);
-            const g = gaps(rowsOf(scope, systemId));
-            if (!g.length) { if (el) el.remove(); return; }
-            if (!el) { el = document.createElement('div'); el.id = id; el.className = 'fha-phase-bar'; el.style.cssText = 'margin:6px 0;padding:8px 10px;border:1px solid var(--color-danger,#b42318);border-radius:8px;font-size:12.5px;'; table.parentNode.insertBefore(el, table); }
-            el.setAttribute('data-scope', scope); el.setAttribute('data-system', systemId == null ? '' : String(systemId));
-            const n = g.reduce((k, x) => k + x.missing.length, 0), open = el.querySelector('details') && el.querySelector('details').open;
-            el.innerHTML = '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><strong style="color:var(--color-danger,#b42318);">' + g.length + ' failure condition' + (g.length === 1 ? ' leaves' : 's leave') + ' flight phases unassessed (' + n + ' in all).</strong>'
-                + '<span>Every condition applies to every phase: each phase goes on a row, or is marked Does not apply with the reason.</span>'
-                + '<button type="button" class="btn-ghost" style="font-size:12px;padding:3px 10px;border-color:#6B4FD8;color:#4B33B0;" onclick="SLPhaseCover.draft(this.closest(\'.fha-phase-bar\').dataset.scope, this.closest(\'.fha-phase-bar\').dataset.system, null)">✨ Draft every missing phase with ANEM</button></div>'
-                + '<details' + (open || g.length <= 5 ? ' open' : '') + ' style="margin-top:6px;"><summary>The conditions</summary>' + g.map(x => '<div class="fha-phase-gaprow" data-cond="' + esc(x.cond) + '" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0;">'
-                    + '<span><strong>' + esc(x.fcId || x.cond) + '</strong> ' + esc(x.desc.slice(0, 90)) + ': not assessed in <strong>' + esc(x.missing.join(', ')) + '</strong></span>'
-                    + '<button type="button" class="btn-ghost" style="font-size:11px;padding:2px 9px;border-color:#6B4FD8;color:#4B33B0;" onclick="SLPhaseCover.draft(this.closest(\'.fha-phase-bar\').dataset.scope, this.closest(\'.fha-phase-bar\').dataset.system, [this.closest(\'.fha-phase-gaprow\').dataset.cond])">✨ Draft the missing phases</button>'
-                    + '<button type="button" class="btn-ghost" style="font-size:11px;padding:2px 9px;" onclick="SLPhaseCover.askNA(this.closest(\'.fha-phase-bar\').dataset.scope, this.closest(\'.fha-phase-bar\').dataset.system, this.closest(\'.fha-phase-gaprow\').dataset.cond)">Does not apply…</button></div>').join('') + '</details>';
-        } catch (_) {}
+    // ---- the bar over the table: gone in 1.1 (see the header); one left from an earlier draw of the page is removed ----
+    function bar(scope) {
+        try { const old = document.getElementById('fha-phase-bar-' + (scope === 'ac' ? 'ac' : 'sys')); if (old) old.remove(); } catch (_) {}
     }
 
     // ---- ANEM: draft only the missing phases, the rows already there kept ----

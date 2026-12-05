@@ -420,7 +420,7 @@
             if (existing) { existing.addEventListener('load', () => resolve()); existing.addEventListener('error', () => reject(new Error('SORA showcase load failed'))); return; }
             const el = document.createElement('script');
             el.id = 'sl-showcase-sora-lazy';
-            el.src = window.SL_SHOWCASE_SORA_SRC || 'demo_showcase_sora.js?v=3';
+            el.src = window.SL_SHOWCASE_SORA_SRC || 'demo_showcase_sora.js?v=4';
             el.onload = () => resolve();
             el.onerror = () => reject(new Error('SORA showcase load failed'));
             document.head.appendChild(el);

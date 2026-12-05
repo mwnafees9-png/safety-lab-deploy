@@ -28,7 +28,7 @@
 // Deterministic: no AI, no invented numbers (task times are typed by the engineer, with where they came from).
 (function (root) {
     'use strict';
-    var VERSION = '1.2';   // 1.2 3 Dec 2026: the Human Factors Plan's scope: only the functions marked changed when the plan says so   // 1.1 23 Nov 2026: dates from SLAutopilotUI.now; while a built-in demo is filled, the questions are worked out once per change of shape
+    var VERSION = '1.3';   // 1.3 4 Dec 2026: one question per failure condition, not per FHA row   // 1.2 3 Dec 2026: the Human Factors Plan's scope: only the functions marked changed when the plan says so   // 1.1 23 Nov 2026: dates from SLAutopilotUI.now; while a built-in demo is filled, the questions are worked out once per change of shape
     function U() { return root.SLAutopilotUI; }
     function HF() { return root.HF_ANALYSES; }
     function _g(n) { try { if (root.SLEnv && root.SLEnv.get) { var v = root.SLEnv.get(n); if (v !== undefined) return v; } } catch (_) {} try { return root[n]; } catch (_) { return undefined; } }
@@ -66,12 +66,20 @@
     function fnLabel(f) { return S(f.subName || f.funcName || f.subId || f.funcId); }
     var NO_CREW = /^(none|no crew effect|n\/?a|-|—)?$/i;
     function crewFcs() {
-        var all = _arr(_g('acFhaData')).filter(function (f) { return f && S(f.fcId) && !NO_CREW.test(S(f.effCrew)); });
+        // 1.3 (4 Dec 2026): one question per failure condition, not per FHA row. A condition has a row per effect (every
+        // phase evaluated), so a condition with several rows asked the same question several times. The row kept is the
+        // one with the most severe classification, the worst case for the crew; the question names the condition.
+        var RANK = { Catastrophic: 5, Hazardous: 4, Major: 3, Minor: 2, Negligible: 1 }, pick = {}, order = [];
+        _arr(_g('acFhaData')).forEach(function (f) {
+            if (!f || !S(f.fcId) || NO_CREW.test(S(f.effCrew))) return;
+            var k = S(f.fcId); if (!pick[k]) { pick[k] = f; order.push(k); } else if ((RANK[f.severity] || 0) > (RANK[pick[k].severity] || 0)) pick[k] = f;
+        });
+        var all = order.map(function (k) { return pick[k]; });
         if (!changedOnly()) return all;
         var subs = functions().map(function (f) { return S(f.subId); }).filter(Boolean);
         return all.filter(function (r) { var ids = _arr(r.subIds).map(S).concat(r.subId ? [S(r.subId)] : []); return !ids.length || ids.some(function (x) { return subs.indexOf(x) >= 0; }); });
     }
-    function fcById(id) { return _arr(_g('acFhaData')).find(function (f) { return f && S(f.fcId) === S(id); }) || null; }
+    function fcById(id) { return crewFcs().find(function (f) { return S(f.fcId) === S(id); }) || _arr(_g('acFhaData')).find(function (f) { return f && S(f.fcId) === S(id); }) || null; }
     function fcLabel(f) { return f ? S(f.fcId) + ' ' + _short(f.fcDesc || f.failureCondition || '', 80) : ''; }
     function phases() { var p = []; try { p = HF().projectPhaseOptions(); } catch (_) {} return p.filter(function (x) { return x && !/^all phases$/i.test(x); }); }
     function _phaseList(v) { return S(v).split(',').map(S).filter(Boolean); }
