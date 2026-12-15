@@ -6,7 +6,7 @@ Safety Lab Aero, Inc. (Delaware; operating from Colorado, USA). Contact: waqas.n
 
 ## Product pages
 
-- [Home](https://safetylabaero.com/): what the workspace is, the ARP 4761A spine, integrations, pricing.
+- [Home](https://safetylabaero.com/): what the workspace is, the ARP 4761A spine, integrations, contact form.
 - [Fault tree analysis](https://safetylabaero.com/fault-tree-analysis): static and dynamic gates, direct top-event probability, cut sets, importance measures, Monte Carlo.
 - [Functional hazard assessment](https://safetylabaero.com/functional-hazard-assessment): AFHA and SFHA, per-phase effects, severity to probability target and DAL, import that refuses to guess.
 - [ARP 4761A process](https://safetylabaero.com/arp-4761a): FHA, PASA, PSSA, SSA, FMEA, CMA, PRA and ZSA mapped to the tool.
@@ -42,9 +42,9 @@ Safety Lab Aero, Inc. (Delaware; operating from Colorado, USA). Contact: waqas.n
 - [License agreement](https://safetylabaero.com/legal)
 - [Privacy policy](https://safetylabaero.com/privacy)
 
-## Pricing
+## Licensing
 
-Education: free for verified academic use. Pro: $1,500 per seat per month. Pro+: $2,500 per seat per month. Enterprise: custom, for organizations on an active type-certification program.
+Education: free for verified academic use. Commercial licensing is quoted per program, sized to the team, the tools needed and the deployment. Contact form: https://safetylabaero.com/#contact
 
 ## Facts worth getting right
 

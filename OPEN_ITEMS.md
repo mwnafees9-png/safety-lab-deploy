@@ -937,3 +937,12 @@ are the gaps. All are engineering-only, none touch customer data paths.
 - **Q15 — Accident series for LinkedIn:** TWA 800, Nimrod XV230, Austrian OF111 (2004), Air France 4590, Air India
   171. One post each: the common-cause analysis that would have caught it and the Safety Lab page that runs it.
   **PROGRESS: part 1 (TWA 800) is written, illustrated and scheduled from Waqas's personal profile for Mon 28 Sep 08:00 Mountain, with the NTSB reconstruction photograph as the cover. Four remain.** Standing rules for the rest are in the memory note `linkedin-accident-series`.
+
+### Petrel BW-250 demo (14 Dec 2026; see HANDOFF, both entries of that date)
+- **Release:** rebuilt on honest numbers and set public (PETREL_PUBLIC true), with the Golden Thread target flag. Shipped 14 Dec and checked live. Not committed.
+- **Three Major system trees with very small targets** (latent fault not reported, loss of anti skid, loss of one main bus): they trace to Catastrophic or Hazardous aircraft conditions. Follow up offered: an aircraft level partial loss row for each. Not started; needs Waqas.
+- **Thread map, circular flag:** _GTV_FLAGM in bindings_modules.js has no marker for "circular", so support_modules.js would start that label with "undefined". Small fix, not done.
+- **Other demos now show the flag:** HL-1 4 trees, Vayu 7. Their own numbers. Waqas to say whether those demos are reworked.
+- **Desktop:** the desktop bundle does not have the Petrel files or the flag yet.
+- **Not done:** process assurance audits and integration stimuli (INV-55, INV-56), DO-160 and assurance credit records (INV-24, INV-25), exposure cases (INV-38). HL-1 does not have them either.
+- **Website, same day:** the landing page "Contact us" change is live but not committed.

@@ -403,7 +403,14 @@ console.log('\n[O] an old project behaves exactly as before');
     });
     check('[O1] every demo project: the extracted failure conditions are identical to the old algorithm (' + same + ' of ' + projects + ')', projects >= 6 && same === projects, diffs.join(','));
     console.log('        blast radius on the demo projects: ' + cells + ' FCIM cells, ' + blank + ' blank (INV-68 lists them as not assessed yet), ' + withFha + ' condition cells with FHA rows (marking one N/A asks about them), 0 N/A today');
-    check('[O2] no demo project holds an N/A cell today (nothing changes until someone marks one)', cells > 0 && D.all().every(p => !p.data || JSON.stringify(p.data).indexOf('"tlNa"') < 0 && JSON.stringify(p.data).indexOf('"plNa"') < 0 && JSON.stringify(p.data).indexOf('"mNa"') < 0));
+    // 14 Dec 2026: the Petrel BW-250 demo marks cells not applicable on purpose (every system matrix cell is a condition or
+    // has its reason). The older demos still hold none, and every Petrel N/A cell carries its reason, who and when.
+    check('[O2] no demo project other than Petrel holds an N/A cell (nothing changes until someone marks one)', cells > 0 && D.all().filter(p => p.key !== 'showcase:petrel').every(p => !p.data || JSON.stringify(p.data).indexOf('"tlNa"') < 0 && JSON.stringify(p.data).indexOf('"plNa"') < 0 && JSON.stringify(p.data).indexOf('"mNa"') < 0));
+    {
+        const pt = D.all().find(p => p.key === 'showcase:petrel'), bad = []; let n = 0;
+        ((pt && pt.data && pt.data.systemsData) || []).forEach(s => (s.fcim || []).forEach(r => ['tl', 'pl', 'm'].forEach(k => { if (r[k + 'Na'] === undefined) return; n++; if (String(r[k + 'Na']).trim().length < 20 || r[k + 'NaBy'] !== 'engineer' || !r[k + 'NaAt'] || r[k + 'Id'] || r[k + 'Desc']) bad.push(s.id + ' ' + r.subId + ' ' + k); })));
+        check('[O2b] every N/A cell of the Petrel demo has a reason in words, who marked it and when, and holds no condition', n > 100 && bad.length === 0, n + ' cells, bad: ' + bad.slice(0, 5).join(', '));
+    }
     const legacy = { internalId: 1, subId: 'L1', tlId: 'L1-TL', tlDesc: 'Total loss of x', plId: '', plDesc: '', mId: 'L1-M', mDesc: 'Erroneous x' };
     check('[O3] an old row reads as before: conditions are conditions, a blank is blank (not N/A)', NA.state(legacy, 'tl') === 'condition' && NA.state(legacy, 'pl') === 'blank' && JSON.stringify(G._fcimExportRow(legacy)) === JSON.stringify(['L1', undefined, 'L1-TL', 'Total loss of x', '', '', 'L1-M', 'Erroneous x']));
 }

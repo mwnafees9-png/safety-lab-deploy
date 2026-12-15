@@ -48,9 +48,8 @@ export const LINKS = {
   Company: [
     ["/trust", "Trust and security"],
     ["/ai-guardrails", "AI guardrails"],
-    ["/#pricing", "Pricing"],
     ["/#about", "About"],
-    ["mailto:waqas.nafees@safetylabaero.com", "Contact"],
+    ["/#contact", "Contact us"],
     ["/app", "Sign in"],
   ],
   Legal: [

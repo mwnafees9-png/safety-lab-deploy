@@ -195,3 +195,10 @@ declares identity on a node sitting on an aircraft page. Max theoretical movers 
     seen an empty project live. Read app state through SLEnv (sl_env.js); in the test server send
     `Content-Security-Policy: script-src 'self' 'unsafe-inline'` with index.html (see
     tests/regression_markov_ai_20261106.test.js).
+
+34. **Reliability numbers are never tuned to pass a check (Waqas, 14 Dec 2026).** "we cant fabricate
+    reliability numbers to meet the budgets". A failure rate, a severity, a trace is set from what the
+    design is, then left alone. A fault tree that misses its target is a finding: it is shown (the
+    Golden Thread flags it) and reported, never made to pass. Only the top level of a tree is judged
+    against its target. No test pins how many trees pass or fail. Read the module before proposing a
+    change to it: the fault tree allocation already does equal and weighted apportionment.

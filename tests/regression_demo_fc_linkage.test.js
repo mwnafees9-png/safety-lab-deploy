@@ -95,7 +95,16 @@ function fcimMapOf(src) {
   return new Function('return ' + src.slice(open, end + 1))();
 }
 
-const files = fs.readdirSync(SITE).filter(n => /^demo_showcase_.*\.js$/.test(n)).sort();
+// 14 Dec 2026: the Petrel BW-250 demo builds its matrices from tables, not from a DEMO_FCIM literal, so its source cannot
+// be read the way the five below are. It is checked on the built project instead (same rule, [petrel] below).
+const files = fs.readdirSync(SITE).filter(n => /^demo_showcase_.*\.js$/.test(n) && n !== 'demo_showcase_petrel.js').sort();
+{
+  const pt = require('./lib/demo_projects_all.js').all().find(d => d.key === 'showcase:petrel');
+  const bad = []; let n = 0;
+  ((pt && pt.data && pt.data.systemsData) || []).forEach(s => { const mine = new Set(deriveExtractedFCs(s.fcim)); (s.fha || []).forEach(r => { n++; if (!mine.has(r.fcId)) bad.push(s.id + '/' + r.fcId); }); });
+  check('[petrel] every SFHA row of the built Petrel project resolves through its own system matrix (' + n + ' rows)', n > 100 && bad.length === 0, bad.slice(0, 4).join(', '));
+  check('[petrel] the Petrel builder does not hand-fill extractedFCs', ((pt && pt.data && pt.data.systemsData) || []).every(s => Array.isArray(s.extractedFCs) && s.extractedFCs.length === 0));
+}
 check('there are demo showcase files to check', files.length === 5, String(files.length));
 
 let totalRows = 0;

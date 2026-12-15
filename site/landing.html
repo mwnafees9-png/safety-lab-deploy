@@ -51,9 +51,7 @@
       ],
       "keywords": "ARP 4761A software, ARP 4754B, fault tree analysis software, FMEA software, common cause analysis, system safety assessment, DO-178C, DO-254, DAL allocation, eVTOL safety, SC-VTOL",
       "offers": [
-        { "@type": "Offer", "name": "Education", "price": "0", "priceCurrency": "USD", "category": "SaaS", "availability": "https://schema.org/InStock", "url": "https://safetylabaero.com/#pricing", "description": "Free for verified academic use." },
-        { "@type": "Offer", "name": "Pro", "price": "1500", "priceCurrency": "USD", "category": "SaaS", "availability": "https://schema.org/InStock", "url": "https://safetylabaero.com/#pricing", "description": "Per seat per month. Full classical toolset, 10-day free trial.", "priceSpecification": { "@type": "UnitPriceSpecification", "price": "1500", "priceCurrency": "USD", "unitText": "seat per month" } },
-        { "@type": "Offer", "name": "Pro+", "price": "2500", "priceCurrency": "USD", "category": "SaaS", "availability": "https://schema.org/InStock", "url": "https://safetylabaero.com/#pricing", "description": "Per seat per month. AI-assisted authoring and the DO-330 tool-qualification kit.", "priceSpecification": { "@type": "UnitPriceSpecification", "price": "2500", "priceCurrency": "USD", "unitText": "seat per month" } }
+        { "@type": "Offer", "name": "Education", "price": "0", "priceCurrency": "USD", "category": "SaaS", "availability": "https://schema.org/InStock", "url": "https://safetylabaero.com/#contact", "description": "Free for verified academic use. Commercial licensing is quoted per program: contact us." }
       ],
       "publisher": { "@id": "https://safetylabaero.com/#org" }
     },
@@ -217,7 +215,7 @@ body {
 }
 .nav { background: rgba(255, 255, 255, 0.82) !important; -webkit-backdrop-filter: saturate(160%) blur(14px); backdrop-filter: saturate(160%) blur(14px); }
 /* glass surfaces: anything that was a white card is now translucent glass */
-.pricing-card, .feature-card, .tst-card, .process-card-prev, .about-card, .nav-more-menu {
+.contact-card, .feature-card, .tst-card, .process-card-prev, .about-card, .nav-more-menu {
     background: var(--bg-card) !important;
     border-color: var(--border-hair) !important;
     -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
@@ -231,7 +229,7 @@ a { color: var(--accent); }
 /* clipped gradient text needs a LIGHT gradient on the dark wash */
 .hero h1 .grad-text { background: linear-gradient(135deg, #007aff 0%, #af52de 100%); -webkit-background-clip: text; background-clip: text; }
 /* one continuous wash: sections never paint over the page gradient */
-.hero, .process-preview, .features, .pricing, .about, .tst-section, .golden-thread, footer { background: transparent !important; }
+.hero, .process-preview, .features, .contact, .about, .tst-section, .golden-thread, footer { background: transparent !important; }
 .pgdots a { background: rgba(255,255,255,0.28); border-color: rgba(255,255,255,0.45); }
 .pgdots a .pgtip { background: rgba(16,26,56,0.92); color: #F2F5FC; border-color: rgba(255,255,255,0.22); }
 /* Phase 62.6 — zero radii site-wide; inline-styled circles stay round. */
@@ -561,113 +559,76 @@ section {
     .process-strip { grid-template-columns: repeat(3, 1fr); }
 }
 
-/* ─── Pricing */
-.pricing { background: var(--bg-soft); }
-.pricing-grid {
+/* ─── Contact */
+.contact { background: var(--bg-soft); }
+.contact-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: var(--s-4);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--s-6);
     margin-top: var(--s-6);
+    text-align: left;
+    align-items: stretch;
 }
-.tier-card {
+.contact-card {
     background: var(--bg-card);
     border: 1px solid var(--border-hair);
     border-radius: var(--r-lg);
     padding: var(--s-5);
-    display: flex;
-    flex-direction: column;
-    gap: var(--s-3);
-    position: relative;
 }
-.tier-card.featured {
-    border-color: var(--brand-blue);
-    box-shadow: 0 0 0 1px var(--brand-blue), var(--shadow-md);
+.contact-grid > .contact-card { display: flex; flex-direction: column; }
+.contact-grid > .contact-card > .contact-form { flex: 1; }
+.contact-grid > .contact-card > .contact-steps { flex: 1; justify-content: space-evenly; }
+.contact-steps { list-style: none; padding: 0; margin: 0 0 var(--s-5); display: flex; flex-direction: column; gap: var(--s-5); counter-reset: cstep; }
+.contact-steps li { counter-increment: cstep; display: grid; grid-template-columns: 34px 1fr; gap: var(--s-3); align-items: start; font-size: 14.5px; line-height: 1.5; color: var(--text); }
+.contact-steps li::before {
+    content: counter(cstep);
+    width: 30px; height: 30px; border-radius: 999px;
+    background: var(--grad); color: #fff; font-weight: 700; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
 }
-.tier-card.featured::before {
-    content: 'Most popular';
-    position: absolute;
-    top: -10px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: var(--grad);
-    color: #fff;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 3px 12px;
-    border-radius: 999px;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-}
-.tier-name {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-strong);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-}
-.tier-price {
-    font-size: 32px;
-    font-weight: 700;
-    color: var(--text-strong);
-    letter-spacing: -0.02em;
-}
-.tier-price small {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-muted);
-}
-.tier-desc {
-    font-size: 13.5px;
-    color: var(--text-muted);
-    line-height: 1.5;
-    min-height: 40px;
-}
-.tier-features {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--s-2);
-}
-.tier-features li {
-    font-size: 13.5px;
-    color: var(--text);
-    display: flex;
-    gap: 8px;
-    align-items: flex-start;
-}
-.tier-features li::before {
-    content: '✓';
-    color: var(--brand-blue);
-    font-weight: 700;
-    flex-shrink: 0;
-    margin-top: 1px;
-}
-.tier-btn {
-    margin-top: auto;
-    padding: 10px 16px;
-    border-radius: var(--r-md);
-    text-align: center;
-    font-weight: 600;
-    font-size: 14px;
-    text-decoration: none;
-    border: 1px solid var(--border);
+.contact-steps b { display: block; color: var(--text-strong); font-size: 15px; }
+.contact-alt { font-size: 14px; line-height: 1.55; color: var(--text); border-top: 1px solid var(--border-hair); padding-top: var(--s-4); margin: 0 0 var(--s-3); }
+.contact-alt:last-child { margin-bottom: 0; }
+.contact-form { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); }
+.contact-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.contact-field.wide { grid-column: 1 / -1; }
+.contact-field label { font-size: 13px; font-weight: 600; color: var(--text-strong); }
+.contact-field label span { font-weight: 500; color: var(--text-muted); }
+.contact-field input, .contact-field select, .contact-field textarea {
+    width: 100%; box-sizing: border-box;
+    font: inherit; font-size: 15px; color: var(--text-strong);
     background: var(--bg-card);
-    color: var(--text-strong);
-    transition: background 0.15s ease;
+    border: 1px solid var(--border); border-radius: var(--r-md);
+    padding: 10px 12px;
 }
-.tier-card.featured .tier-btn {
-    background: var(--grad);
-    color: #fff;
-    border-color: transparent;
+.contact-field textarea { min-height: 120px; resize: vertical; }
+.contact-field input:focus, .contact-field select:focus, .contact-field textarea:focus {
+    outline: 2px solid var(--brand-blue); outline-offset: 1px; border-color: var(--brand-blue);
 }
-.tier-btn:hover { background: var(--bg-soft); text-decoration: none; }
-.tier-card.featured .tier-btn:hover { opacity: 0.92; }
+.contact-field.bad input, .contact-field.bad select { border-color: #d92d20; }
+.contact-hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; }
+.contact-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
+.contact-send {
+    font: inherit; font-size: 15px; font-weight: 600; color: #fff;
+    background: var(--grad); border: 0; border-radius: var(--r-md);
+    padding: 12px 28px; cursor: pointer;
+}
+.contact-send:hover { opacity: 0.92; }
+.contact-send[disabled] { opacity: 0.6; cursor: default; }
+.contact-status { font-size: 14px; color: var(--text); margin: 0; }
+.contact-status.err { color: #b42318; }
+.contact-done { text-align: center; padding: var(--s-6) var(--s-4); }
+.contact-done h3 { font-size: 22px; margin: 0 0 var(--s-3); color: var(--text-strong); }
+.contact-done p { font-size: 15px; margin: 0; color: var(--text); }
+@media (max-width: 860px) {
+    .contact-grid { grid-template-columns: 1fr; }
+    .contact-grid > .contact-card:first-child { order: 2; }
+    .contact-form { grid-template-columns: 1fr; }
+}
 .hero-for{font-size:15px;font-weight:600;margin:12px auto 22px;max-width:760px;text-align:center;color:var(--text)}
 .tst-note{font-size:12.5px;color:var(--text-muted);text-align:center;max-width:760px;margin:6px auto var(--s-5)}
-.pricing-note {
-    margin-top: var(--s-5);
+.contact-note {
+    margin-top: var(--s-4);
     font-size: 13px;
     color: var(--text-muted);
     text-align: center;
@@ -792,7 +753,6 @@ footer {
     .hero-ctas .btn { width: 100%; justify-content: center; }
     .section-title { font-size: clamp(21px, 6vw, 30px); }
     .process-strip { grid-template-columns: repeat(2, 1fr); }
-    .tier-price { font-size: 28px; }
 }
 
 /* ── Golden thread interactive graphic ───────────────────────────────── */
@@ -989,18 +949,18 @@ footer {
 body{text-align:center}
 .nav-inner{text-align:left}
 /* width-capped blocks were anchored to the left edge of the column; center the boxes themselves */
-.section-sub,.tst-lead,.tst-quote blockquote,.hero-inner,.hero-sub,.pricing-note{margin-left:auto !important;margin-right:auto !important}
+.section-sub,.tst-lead,.tst-quote blockquote,.hero-inner,.hero-sub,.contact-note{margin-left:auto !important;margin-right:auto !important}
 .feature-icon,.tst-card-ic,.founder-avatar{margin-left:auto;margin-right:auto}
-.tst-byline,.tier-features li,.gt-chrome,.gt-legend,.foot-inner,.foot-links,.tst-pills,.related,.hero-ctas,.tst-themes{justify-content:center}
+.tst-byline,.gt-chrome,.gt-legend,.foot-inner,.foot-links,.tst-pills,.related,.hero-ctas,.tst-themes{justify-content:center}
 .foot-inner{gap:var(--s-6)}
 .gt-expand{margin-left:0}
 /* container borders: thicker + ink, matching the app's black-border containers */
-.pricing-card,.feature-card,.tst-card,.process-card-prev,.about-card,.founder-card,.process-strip,.tst-quote,.gt-panel,.nav-more-menu{
+.contact-card,.feature-card,.tst-card,.process-card-prev,.about-card,.founder-card,.process-strip,.tst-quote,.gt-panel,.nav-more-menu{
   border-width:2px !important;border-style:solid !important;border-color:#14171c !important;
 }
 .tst-section{border-top:0;border-bottom:0}
 /* gradient separator between every main section */
-.process-preview,.golden-thread,.features,.pricing,.about,.cta-strip,.tst-section,footer{
+.process-preview,.golden-thread,.features,.contact,.about,.cta-strip,.tst-section,footer{
   border-top:4px solid transparent;border-image:linear-gradient(90deg,#007aff 0%,#af52de 100%) 1;
 }
 /* golden-thread section: leftovers from the old dark wash, restyled for the light page */
@@ -1084,7 +1044,7 @@ body{text-align:center}
             <a href="#mbsa">MBSA</a>
             <a href="#connect">Integrations</a>
             <a href="#you">The Story</a>
-            <a href="#pricing">Pricing</a>
+            <a href="#contact">Contact</a>
             <div class="nav-more">
                 <button class="nav-more-btn" aria-haspopup="true" aria-expanded="false">More <span aria-hidden="true">▾</span></button>
                 <div class="nav-more-menu" role="menu">
@@ -1116,7 +1076,7 @@ body{text-align:center}
         </p>
         <p class="hero-for">For safety and certification teams on active Part 25, Part 23 and SC-VTOL programs.</p>
         <div class="hero-ctas">
-            <a href="/app" class="btn btn-primary">Start free trial</a>
+            <a href="#contact" class="btn btn-primary">Contact us</a>
             <a href="https://updates.safetylabaero.com/desktop/SafetyLabAero-mac-arm64.dmg" class="btn btn-secondary">⬇ Download for Mac</a>
             <a href="https://updates.safetylabaero.com/desktop/SafetyLabAero-win-x64.exe" class="btn btn-secondary">⬇ Download for Windows</a>
             <a href="#how" class="btn btn-secondary">See how it works</a>
@@ -2279,82 +2239,137 @@ body{text-align:center}
 </style>
 
 <!-- ═══════════════════════════════════════════════════════════════════════
-     Pricing
+     Contact (replaced the pricing section, 14 Dec 2026)
      ═══════════════════════════════════════════════════════════════════════ -->
-<section class="pricing" id="pricing">
+<section class="contact" id="contact">
+    <span id="pricing" aria-hidden="true"></span>
     <div class="container">
-        <span class="section-eyebrow">Pricing</span>
-        <h2 class="section-title">Real numbers. No "contact us" for the basics.</h2>
+        <span class="section-eyebrow">Contact</span>
+        <h2 class="section-title">Tell us about your program.</h2>
         <p class="section-sub">
-            Aerospace buyers respect transparency. Every tier includes the full safety workspace; what changes is the scale and the support depth.
+            Every aircraft program is different, so we size Safety Lab to yours. Send us a few details and we will get back to you.
         </p>
 
-        <div class="pricing-grid">
+        <div class="contact-grid">
 
-            <div class="tier-card">
-                <div class="tier-name">Education</div>
-                <div class="tier-price">Free <small>/ forever</small></div>
-                <div class="tier-desc">Verified .edu or academic, for individual coursework, thesis work, and research.</div>
-                <ul class="tier-features">
-                    <li>Full FTA / FMEA / FHA tools</li>
-                    <li>Component library</li>
-                    <li>Reports in Word and PDF</li>
-                    <li>Email support</li>
-                </ul>
-                <a href="/app" class="tier-btn">Sign up free</a>
+            <div class="contact-card">
+                <ol class="contact-steps">
+                    <li><div><b>We reply by email</b>Your request goes straight to our team, and an engineer answers it.</div></li>
+                    <li><div><b>A working demo</b>One hour on a full aircraft example, from the hazard assessment to generated fault trees and requirements.</div></li>
+                    <li><div><b>A proposal sized to you</b>Licensing matched to your team, your program and how you want to deploy.</div></li>
+                </ol>
+                <p class="contact-alt">
+                    <strong>Would you prefer to pick a time?</strong> <a href="https://bookings.cloud.microsoft/bookwithme/user/0e0ecdee9067430bbe5fa9e064ed5b66@safetylabaero.com/meetingtype/NJbs1NJWd0qFwbgR4s7L4Q2?anonymous&amp;ismsaljsauthenabled&amp;ep=mCardFromTile" target="_blank" rel="noopener" data-talk="1">Book a demo</a>
+                </p>
+                <p class="contact-alt">
+                    <strong>Students and academics:</strong> Safety Lab is free for verified academic use. <a href="/app">Sign up free</a>
+                </p>
             </div>
 
-            <div class="tier-card">
-                <div class="tier-name">Pro</div>
-                <div class="tier-price">$1,500 <small>/ seat &middot; month</small></div>
-                <div class="tier-desc">Working safety engineers: the full classical toolset, no AI assist.</div>
-                <ul class="tier-features">
-                    <li>Everything in Education</li>
-                    <li>End-to-end requirements workflow</li>
-                    <li>Verification evidence tracking</li>
-                    <li>Configuration baselines</li>
-                    <li>Means of Compliance matrix</li>
-                    <li>10-day free trial</li>
-                </ul>
-                <a href="/app" class="tier-btn">Start 10-day trial</a>
-            </div>
-
-            <div class="tier-card featured">
-                <div class="tier-name">Pro+</div>
-                <div class="tier-price">$2,500 <small>/ seat &middot; month</small></div>
-                <div class="tier-desc">AI-assisted authoring + DO-330 tool-qualification kit.</div>
-                <ul class="tier-features">
-                    <li>Everything in Pro</li>
-                    <li>AI Assistant (hosted)</li>
-                    <li>DO-330 dossier (9 docs)</li>
-                    <li>Priority support</li>
-                    <li>ITAR-aware AI blocking (self-hosted / air-gap)</li>
-                </ul>
-                <a href="/app" class="tier-btn">Start 10-day trial</a>
-            </div>
-
-            <div class="tier-card">
-                <div class="tier-name">Enterprise</div>
-                <div class="tier-price">Custom</div>
-                <div class="tier-desc">Organizations running certification programs: teams, controlled environments, qualification support.</div>
-                <ul class="tier-features">
-                    <li>Everything in Pro+, multi-seat</li>
-                    <li>Independent review &amp; sign-off chains, gates &amp; evidence packages</li>
-                    <li>RM integration: Jama live + ReqIF (DOORS / Polarion / Codebeamer)</li>
-                    <li>SSO &amp; user provisioning</li>
-                    <li>On-prem / air-gap deployment (ITAR &amp; non-US regimes)</li>
-                    <li>DO-330 tool-qualification support &middot; support SLA</li>
-                </ul>
-                <a href="https://bookings.cloud.microsoft/bookwithme/user/0e0ecdee9067430bbe5fa9e064ed5b66@safetylabaero.com/meetingtype/oElKBQ9tjUmUatjI9zx3cg2?anonymous&amp;ismsaljsauthenabled&amp;ep=mCardFromTile" target="_blank" rel="noopener" class="tier-btn" data-talk="1">Talk to us about your program</a>
+            <div class="contact-card">
+                <form class="contact-form" id="contact-form" novalidate>
+                    <div class="contact-field">
+                        <label for="cf-name">Name</label>
+                        <input id="cf-name" name="name" type="text" autocomplete="name" maxlength="120" required>
+                    </div>
+                    <div class="contact-field">
+                        <label for="cf-email">Work email</label>
+                        <input id="cf-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+                    </div>
+                    <div class="contact-field">
+                        <label for="cf-company">Company</label>
+                        <input id="cf-company" name="company" type="text" autocomplete="organization" maxlength="160" required>
+                    </div>
+                    <div class="contact-field">
+                        <label for="cf-role">Role <span>(optional)</span></label>
+                        <input id="cf-role" name="role" type="text" autocomplete="organization-title" maxlength="120">
+                    </div>
+                    <div class="contact-field">
+                        <label for="cf-program">Aircraft or program <span>(optional)</span></label>
+                        <input id="cf-program" name="program" type="text" maxlength="200">
+                    </div>
+                    <div class="contact-field">
+                        <label for="cf-team">Team size <span>(optional)</span></label>
+                        <select id="cf-team" name="team_size">
+                            <option value="">Select</option>
+                            <option>1 to 5</option>
+                            <option>6 to 20</option>
+                            <option>21 to 50</option>
+                            <option>More than 50</option>
+                        </select>
+                    </div>
+                    <div class="contact-field wide">
+                        <label for="cf-message">What would you like to see? <span>(optional)</span></label>
+                        <textarea id="cf-message" name="message" maxlength="4000"></textarea>
+                    </div>
+                    <div class="contact-hp" aria-hidden="true">
+                        <label for="cf-website">Leave this field empty</label>
+                        <input id="cf-website" name="website" type="text" tabindex="-1" autocomplete="off">
+                    </div>
+                    <div class="contact-actions">
+                        <button type="submit" class="contact-send" id="contact-send">Send</button>
+                        <p class="contact-status" id="contact-status" role="status" aria-live="polite"></p>
+                    </div>
+                </form>
             </div>
 
         </div>
 
-        <p class="pricing-note">
-            Pro and Pro+ are <strong>individual licenses</strong>, priced per seat and billed monthly. Cancel anytime. Use by an organization on an active type-certification program requires an <strong>Enterprise</strong> license. Education is free for verified academic use.
-         How your data is handled, including ITAR-aware routing of AI requests, is set out on the <a href="/trust">trust page</a> and the <a href="/security">security page</a>.</p>
+        <p class="contact-note">
+            We use these details only to reply to you. How your data is handled is set out on the <a href="/privacy">privacy page</a>, the <a href="/trust">trust page</a> and the <a href="/security">security page</a>.
+        </p>
     </div>
 </section>
+<script>
+/* Contact form (14 Dec 2026). Sends the request to the notify-contact function, which saves it and
+   emails it to the team. No third-party form service. If the request cannot be sent, the visitor is
+   told so and given the email address, never a false "sent". */
+(function () {
+    var form = document.getElementById('contact-form');
+    if (!form) return;
+    var ENDPOINT = 'https://fhrqkhdrwbfnizkepkch.supabase.co/functions/v1/notify-contact';
+    var send = document.getElementById('contact-send');
+    var status = document.getElementById('contact-status');
+    var MAIL = 'waqas.nafees@safetylabaero.com';
+    function val(n) { return (form.elements[n] && form.elements[n].value || '').trim(); }
+    function mark(n, bad) { var f = form.elements[n]; if (f && f.parentNode) f.parentNode.classList.toggle('bad', !!bad); }
+    function say(text, err) { status.textContent = text; status.classList.toggle('err', !!err); }
+    function fail() {
+        status.classList.add('err');
+        status.textContent = 'We could not send this just now. Please try again, or email us at ';
+        var a = document.createElement('a'); a.href = 'mailto:' + MAIL; a.textContent = MAIL; status.appendChild(a);
+    }
+    form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var bad = [];
+        var okName = !!val('name'), okCompany = !!val('company');
+        var okEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val('email'));
+        mark('name', !okName); mark('company', !okCompany); mark('email', !okEmail);
+        if (!okName) bad.push('your name'); if (!okEmail) bad.push('a valid work email'); if (!okCompany) bad.push('your company');
+        if (bad.length) { say('Please add ' + bad.join(', ') + '.', true); return; }
+        send.disabled = true; say('Sending...', false);
+        var body = { name: val('name'), email: val('email'), company: val('company'), role: val('role'),
+                     program: val('program'), team_size: val('team_size'), message: val('message'),
+                     website: val('website'), source_url: String(location.href).slice(0, 500) };
+        fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); })
+            .then(function (res) {
+                if (res.status === 200 && res.j && res.j.ok) {
+                    var done = document.createElement('div'); done.className = 'contact-done';
+                    var h = document.createElement('h3'); h.textContent = 'Thank you. Your request is with us.';
+                    var t = document.createElement('p'); t.textContent = 'We will reply to ' + body.email + '.';
+                    done.appendChild(h); done.appendChild(t);
+                    form.parentNode.replaceChild(done, form);
+                    return;
+                }
+                send.disabled = false;
+                if (res.status === 422) { say('Please check your name, work email and company, then send again.', true); return; }
+                fail();
+            })
+            .catch(function () { send.disabled = false; fail(); });
+    });
+})();
+</script>
 
 <!-- ═══════════════════════════════════════════════════════════════════════
      About / Founder
@@ -2396,8 +2411,8 @@ body{text-align:center}
 <section class="cta-strip">
     <div class="container">
         <h2>Stop reconciling. Start certifying.</h2>
-        <p>Spin up a free trial: full Pro tier, no credit card for 10 days.</p>
-        <a href="/app" class="btn">Start free trial</a>
+        <p>Tell us about your aircraft and your team, and we will show you Safety Lab on a full aircraft example.</p>
+        <a href="#contact" class="btn">Contact us</a>
         <a href="https://updates.safetylabaero.com/desktop/SafetyLabAero-mac-arm64.dmg" class="btn" style="margin-left: 10px;">⬇ Download for Mac</a>
         <a href="https://updates.safetylabaero.com/desktop/SafetyLabAero-win-x64.exe" class="btn" style="margin-left: 10px;">⬇ Download for Windows</a>
         <p style="font-size:12px; opacity:.65; margin-top:10px;"><a href="https://updates.safetylabaero.com/desktop/SafetyLabAero-mac-x64.dmg" style="color:inherit; text-decoration:underline;">Intel Mac version</a> · Windows updates itself · Mac: Help → Check for Updates</p>
@@ -2437,10 +2452,9 @@ body{text-align:center}
             <a href="/autopilots">Autopilots</a>
             <a href="/medini-analyze-alternative">Medini Analyze alternative</a>
             <a href="/ai-guardrails">AI guardrails</a>
-            <a href="#pricing">Pricing</a>
+            <a href="#contact">Contact</a>
             <a href="#about">About</a>
             <a href="/app">Sign in</a>
-            <a href="mailto:waqas.nafees@safetylabaero.com">Contact</a>
             <a href="/legal">Legal</a>
             <a href="/privacy">Privacy</a>
         </div>

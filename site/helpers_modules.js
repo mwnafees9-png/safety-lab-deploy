@@ -12158,7 +12158,7 @@ function _gtvShowEcoModal(key, graph){
         function pills(arr){
             return '<div style="display:flex; flex-wrap:wrap; gap:7px;">' + arr.map(m => {
                 const fc = m.flag ? _GTV_FLAGC[m.flag] : _GTV_COLOR[m.kind];
-                const tag = m.flag ? '<span style="margin-left:5px; font-size:10px; font-weight:700; color:' + fc + ';">' + m.flag.toUpperCase() + '</span>' : '';
+                const tag = m.flag ? '<span style="margin-left:5px; font-size:10px; font-weight:700; color:' + fc + ';">' + _gtvFlagLabel(m.flag) + '</span>' : '';
                 const nav = !!m.ref && m.kind !== 'vv';
                 const arrow = nav ? '<span style="margin-left:5px; opacity:.45; font-size:12px;">→</span>' : '';
                 return '<span class="gtem-pill"' + (nav ? (' data-navkey="' + esc(m.key) + '" role="button" tabindex="0" title="Open ' + esc(m.label) + '"') : '')
@@ -12180,7 +12180,7 @@ function _gtvShowEcoModal(key, graph){
                   + '<span style="width:9px; height:9px; border-radius:3px; background:' + _GTV_COLOR[n.kind] + '; flex:none;"></span>Open ' + esc(n.label)
                   + '<span style="opacity:.45; font-size:12px;">→</span></span></div>'
                 : '')
-            + (n.flag ? '<div style="margin:2px 0 10px; padding:9px 12px; border-radius:8px; border:1px solid ' + _GTV_FLAGC[n.flag] + '; background:var(--color-surface-1); font-size:12.5px; color:' + _GTV_FLAGC[n.flag] + ';"><strong>' + n.flag.toUpperCase() + '</strong>' + (n.flagReason ? ' — ' + esc(n.flagReason) : '') + '</div>' : '');
+            + (n.flag ? '<div style="margin:2px 0 10px; padding:9px 12px; border-radius:8px; border:1px solid ' + _GTV_FLAGC[n.flag] + '; background:var(--color-surface-1); font-size:12.5px; color:' + _GTV_FLAGC[n.flag] + ';"><strong>' + _gtvFlagLabel(n.flag) + '</strong>' + (n.flagReason ? ' — ' + esc(n.flagReason) : '') + '</div>' : '');
         _GTV_LAYERS.forEach(l => { if(groups[l].length){ body += '<div style="margin-top:13px;"><div style="font-size:12px; font-weight:700; color:var(--color-text-secondary); margin-bottom:7px;">' + _GTV_LNAME[l] + ' (' + groups[l].length + ')</div>' + pills(groups[l]) + '</div>'; } });
         if(n.kind === 'func'){ body += '<button class="action-btn" id="gtem-report" style="margin-top:16px; background:var(--color-accent);" data-sub="' + esc(n.id) + '">📄 Generate trace report for ' + esc(n.id) + '</button>'; }
 

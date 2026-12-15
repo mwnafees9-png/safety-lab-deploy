@@ -308,7 +308,7 @@ const flush = () => new Promise(r => setImmediate(r));
     const IDX = S('index.html'), at = s => IDX.indexOf(s);
     check('[P] content_guard.js loads before cloud_writer.js and crdt_sync.js', at('content_guard.js?v=1.0') > 0 && at('content_guard.js?v=1.0') < at('cloud_writer.js?v=1.5') && at('content_guard.js?v=1.0') < at('crdt_sync.js?v=3.1'));
     check('[P] project_recovery.js loads after crdt_sync.js and the load clean-ups', at('project_recovery.js?v=1.1') > at('crdt_sync.js?v=3.1') && at('project_recovery.js?v=1.1') > at('stale_revive.js'));
-    check('[P] save_state.js 3.8', at('save_state.js?v=3.8') > 0);
+    check('[P] save_state.js 3.9 (14 Dec 2026: the Petrel demo loader is a known loader)', at('save_state.js?v=3.9') > 0);
     check('[P] change_journal_sync.js 1.3', at('change_journal_sync.js?v=1.3') > 0);
 
     console.log('\n' + pass + ' passed, ' + fail + ' failed');

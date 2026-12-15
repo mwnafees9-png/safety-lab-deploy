@@ -28,8 +28,9 @@ const gt = fs.readFileSync(path.join(__dirname, '..', 'site', 'gt_thread.js'), '
 
 // 24 Oct 2026: a fourth flag, finding (an open FMEA finding on the verification side), amber like stale
 // 1 Nov 2026 (item 45): a fifth, circular (a tree on or above a circular transfer, no valid result), red
-check('the flag colours are still declared (compromised red, stale amber, obsolete grey, finding amber, circular red)',
-  /FLAG = \{ compromised: RED, stale: AMBER, obsolete: INK3, finding: AMBER, circular: RED \}/.test(gt),
+// 14 Dec 2026: a sixth, target (a top level fault tree that does not meet its target), red
+check('the flag colours are still declared (compromised red, stale amber, obsolete grey, finding amber, circular red, target red)',
+  /FLAG = \{ compromised: RED, stale: AMBER, obsolete: INK3, finding: AMBER, circular: RED, target: RED \}/.test(gt),
   'if the palette changed, this test needs rewriting, not deleting');
 
 check('the link painter no longer colours on mere presence',

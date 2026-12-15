@@ -39,7 +39,8 @@
     const SAF_C = '#586472', RAM_C = '#C88A00', HF_C = '#7A3EA8';
     const INK = '#101216', INK3 = '#14171c', MUTE = '#14171c', HAIR = '#14171c';
     const RED = '#C0231D', GREEN = '#0E7A3C', AMBER = '#C88A00', BLUE = '#2E6BD6';
-    const FLAG = { compromised: RED, stale: AMBER, obsolete: INK3, finding: AMBER, circular: RED };   // circular (1 Nov 2026, item 45): a fault tree on or above a circular transfer, no valid result   // finding (24 Oct 2026): an open FMEA finding on the verification side
+    const FLAG = { compromised: RED, stale: AMBER, obsolete: INK3, finding: AMBER, circular: RED, target: RED };   // target (14 Dec 2026): a fault tree whose top does not meet its target
+    const FLAG_LABEL = { circular: 'NO RESULT', target: 'TARGET NOT MET' };   // circular (1 Nov 2026, item 45): a fault tree on or above a circular transfer, no valid result   // finding (24 Oct 2026): an open FMEA finding on the verification side
     const PROVC = { human: '#2E6BD6', ai: '#7A3EA8', engine: '#0E7490' };
     const PROVL = { human: 'Human', ai: 'AI', engine: 'Engine' };
 
@@ -298,7 +299,7 @@
             c += '<text x="' + (px + pw / 2) + '" y="' + (py + 8.7) + '" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">' + PROVL[pv] + '</text>';
             // bottom-left chip: flag OR role
             let bl = null;
-            if (n.flag) bl = { t: (n.flag === 'circular' ? 'NO RESULT' : n.flag.toUpperCase()), c: ((n.flag === 'stale' || n.flag === 'finding') ? AMBER : n.flag === 'obsolete' ? INK3 : RED) };
+            if (n.flag) bl = { t: (FLAG_LABEL[n.flag] || n.flag.toUpperCase()), c: ((n.flag === 'stale' || n.flag === 'finding') ? AMBER : n.flag === 'obsolete' ? INK3 : RED) };
             else if (n.kind === 'sys' && n.role) { const base = n.role === 'primary' ? 'PRIMARY' : 'RESOURCE'; bl = { t: (n.role === 'resource' && (n.hops || 1) > 1) ? base + ' ·' + n.hops : base, c: n.role === 'primary' ? '#12A150' : AMBER }; }
             if (bl) {
                 const rw = bl.t.length * 5.1 + 10, rx = p.x + 11, ry = p.y + p.h - 15;
@@ -306,7 +307,7 @@
             }
             const dot = statusDot(n);
             if (dot && !bl) c += '<circle cx="' + (p.x + 16) + '" cy="' + (p.y + p.h - 9) + '" r="3.5" fill="' + dot + '"/>';
-            c += '<title>' + esc(n.label + (n.sub ? ' — ' + n.sub : '') + (n.flag ? '  [' + n.flag.toUpperCase() + (n.flagReason ? ': ' + n.flagReason : '') + ']' : '')) + '</title>';
+            c += '<title>' + esc(n.label + (n.sub ? ' — ' + n.sub : '') + (n.flag ? '  [' + (FLAG_LABEL[n.flag] || n.flag.toUpperCase()) + (n.flagReason ? ': ' + n.flagReason : '') + ']' : '')) + '</title>';
             c += '</g>';
             return c;
         }

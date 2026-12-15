@@ -37,6 +37,13 @@
             gate: 'slHL1Visible',
         },
         {
+            id: 'petrel', badge: 'Part 25 \u00b7 Blended wing body', accent: '#4E63D8',
+            title: 'Petrel BW-250 \u00b7 Blended Wing Body Airliner',
+            desc: 'A 250 seat blended wing body airliner with two engines above the aft body, fly by wire with no tail, and a wide flat pressure cabin. Thirty-eight systems and eighty-four aircraft failure conditions, each assessed in every flight phase, with a fault tree and its verification tree for every Major, Hazardous and Catastrophic condition, sixty-four zones, twenty-two particular risks and the common mode analysis. It opens with a CAD model that has the systems routed inside it, and with the plans, the combined effects and the human factors Autopilots answered. An invented aircraft: every gap in the specification is a declared assumption.',
+            loader: 'loadPetrelDemo',
+            gate: 'slPetrelVisible',
+        },
+        {
             id: 'halcyon', badge: 'Part 23 \u00b7 Hybrid-electric amphibian', accent: '#0E7C86',
             title: 'Halcyon HA-10 \u2014 Hybrid-Electric Amphibian',
             desc: 'A ten-seat hybrid-electric amphibian on 100\u2013500 nm coastal routes, certified to AC 23.1309-1E Class III. A complete end-to-end program: AFHA through ASA with allocation trees AND their verification mirrors, a Markov model on the dual-path powertrain, an MBSA architecture model, FMEA feeding FMES, the full CCA set, and requirements carried to verification. A fictional aircraft on a thin specification: every gap is a declared assumption, marked as such.',

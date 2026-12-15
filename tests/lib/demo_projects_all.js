@@ -26,6 +26,7 @@ function all() {
   add('showcase:vayu', () => fromFile('demo_showcase_vayu.js', sb => (sb.SL_SHOWCASE_VAYU || sb.module.exports).build(), ['demo_kit.js']));
   add('showcase:sora', () => fromFile('demo_showcase_sora.js', sb => sb.SL_SHOWCASE_SORA.build(), ['demo_kit.js']));
   add('showcase:hl1', () => require(path.join(SITE, 'demo_showcase_hl1.js')).build());
+  add('showcase:petrel', () => fromFile('demo_showcase_petrel.js', sb => sb.SL_SHOWCASE_PETREL.build(), ['demo_kit.js']));
   add('showcase:kestrel25', () => fromFile('demo_showcase_kestrel25.js', sb => { const k = Object.keys(sb).find(n => /^SL_SHOWCASE/.test(n)); return (k ? sb[k] : sb.module.exports).build(); }));
   return out;
 }

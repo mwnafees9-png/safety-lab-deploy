@@ -32,7 +32,7 @@ const SEVS = new Set(['Catastrophic', 'Hazardous', 'Major', 'Minor', 'Negligible
 const keyP = x => String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]+/g, '');
 const demos = L.all();
 const gapsAll = [], twiceAll = [], badNA = [], badRows = [];
-check('the eight built-in demos build', demos.length === 8 && demos.every(d => !d.error), demos.filter(d => d.error).map(d => d.key + ': ' + d.error).join(' | '));
+check('the nine built-in demos build', demos.length === 9 && demos.every(d => !d.error), demos.filter(d => d.error).map(d => d.key + ': ' + d.error).join(' | '));
 for (const d of demos) {
     if (d.error) continue;
     const D = d.data, prof = (D.flightPhasesData || []).map(p => String((p && p.phase) || '').trim()).filter(x => x && !/^all phases$/i.test(x));

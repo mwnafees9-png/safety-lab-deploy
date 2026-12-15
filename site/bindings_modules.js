@@ -2257,9 +2257,11 @@ const _GTV_LNAME  = { func:'Function', sys:'System', stpa:'STPA', fc:'Failure co
 
 const _GTV_COLOR  = { func:'#2E6FB0', sys:'#1D9E75', stpa:'#6D28D9', fc:'#7F77DD', fta:'#D85A30', cca:'#BA7517', ph:'#A8552E', ip:'#0E7490', req:'#D4537E', vv:'#639922', ram:'#C88A00', hf:'#7A3EA8' };
 
-const _GTV_FLAGC  = { compromised:'#E2524A', obsolete:'#6B7280', stale:'#E0A53A', finding:'#E0A53A' };
+const _GTV_FLAGC  = { compromised:'#E2524A', obsolete:'#6B7280', stale:'#E0A53A', finding:'#E0A53A', target:'#E2524A' };
+// 14 Dec 2026: what a flag is called on the thread. 'target' is a fault tree whose top does not meet its target (fta_view_modules.js, _gtvTargetMiss).
+function _gtvFlagLabel(flag){ return flag === 'target' ? 'TARGET NOT MET' : String(flag || '').toUpperCase(); }
 
-const _GTV_FLAGM  = { compromised:'⚠ ', obsolete:'⊘ ', stale:'↻ ', finding:'⚑ ' };
+const _GTV_FLAGM  = { compromised:'⚠ ', obsolete:'⊘ ', stale:'↻ ', finding:'⚑ ', target:'⚠ ' };
 
 let _gtvEcoEscHandler = null;
 

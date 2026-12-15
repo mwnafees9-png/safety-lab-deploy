@@ -2917,6 +2917,38 @@ function _gtvBuildGraph(opts){
     opts = opts || {};
     const scopeSub = opts.functionSubId || null;
     const nodes = new Map();
+    // 14 Dec 2026 (Waqas: "when we are not meeting the target we should flag it on the thread that this fault tree is
+    // not meeting its target"; "it only matters if the top level is not meeting its target"). A fault tree box on the
+    // thread is flagged when the TOP of its tree does not meet the tree's own target: the verified figure at the top of
+    // its verification tree (SLTopBasis.exactTop, the one exact figure) against the target the tree carries, through
+    // SLTopBasis.meets (the same comparison every other page uses). Only a top level tree is judged: a tree that another
+    // tree reaches through a transfer takes its budget from the gate above it, and what it does on its own is a design
+    // choice, not a result. A tree with no verification tree yet has nothing verified and is not flagged. Nothing is
+    // drawn inside the fault tree; no number is changed. One figure per tree per build of the thread.
+    const _gtvTargetMemo = new Map(); let _gtvRootIds = null;
+    function _gtvTargetMiss(page){
+        if(!page) return null;
+        const src = page.verifies ? (ftaPages || []).find(x => x && String(x.id) === String(page.verifies)) : page;
+        if(!src || !src.root) return null;
+        const key = String(src.id);
+        if(_gtvTargetMemo.has(key)) return _gtvTargetMemo.get(key);
+        let out = null;
+        try {
+            const TB = (typeof SLTopBasis !== 'undefined') ? SLTopBasis : null;
+            const target = parseFloat(src.targetP);
+            if(TB && typeof TB.meets === 'function' && isFinite(target) && target > 0 && typeof _findVerificationMirror === 'function' && typeof _slRootAllocationPages === 'function'){
+                if(!_gtvRootIds){ _gtvRootIds = new Set(); _slRootAllocationPages().forEach(x => _gtvRootIds.add(String(x.id))); }
+                const mirror = _gtvRootIds.has(key) ? _findVerificationMirror(src) : null;
+                if(mirror && mirror.root){
+                    const top = TB.exactTop(mirror.root);
+                    const r = (top > 0) ? TB.meets(top, target, src) : null;
+                    if(r && r.pass === false) out = 'Not meeting its target: verified ' + Number(r.rate).toExponential(2) + ' per flight hour at the top, against a target of ' + Number(r.objective).toExponential(2) + ' per flight hour.';
+                }
+            }
+        } catch(_) { out = null; }
+        _gtvTargetMemo.set(key, out);
+        return out;
+    }
     const linkSet = new Set();
     const links = [];
     function addNode(kind, id, label, sub, ref, flag, flagReason){
@@ -3066,7 +3098,7 @@ function _gtvBuildGraph(opts){
         const linkedPages = (ftaPages||[]).filter(p => { const L = (Array.isArray(p.linkedFhaIds) && p.linkedFhaIds.length) ? p.linkedFhaIds : (p.linkedFhaId ? [p.linkedFhaId] : []); return L.includes(fha.internalId); });
         const pageIds = linkedPages.map(p => String(p.id));
         const ftaKeys = [];
-        linkedPages.forEach(p => { const k = addNode('fta', p.id, (p.name || ('Tree ' + p.id)), p.importedFrom ? ('Fault tree · imported from ' + (p.importedFrom.file || 'a file')) : 'Fault tree', { kind: 'ftaPage', id: p.id }, p.obsolete ? 'obsolete' : null, p.obsoleteReason || ''); ftaKeys.push(k); addLink(fcKey, k); });   // 1 Nov 2026 (item 26): an imported tree names its file
+        linkedPages.forEach(p => { const miss = p.obsolete ? null : _gtvTargetMiss(p); const k = addNode('fta', p.id, (p.name || ('Tree ' + p.id)), p.importedFrom ? ('Fault tree · imported from ' + (p.importedFrom.file || 'a file')) : 'Fault tree', { kind: 'ftaPage', id: p.id }, p.obsolete ? 'obsolete' : (miss ? 'target' : null), p.obsolete ? (p.obsoleteReason || '') : (miss || '')); ftaKeys.push(k); addLink(fcKey, k); });   // 1 Nov 2026 (item 26): an imported tree names its file
         // 1 Nov 2026 (customer checklist item 32): an event that sits in more than one tree (pasted as the same event) shows
         // once, in the common cause column, linked to every tree it sits in (fta_paste.js sharedEvents).
         if(_gtvShared) linkedPages.forEach(p => {
@@ -3486,10 +3518,10 @@ function _gtvShowEco(key, graph){
               + '<span style="width:8px; height:8px; border-radius:2px; background:' + _GTV_COLOR[n.kind] + '; flex:none;"></span>Open ' + esc(n.label)
               + '<span style="opacity:.45; font-size:12px;">↗</span></span></div>'
             : '')
-        + (n.flag ? '<div style="margin:4px 0 8px; padding:8px 11px; border-radius:7px; border:1px solid ' + _GTV_FLAGC[n.flag] + '; background:var(--color-surface-1); font-size:12px; color:' + _GTV_FLAGC[n.flag] + ';"><strong>' + n.flag.toUpperCase() + '</strong>' + (n.flagReason ? ' — ' + esc(n.flagReason) : '') + '</div>' : '');
+        + (n.flag ? '<div style="margin:4px 0 8px; padding:8px 11px; border-radius:7px; border:1px solid ' + _GTV_FLAGC[n.flag] + '; background:var(--color-surface-1); font-size:12px; color:' + _GTV_FLAGC[n.flag] + ';"><strong>' + _gtvFlagLabel(n.flag) + '</strong>' + (n.flagReason ? ' — ' + esc(n.flagReason) : '') + '</div>' : '');
     function chips(arr){ return '<div style="display:flex; flex-wrap:wrap; gap:6px;">' + arr.map(m => {
         const fc = m.flag ? _GTV_FLAGC[m.flag] : _GTV_COLOR[m.kind];
-        const tag = m.flag ? '<span style="margin-left:4px; font-size:10px; font-weight:700; color:' + fc + ';">' + m.flag.toUpperCase() + '</span>' : '';
+        const tag = m.flag ? '<span style="margin-left:4px; font-size:10px; font-weight:700; color:' + fc + ';">' + _gtvFlagLabel(m.flag) + '</span>' : '';
         const nav = !!m.ref && m.kind !== 'vv';
         const arrow = nav ? '<span style="margin-left:4px; opacity:.4; font-size:12px;">↗</span>' : '';
         return '<span class="gte-pill"' + (nav ? (' data-navkey="' + esc(m.key) + '" role="button" tabindex="0" title="Open ' + esc(m.label) + '"') : '')

@@ -616,14 +616,14 @@
     // ---- where people leave or replace the open project ----------------------------------------
     var GUARDS = {
         loadSampleProject: 'open the sample project', loadKestrelRj: 'open a demo project', loadSoraShowcase: 'open a demo project',
-        loadHL1Demo: 'open a demo project', loadHalcyonDemo: 'open a demo project', loadVayuDemo: 'open a demo project',
+        loadHL1Demo: 'open a demo project', loadHalcyonDemo: 'open a demo project', loadVayuDemo: 'open a demo project', loadPetrelDemo: 'open a demo project',
         loadProject: 'open another project', _loadCloudProject: 'open another project', openProjectFromFolder: 'open another project',
         importProjectBundle: 'open another project', createNewProject: 'start a new project', openNewProjectWizard: 'start a new project',
         npwCreate: 'start a new project', _applyServerRestore: 'restore an earlier version', supabaseSignOut: 'sign out',
         recoverAutosave: 'restore the autosave', recoverLastGood: 'restore the earlier snapshot', ringRestore: 'restore an earlier autosave'
     };
     // these replace the open project: after them, what is on screen is what is saved
-    var LOADERS = { loadSampleProject: 1, loadKestrelRj: 1, loadSoraShowcase: 1, loadHL1Demo: 1, loadHalcyonDemo: 1, loadVayuDemo: 1, loadProject: 1, _loadCloudProject: 1, openProjectFromFolder: 1, importProjectBundle: 1, createNewProject: 1, npwCreate: 1, _applyServerRestore: 1, recoverAutosave: 1, recoverLastGood: 1, ringRestore: 1, _tgLoadNewest: 1 };
+    var LOADERS = { loadSampleProject: 1, loadKestrelRj: 1, loadSoraShowcase: 1, loadHL1Demo: 1, loadHalcyonDemo: 1, loadVayuDemo: 1, loadPetrelDemo: 1, loadProject: 1, _loadCloudProject: 1, openProjectFromFolder: 1, importProjectBundle: 1, createNewProject: 1, npwCreate: 1, _applyServerRestore: 1, recoverAutosave: 1, recoverLastGood: 1, ringRestore: 1, _tgLoadNewest: 1 };
     function _needsGuard() { return waiting() || unsaved(); }
     function _wrap(name) {
         var fn = W[name];

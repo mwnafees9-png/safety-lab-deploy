@@ -13,7 +13,7 @@
  * WHAT THIS PINS:
  *   [1] worker.js redirects every non-canonical address with a 301 and serves a branded 404 page;
  *   [2] every public page: one H1, title <= 60, description <= 160, self canonical, og/twitter, JSON-LD;
- *   [3] the homepage links to every topic page and to /privacy; Organization is the company; offers priced;
+ *   [3] the homepage links to every topic page and to /privacy; Organization is the company; one free offer, no paid prices;
  *   [4] the generated footer is present and current on every page, and no page is a dead end;
  *   [5] /legal carries the agreement in its HTML (no script fetch); /privacy exists and is real;
  *   [6] the two new pages exist with FAQ schema; sitemap, worker allowlist and footer list agree;
@@ -93,7 +93,11 @@ check('every public page: title <= 60, description <= 160, one H1, self canonica
   const org = ld['@graph'].find(x => x['@type'] === 'Organization'); const sw = ld['@graph'].find(x => x['@type'] === 'SoftwareApplication');
   check('Organization is the company, not a person', org && org.name === 'Safety Lab Aero, Inc.' && org.legalName === 'Safety Lab Aero, Inc.');
   check('Organization logo is a square image that exists', org && /logo-512\.png$/.test(org.logo) && fs.existsSync(path.join(SITE, 'logo-512.png')));
-  check('offers carry the three published tiers with prices and InStock', Array.isArray(sw.offers) && sw.offers.length === 3 && sw.offers.every(o => o.priceCurrency === 'USD' && /InStock/.test(o.availability)) && sw.offers.map(o => o.price).join(',') === '0,1500,2500' && !JSON.stringify(sw).includes('PreOrder'));
+  // 14 Dec 2026: paid prices came off the site (licensing is quoted per program through the contact form).
+  // The only offer left in the structured data is the free education tier, and no paid figure may return.
+  check('the only published offer is the free education tier, and no paid price is in the page', Array.isArray(sw.offers) && sw.offers.length === 1 && sw.offers[0].name === 'Education' && sw.offers[0].price === '0' && /InStock/.test(sw.offers[0].availability) && !JSON.stringify(sw).includes('PreOrder') && !/\$\s?[1-9][\d,]{2,}/.test(visible(L)) && !/tier-price|Start free trial|10-day trial/.test(L));
+  check('the homepage carries the contact form, wired to the notify-contact function', /<section class="contact" id="contact">/.test(L) && /id="contact-form"/.test(L) && /functions\/v1\/notify-contact/.test(L) && ['name', 'email', 'company', 'role', 'program', 'team_size', 'message', 'website'].every(n => new RegExp('name="' + n + '"').test(L)));
+  check('the comparison page quotes no Safety Lab price either', !/\$\s?[1-9][\d,]{2,}/.test(visible(S('medini-analyze-alternative.html'))));
   check('homepage title carries "aircraft safety analysis software"', /<title>Aircraft Safety Analysis Software/.test(L) && /<h1>Aircraft safety analysis software/.test(L));
 }
 

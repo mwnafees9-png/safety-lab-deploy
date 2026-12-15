@@ -4036,6 +4036,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script>window.SL_SHOWCASE_SORA_SRC = 'demo_showcase_sora.js?v=4';</script>
     <script>window.SL_SHOWCASE_KESTREL25_SRC = 'demo_showcase_kestrel25.js?v=3';</script>
     <script>window.SL_SHOWCASE_HL1_SRC = 'demo_showcase_hl1.js?v=9';</script>
+    <script>window.SL_SHOWCASE_PETREL_SRC = 'demo_showcase_petrel.js?v=2';</script>
     <script>window.SL_SHOWCASE_HALCYON_SRC = 'demo_showcase_halcyon.js?v=8';</script>
     <script>window.SL_SHOWCASE_VAYU_SRC = 'demo_showcase_vayu.js?v=3';</script>
     <!-- Stage 2 (9 Sep 2026): live CRDT co-editing is the source of truth on open;
@@ -4123,7 +4124,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
          boundary rule, and derived display text. Pure; loaded before its consumers. -->
     <script src="node_identity.js?v=1.1" defer></script>
     <script src="node_identity_ui.js?v=1.6" defer></script>
-    <script src="fta_view_modules.js?v=66.61" defer></script>
+    <script src="fta_view_modules.js?v=66.62" defer></script>
     <!-- 13 Oct 2026 (fix G) — SLFtaEdit: the fault tree built by hand (toolbox, drawn connections, unattached nodes, canvas λ/P, model link, overview map) and the ONE change path (SLFtaEdit.applyEdit). After fta_view_modules.js. -->
     <script src="fta_canvas_edit.js?v=1.2" defer></script>
     <!-- 27 Oct 2026 (customer report): fta_warn_pill.js (SLFtaWarn): the fault tree canvas's warning pill and the properties box warnings. After fta_view_modules.js. -->
@@ -4131,7 +4132,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- Golden Thread rendered as the Defense-Lab chain of custody (replaces the Sankey). -->
     <!-- 24 Oct 2026: req_thread.js (SLReqThread) follows every safety-generated requirement back to its failure conditions for the Golden Thread; after fta_view_modules.js, before gt_thread.js. -->
     <script src="req_thread.js?v=1.1" defer></script>
-    <script src="gt_thread.js?v=0.95" defer></script>
+    <script src="gt_thread.js?v=0.96" defer></script>
     <!-- 21 Oct 2026 (full function tree): func_tree.js is the one place that knows how aircraft functions nest to any depth. Loads before the modules that render and pick functions. -->
     <script src="func_tree.js?v=1.2" defer></script>
     <!-- 30 Oct 2026 (Waqas: no duplicates anywhere; systems can be renamed, edited and removed): no_dupes.js is the one rule for what counts as the same function, FCIM row, FHA row or system; system_admin.js renames, edits and removes a system (its apply functions are undo targets, so it loads before safety_lab.js wraps them). -->
@@ -4145,13 +4146,13 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- P2 batch 4 — bulk runtime-helper layer (125 machine-validated segments, 426 functions), moved verbatim from safety_lab.js. NOTE: contains two historical _stableStringify defs in original order — later one wins, same as in the monolith. -->
     <!-- 12 Nov 2026 (live team data): content_guard.js (SLContentGuard) is the one rule every writer asks before a save: would this remove a large part of the project? -->
     <script src="content_guard.js?v=1.0" defer></script>
-    <script src="helpers_modules.js?v=3.81" defer></script>
+    <script src="helpers_modules.js?v=3.82" defer></script>
     <script src="cloud_writer.js?v=1.5" defer></script>
     <script src="severity_axes.js?v=1.36" defer></script>
     <!-- 5 Sep 2026 — levers 2 + 3: escapes per phase; aircraft / crew levels derived from the MAC and the Task Analysis. -->
     <script src="fha_derive.js?v=1.3" defer></script>
     <!-- P2 batch 5 — self-contained constants + single-assignment window API bindings, machine-proven pure (empty-VM eval + load-time-read screen). -->
-    <script src="bindings_modules.js?v=1.65" defer></script>
+    <script src="bindings_modules.js?v=1.66" defer></script>
     <!-- P2 batch 6 — residual function layer (182 validated segments, 310 functions). NOTE: CutsetExplosionError intentionally overrides fta_engine.js's page-side copy, exactly as the monolith did. -->
     <!-- 16 Oct 2026: the shared AI inputs file ("safetylab-ai-inputs" v1, the same in Safety Lab, Sys Lab and Cert Lab); the source document store hashes with it. -->
     <script src="ai_inputs_exchange.js?v=1.0" defer></script>
@@ -4177,7 +4178,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- 13 Oct 2026 (Waqas rulings 2 and 3): every change asks for acknowledgement (what changes, what it touches; Cancel reverts),
          and saving works like Microsoft Office (unsaved work held on this device, shared on Save; Save / Don't Save / Cancel). -->
     <script src="change_ack.js?v=3.8" defer></script>
-    <script src="save_state.js?v=3.8" defer></script>
+    <script src="save_state.js?v=3.9" defer></script>
     <script src="p23_assessment_level.js?v=1.0" defer></script>
     <script src="zsa_record.js?v=1.0" defer></script>
     <script src="ai_audit.js?v=1.2" defer></script>
@@ -4311,7 +4312,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- Recovery ring + session resume (born modular; rides the autosave cadence). -->
     <script src="session_resume.js?v=1.5" defer></script>
     <!-- Continuous cloud autosave + first-edit project provisioning (born modular; wraps _writeAutosave). -->
-    <script src="cloud_sync.js?v=2.9" defer></script>
+    <script src="cloud_sync.js?v=2.10" defer></script>
     <!-- 15 Oct 2026: a reload reopens the project this tab was showing (per-tab pin in sessionStorage). -->
     <script src="tab_project.js?v=1.1" defer></script>
     <!-- ReqIF import — Polarion et al. (born modular; own XML parser; idempotent). -->
@@ -4414,6 +4415,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- shared showcase authoring helpers; MUST load before any showcase builder runs -->
     <script src="demo_kit.js?v=3" defer></script>
     <script src="hl1_showcase.js?v=15" defer></script>
+    <script src="petrel_showcase.js?v=2" defer></script>
     <script src="halcyon_showcase.js?v=7" defer></script>
     <script src="vayu_showcase.js?v=2" defer></script>
     <script src="demo_picker.js?v=7" defer></script>
