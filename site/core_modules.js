@@ -552,7 +552,7 @@ const AiClient = (function(){
         const s = _settings();
         const _cap = Number(s.costCap) || 0;   // 0 = uncapped (default); a per-customer cap is honored when set
         if (_cap > 0 && getSessionCost() >= _cap) throw new Error('Session cost cap ($' + _cap + ') reached. Raise or clear the cap in AI Settings, or reset the session.');
-        const model = opts.model || s.anthropicModel;
+        let model = opts.model || s.anthropicModel;
         // 23 Sep 2026 (G10) — the per-project off switch also guards direct callers (reports,
         // the settings connection test) that do not go through Provider.complete.
         try { if (projectConfig && projectConfig.aiSettings && projectConfig.aiSettings.projectAiOff === true) throw new Error('AI is switched off for this project (AI Settings). Nothing was sent.'); } catch (e) { if (/switched off/.test(e.message)) throw e; }
@@ -676,6 +676,18 @@ const AiClient = (function(){
                     _preErr = em;   // real error — hand to the throw block below (body already consumed)
                     _preType = (ej.error && ej.error.type) || '';
                 }
+            }
+            // 22 Dec 2026: the model itself was refused (Opus 5.6 needs an account whose data retention setting allows it,
+            // and an older proxy or cloud may not serve it yet): ask its named fallback once. The answer, the cost and the
+            // audit record all carry the model that answered.
+            if (!response.ok && !_preErr && typeof window !== 'undefined' && window.SLAiRequest && window.SLAiRequest.fallbackFor) {
+                let fj = {}; try { fj = await response.json(); } catch (_) {}
+                const fm = (fj.error && fj.error.message) || ('HTTP ' + response.status), ft = (fj.error && fj.error.type) || '';
+                const alt = window.SLAiRequest.fallbackFor(model, response.status, fm, ft);
+                if (alt) {
+                    _logCall({ feature: opts.feature || 'messages', model, ok: false, error: fm, startedAt, proxy, itar, observed: _proxyAudited(response), temperatureAsked: _tempAsked, temperatureApplied: _tempApplied, effort: _shape ? _shape.effort : null, retriedWith: alt });
+                    model = alt; body.model = alt; response = await _send(body);
+                } else { _preErr = fm; _preType = ft; }
             }
         } catch (e) {
             e = _plainNetError(e, proxy || _byoViaProxy());

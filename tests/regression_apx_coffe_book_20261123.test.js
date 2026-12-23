@@ -7,16 +7,16 @@
  *      spoilers and reversers, not under brakes): the cut set table counts it once, the gate shows it shared
  *   3  a shared event that reaches the core and another branch is a single failure: listed once as one, the larger
  *      combinations it makes are dropped, and it is a finding
- *   4  budgets are per flight; the gate's probability per flight is turned into a rate per flight hour over the failure
- *      condition's own flight time and only then compared with the objective (by hand: -ln(1 - P) / t)
+ *   4  (17 Dec 2026, apx_coffe 2.1, Waqas: "the budgets come from the fault trees period") the CoFFE takes no budgets and
+ *      has no math check: no budget screen, no budget action, no budget table in the PASA
  *   5  a lesser outcome can be a failure condition of its own (case 27: brakes alone, low-speed overrun, Hazardous): it gets
- *      its own gate (this outcome or worse) and math on the same budgets; its CoFFE Autopilot points to this table; its PASA
+ *      its own gate (this outcome or worse); its CoFFE Autopilot points to this table; its PASA
  *      appendix shows its part; the line in the system FHA says which failure condition it is on its own
  *   6  each outcome says what it means; with the MAC state definitions and the "no effect" reasons they are the PASA
  *      assumptions, with permanent IDs
  *   7  the CMA list (Table Q.4-12): the combinations that do not rest on one resource, kept on send for the CMA
  *   8  no page errors
- * Mutations (SL_CB_MUTATE): perfh (budgets compared per flight hour without conversion), noshared (an erroneous resource is
+ * Mutations (SL_CB_MUTATE): budgets (the budget screen put back), noshared (an erroneous resource is
  * one event per function), allfeeds (every fed resource under every event, as before), nosingle (a shared event's pair with
  * itself is kept as a pair).
  */
@@ -28,14 +28,14 @@ const rd = f => fs.readFileSync(path.join(SITE, f), 'utf8');
 function mutate(file, body) {
     if (!MUT || file !== 'apx_coffe.js') return body;
     const rep = (a, b) => { if (body.indexOf(a) < 0) throw new Error('mutation site missing: ' + a.slice(0, 80)); body = body.split(a).join(b); };
-    if (MUT === 'perfh') rep("ok: tg == null || !m ? null : m.pass", "ok: tg == null || !m ? null : p.p <= tg");
+    if (MUT === 'budgets') rep("steps: ['Failure condition', 'Name what can happen', 'Answer the quick questions', 'Check and send']", "steps: ['Failure condition', 'Name what can happen', 'Answer the quick questions', 'Budgets and independence', 'Check and send']");
     if (MUT === 'noshared') rep("var sh = K.craShared(m);", "var sh = false;");
     if (MUT === 'allfeeds') rep("var hit = d.isM ? s0 === 'wrong' : st === 'F' ? s0 === 'total' : (s0 === 'partial' || s0 === 'total');", "var hit = !d.isM;");
     if (MUT === 'nosingle') rep("parts: p.a.code === p.b.code ? [p.a.code] : [p.a.code, p.b.code]", "parts: [p.a.code, p.b.code + ' ']");
     return body;
 }
 (async () => {
-    const cof = rd('apx_coffe.js'), idp = rd('apx_autopilots.js'), br = rd('apx_bridge.js');
+    const cof = mutate('apx_coffe.js', rd('apx_coffe.js')), idp = rd('apx_autopilots.js'), br = rd('apx_bridge.js');
     check('0 the files: no em dash in the new text; the effects, the linked outcomes, the CMA list and the assumptions are there', !/23 Nov 2026[^\n]*—/.test(cof + idp + br) && /function resEvents\(/.test(cof) && /function linkedChecks\(/.test(cof) && /function cmaList\(/.test(cof) && /function craState\(/.test(idp) && /function assumptions\(fc\)/.test(br));
     let pw; try { pw = require('playwright'); } catch (_) { console.log('  SKIP  browser checks'); return done(); }
     const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm' };
@@ -90,7 +90,7 @@ function mutate(file, body) {
             const A = SLApxAuto, C = SLApxCof, f = A.model.fcOf(K), s = C.model.solved(f), g = C.model.gate(f, s);
             const w = e => C.model.ways(f, s, e).res.map(r => r.code + (r.shared ? '*' : ''));
             const P = C.model.pairs(f, s);
-            A._ui.step = 6; A.kit.draw(); const tree = (document.querySelector('#interdep-host .apx-tree') || {}).innerText || '';
+            A._ui.step = 3; A.kit.draw(); const tree = (document.querySelector('#interdep-host .apx-tree') || {}).innerText || '';
             return { shape: g.shape, core: w(g.core[0]), any: g.any.map(w), n: P.rows.length, rows: P.rows.map(r => r.parts.join(' + ')), same: P.rows.filter(r => r.same).length, singles: (P.singles || []).length, tree };
         }, K);
         const [R1, R2] = S.names;
@@ -104,24 +104,17 @@ function mutate(file, body) {
         const SG = await pg.evaluate((K) => {
             const A = SLApxAuto, C = SLApxCof, f = A.model.fcOf(K), R2 = A.model.resources()[1], c0 = A.model.picked(f)[0], key = R2.key + '|Erroneous|' + c0.colId;
             A.act.setCraSt(f, key, 'total'); const s = C.model.solved(f), P = C.model.pairs(f, s);
-            A._ui.step = 7; A.kit.draw(); const txt = document.querySelector('#interdep-host').innerText;
+            A._ui.step = 3; A.kit.draw(); const txt = document.querySelector('#interdep-host').innerText;
             const out = { n: P.rows.length, singles: (P.singles || []).map(r => r.parts.join('+')), withIt: P.rows.filter(r => r.parts.length > 1 && r.parts.some(x => x === R2.name + ' erroneous')).length, finding: /Finding: a single failure causes FC-07/.test(txt) };
             A.act.setCraSt(f, key, 'none'); return out;
         }, K);
         // 3 core ways x 10 = 30 pairs; 12 contain the shared event; 18 remain plus the single = 19
         check('3 a shared event that reaches the core and another branch is one failure: listed once, the larger ones it makes dropped (30 -> 19)', SG.n === 19 && SG.singles.length === 1 && SG.singles[0] === R2 + ' erroneous' && SG.withIt === 0, SG);
         check('3 ...and it is a finding on the page', SG.finding, SG);
-        // ---- 4: budgets per flight, the rate per flight hour by hand
-        const B = await pg.evaluate((K) => {
-            const A = SLApxAuto, C = SLApxCof, f = A.model.fcOf(K), s = C.model.solved(f), g = C.model.gate(f, s);
-            C.act.setBudget(f, g.core[0].col + '|' + g.core[0].st, '6E-05'); g.any.forEach(e => C.act.setBudget(f, e.col + '|' + e.st, '7E-04'));
-            const mc = C.model.mathCheck(f, C.model.solved(f)), page = SLApxMac.model.acTree(f), hrs = SLTopBasis.missionHours(page).hours;
-            return { p: mc.p, rate: mc.rate, ok: mc.ok, hours: hrs, mh: mc.hours, target: mc.target, sev: f.sev };
-        }, K);
-        const pHand = 6e-5 * (1 - Math.pow(1 - 7e-4, 3)), rHand = -Math.log1p(-pHand) / B.hours;
-        check('4 the gate per flight: 6E-05 x (1 - (1 - 7E-04)^3)', Math.abs(B.p - pHand) / pHand < 1e-12, [B.p, pHand]);
-        check('4 the rate per flight hour is -ln(1 - P) / t over the failure condition\'s own flight time', B.mh === B.hours && Math.abs(B.rate - rHand) / rHand < 1e-12, [B.rate, rHand, B.hours]);
-        check('4 judged on the rate: ' + (B.hours > 1 ? 'a gate over the objective per flight passes when its rate per flight hour is under it' : 'the verdict follows the rate'), B.target != null && B.ok === (rHand <= B.target * (1 + 1e-6)) && (B.hours <= 1 || (pHand > B.target) === (B.p > B.target)), B);
+        // ---- 4: no budgets in the CoFFE (17 Dec 2026)
+        const B = await pg.evaluate(() => { const C = SLApxCof; return { steps: SLApxAuto.kit && C ? (C.act.setBudget === undefined && C.model.mathCheck === undefined && C.model.budgetEvents === undefined && C.model.combined === undefined) : false, names: (window.SLApxAutoRegistry && SLApxAutoRegistry.cof && SLApxAutoRegistry.cof.steps) || null }; });
+        check('4 the CoFFE has no budget action, no math check and no budget list (the fault trees hold every number)', B.steps, B);
+        check('4 the CoFFE screens are four: no "Budgets and independence" screen', /steps: \['Failure condition', 'Name what can happen', 'Answer the quick questions', 'Check and send'\]/.test(cof) && !/Budgets and independence'/.test(cof), B.names);
         // ---- 5: a lesser outcome that is a failure condition of its own
         const L = await pg.evaluate(async (K) => {
             const A = SLApxAuto, C = SLApxCof, M = SLApxMac, f = () => A.model.fcOf(K), o = {};
@@ -131,12 +124,9 @@ function mutate(file, body) {
             const s = C.model.solved(f()), lk = C.model.linkedChecks(f(), s), g1 = lk[0].g;
             o.other = { fcId: other.fcId, sev: other.sev, key: other.key };
             o.g1 = g1 ? (g1.shape === 'core-any' ? 'core:' + g1.core.map(e => e.st).join() : g1.sets.map(x => x.map(e => e.st).join('')).join('|')) : null;
-            o.events = C.model.budgetEvents(f(), s).map(x => x.k + '>' + x.fcs.join('/'));
-            const c0 = s.ds[0]; C.act.setBudget(f(), c0.id + '|D', '1E-05');
-            s.ds.slice(1).forEach(d => C.act.setBudget(f(), d.id + '|D', '1E-03'));
-            const lk2 = C.model.linkedChecks(f(), C.model.solved(f()))[0]; o.mc = lk2.mc ? { p: lk2.mc.p, missing: lk2.mc.missing, ok: lk2.mc.ok, target: lk2.mc.target } : null;
+            const lk2 = C.model.linkedChecks(f(), C.model.solved(f()))[0]; o.noMath = !('mc' in lk2);
             o.cov = C.model.coveredBy(other) ? C.model.coveredBy(other).fc.fcId : null;
-            A._ui.fc = other.key; A._ui.step = 3; A.kit.draw(); o.redirect = /is the outcome "Low-speed overrun" of the CoFFE table for FC-07/.test(document.querySelector('#interdep-host').innerText) && !!document.querySelector('#interdep-host [data-apx-x^="gofc|"]');
+            A._ui.fc = other.key; A._ui.step = 2; A.kit.draw(); o.redirect = /is the outcome "Low-speed overrun" of the CoFFE table for FC-07/.test(document.querySelector('#interdep-host').innerText) && !!document.querySelector('#interdep-host [data-apx-x^="gofc|"]');
             document.querySelector('#interdep-host [data-apx-x^="gofc|"]').click(); await new Promise(r => setTimeout(r, 300)); o.back = A._ui.fc === K;
             o.left1 = C.model.left(f()).join(' | ');
             return o;
@@ -144,9 +134,7 @@ function mutate(file, body) {
         check('6 the CoFFE cannot be sent until each outcome says what it means and whether the lesser one is a failure condition of its own', /Say what "Loss of deceleration capability on landing" and "Low-speed overrun" means/.test(L.left0) && /is a failure condition of its own/.test(L.left0) && L.left1 === '', L);
         // low-speed overrun or worse: brakes partly lost alone (D O O O), or the other three all partly lost (O D D D)
         check('5 the linked outcome\'s gate is "this outcome or worse": the first function partly lost alone, or the other three together', L.g1 === 'D|DDD', L.g1);
-        check('5 the budget list shows which failure condition each event serves', L.events.some(e => /\|D>/.test(e) && e.indexOf(L.other.fcId) !== -1), L.events);
-        const p5 = 1e-5 + Math.pow(1e-3, 3) - 1e-5 * Math.pow(1e-3, 3);
-        check('5 its math on the same budgets: P = 1E-05 + (1E-03)^3 - both (the exact sum)', L.mc && Math.abs(L.mc.p - p5) / p5 < 1e-12, L.mc);
+        check('5 the linked outcome carries its gate and no math (its fault tree holds the numbers)', L.noMath, L);
         check('5 its CoFFE Autopilot points to this table, and the button goes there', L.cov === 'FC-07' && L.redirect && L.back, L);
         // ---- send all three, then the PASA
         const P = await pg.evaluate((K) => {
@@ -157,7 +145,7 @@ function mutate(file, body) {
             const asm = me && me.asmp && me.asmp[0] ? me.asmp[0].rows : [];
             o.asm = asm.map(r => r.ID + ' ' + r.From + ': ' + r.Assumption);
             const again = SLApxBridge.pasa(grOf(K)).asmp[0].rows.map(r => r.ID); o.stable = again.join() === asm.map(r => r.ID).join();
-            o.cof = JSON.stringify(me && me.cof || []); o.them = JSON.stringify(them && them.cof || []);
+            o.cof = JSON.stringify(me && me.cof || []); o.them = JSON.stringify(them && them.cof || []); o.budTable = /apx-bud-|Probability budgets for the events/.test(o.cof);
             o.cma = projectConfig.apx.cma && projectConfig.apx.cma[K]; o.cmaTable = /Multisystem and multifunction combinations for the CMA/.test(o.cof);
             const row = systemsData.reduce((a, sy) => a.concat(sy.fha || []), []).find(r => r && r.apx && /On its own/.test(JSON.stringify(r.apx)) && JSON.stringify(r.apx).indexOf('which is ' + other.fcId) !== -1);
             o.ownLine = !!row; o.otherId = other.fcId;
@@ -166,7 +154,8 @@ function mutate(file, body) {
         check('all three send', P.i.ok && P.m.ok && P.c.ok, [P.i, P.m, P.c]);
         check('6 the PASA assumptions: what each outcome means, what partly working means for each group, why the erroneous resource has no effect on the brakes; each with a PASA-ASMP ID', P.asm.some(a => /CoFFE Autopilot: Loss of deceleration capability on landing: overrun above 30 knots\./.test(a)) && P.asm.some(a => /MAC Autopilot: Partly working for .* means: /.test(a)) && P.asm.some(a => new RegExp('Interdependence Autopilot: ' + R2.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' erroneous has no effect on .*: It also uses wheel speed, developed independently\\.').test(a)) && P.asm.every(a => /^PASA-ASMP-\d\d /.test(a)), P.asm);
         check('6 the IDs do not change when the PASA is drawn again', P.stable);
-        check('5 the PASA: this appendix says the linked outcome is its own failure condition and gives its math; the other appendix shows its part of this table', P.cof.indexOf('The outcome \\"Low-speed overrun\\" is ' + P.otherId) !== -1 && P.them.indexOf(P.otherId + ' is the outcome \\"Low-speed overrun\\" of the CoFFE table for FC-07') !== -1, { cof: P.cof.slice(0, 300), them: P.them.slice(0, 400) });
+        check('4 the PASA shows no CoFFE budget table', !P.budTable);
+        check('5 the PASA: this appendix says the linked outcome is its own failure condition and gives its gate; the other appendix shows its part of this table', P.cof.indexOf('The outcome \\"Low-speed overrun\\" is ' + P.otherId) !== -1 && P.them.indexOf(P.otherId + ' is the outcome \\"Low-speed overrun\\" of the CoFFE table for FC-07') !== -1, { cof: P.cof.slice(0, 300), them: P.them.slice(0, 400) });
         check('5 the system FHA line says which failure condition it is on its own (the book: see CoFFE line 27)', P.ownLine, P.otherId);
         check('7 the CMA list is in the PASA and kept for the CMA, with the principles it stands for', P.cmaTable && P.cma && P.cma.cases.length > 0 && P.cma.cases.every(c => c.length === 2) && P.cma.principles.length === 3 && P.cma.principles.every(x => /^PASA-INDEP-0\d$/.test(x.id)), P.cma);
         check('8 no page errors', errs.length === 0, errs.join(' | '));

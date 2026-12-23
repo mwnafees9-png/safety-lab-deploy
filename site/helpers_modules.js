@@ -11692,18 +11692,13 @@ function _recomputeEffectiveWithExternalCaps(rootNode) {
             // Leaves: external cap already applied during allocateTopDown.
             return node.probability || 0;
         }
-        // TRANSFER / transfer-out — follow link
+        // TRANSFER / transfer-out. 17 Dec 2026 (Waqas: "it should be doing 1 type in the PASA and PSSA top down only and
+        // bottom up only in the SSA and ASA"): this pass runs on ALLOCATION trees only, and a transfer here is a budget this
+        // tree handed to another tree. It stops there. Reading the other tree's numbers back up is a bottom-up sum inside a
+        // top-down tree: FC-01 of the Petrel showed 5.7e-8 per flight hour against its 1e-9 target that way. The linked tree
+        // is allocated from this same budget (allocateTopDown follows the transfer), so nothing is lost.
         if (node.gateType === 'TRANSFER' || node.transferOutTo) {
-            const linkedId = node.transferOutTo || node.linkedPageId;
-            if (linkedId) {
-                const linked = ftaPages.find(p => p.id === linkedId);
-                if (linked && linked.root) {
-                    const p = walk(linked.root, visited);
-                    node.probability = p;
-                    return p;
-                }
-            }
-            return 0;
+            return node.probability || 0;
         }
         const kids = node.children || node._children || [];
         if (!kids.length) return node.probability || 0;

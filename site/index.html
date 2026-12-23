@@ -1729,7 +1729,8 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
                             <select id="ai-anthropic-model">
                                 <optgroup label="Claude 5.x">
                                 <option value="claude-fable-5-1">Claude Fable 5.1 (frontier reasoning, $10 / $50 per MTok, 3.33x allowance)</option>
-                                <option value="claude-opus-5-5">Claude Opus 5.5 (default: reasoning and write-ups, $4 / $20, 1.33x allowance)</option>
+                                <option value="claude-opus-5-6">Claude Opus 5.6 (default: reasoning and write-ups, $4 / $20, 1.33x allowance)</option>
+                                <option value="claude-opus-5-5">Claude Opus 5.5 ($4 / $20, 1.33x allowance)</option>
                                 <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (drafting, $2 / $10, 0.67x allowance)</option>
                                 <option value="claude-haiku-5-5">Claude Haiku 5.5 (fast classification, from $0.10 / $0.50, 0.03x allowance)</option>
                                 </optgroup>
@@ -4036,7 +4037,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script>window.SL_SHOWCASE_SORA_SRC = 'demo_showcase_sora.js?v=4';</script>
     <script>window.SL_SHOWCASE_KESTREL25_SRC = 'demo_showcase_kestrel25.js?v=3';</script>
     <script>window.SL_SHOWCASE_HL1_SRC = 'demo_showcase_hl1.js?v=9';</script>
-    <script>window.SL_SHOWCASE_PETREL_SRC = 'demo_showcase_petrel.js?v=2';</script>
+    <script>window.SL_SHOWCASE_PETREL_SRC = 'demo_showcase_petrel.js?v=3';</script>
     <script>window.SL_SHOWCASE_HALCYON_SRC = 'demo_showcase_halcyon.js?v=8';</script>
     <script>window.SL_SHOWCASE_VAYU_SRC = 'demo_showcase_vayu.js?v=3';</script>
     <!-- Stage 2 (9 Sep 2026): live CRDT co-editing is the source of truth on open;
@@ -4084,11 +4085,11 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="reliability_data.js?v=1.3" defer></script>
     <script src="catalogue_data.js?v=1.11" defer></script>
     <script src="ui_constants.js?v=1.2" defer></script>
-    <script src="config_data.js?v=1.2" defer></script>
+    <script src="config_data.js?v=1.3" defer></script>
     <script src="ai_memory.js?v=1.0" defer></script>
     <script src="importers.js?v=1.14" defer></script>
-    <script src="ai_request.js?v=1.1" defer></script>
-    <script src="core_modules.js?v=1.17" defer></script>
+    <script src="ai_request.js?v=1.2" defer></script>
+    <script src="core_modules.js?v=1.18" defer></script>
     <!-- P2 batch 1 — FTA quantification math, moved verbatim from safety_lab.js. Must load AFTER fta_engine.js (these newer copies intentionally override the engine's page-side globals, exactly as the monolith did) and BEFORE safety_lab.js. -->
     <!-- 1 Nov 2026 (customer checklist item 45): fta_loops.js (SLFtaLoops) finds circular transfers and stamps every result that depends on one; calculateAllProbabilities runs it first. -->
     <script src="fta_loops.js?v=1.0" defer></script>
@@ -4108,9 +4109,9 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- 2 Nov 2026 (items 50, 29): fmes_merge.js (SLFmesMerge): FMES effects that say the same thing, merged on Accept within one detection; type_codes.js (SLTypeCodes): your own part types, events share their rate and model -->
     <script src="fmes_merge.js?v=1.0" defer></script>
     <script src="type_codes.js?v=1.0" defer></script>
-    <script src="fta_quant_modules.js?v=66.40" defer></script>
+    <script src="fta_quant_modules.js?v=66.41" defer></script>
     <!-- P2 batch 2 — FTA/golden-thread view layer + data operations layer, moved verbatim from safety_lab.js. Pure runtime declarations; load anywhere before the monolith. -->
-    <script src="event_reuse.js?v=1.5" defer></script>
+    <script src="event_reuse.js?v=1.6" defer></script>
     <!-- Phase 66.29 — MAC as minimum acceptable CAPABILITY, and the three lanes one
          declaration implies (total loss / partial loss / malfunction). Pure derivation;
          loaded before its consumers. -->
@@ -4138,7 +4139,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- 30 Oct 2026 (Waqas: no duplicates anywhere; systems can be renamed, edited and removed): no_dupes.js is the one rule for what counts as the same function, FCIM row, FHA row or system; system_admin.js renames, edits and removes a system (its apply functions are undo targets, so it loads before safety_lab.js wraps them). -->
     <script src="no_dupes.js?v=1.1" defer></script>
     <script src="system_admin.js?v=1.0" defer></script>
-    <script src="data_ops_modules.js?v=66.68" defer></script>
+    <script src="data_ops_modules.js?v=66.69" defer></script>
     <!-- P2 batch 3 — cross-cutting support layer (DALgebra, phase math, virtual tables, switchTab, trace/FMEA/library helpers), moved verbatim from safety_lab.js. -->
     <!-- 3 Dec 2026: the program plan's decisions, read by the tools they drive (AutoReq, the DAL allocator, the failure condition trees, the Autopilots) -->
     <script src="plan_policy.js?v=1.0" defer></script>
@@ -4146,7 +4147,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- P2 batch 4 — bulk runtime-helper layer (125 machine-validated segments, 426 functions), moved verbatim from safety_lab.js. NOTE: contains two historical _stableStringify defs in original order — later one wins, same as in the monolith. -->
     <!-- 12 Nov 2026 (live team data): content_guard.js (SLContentGuard) is the one rule every writer asks before a save: would this remove a large part of the project? -->
     <script src="content_guard.js?v=1.0" defer></script>
-    <script src="helpers_modules.js?v=3.82" defer></script>
+    <script src="helpers_modules.js?v=3.83" defer></script>
     <script src="cloud_writer.js?v=1.5" defer></script>
     <script src="severity_axes.js?v=1.36" defer></script>
     <!-- 5 Sep 2026 — levers 2 + 3: escapes per phase; aircraft / crew levels derived from the MAC and the Task Analysis. -->
@@ -4279,7 +4280,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- RAM cockpit — seventh dashboard card (continuous track; feeds the gates). -->
     <script src="ram_cockpit.js?v=1.1" defer></script>
     <!-- Phase D gap 3 (§3.6) — Budget Ledger: allocated vs achieved as a first-class object (born modular; self-registering page). -->
-    <script src="budget_ledger.js?v=1.49" defer></script>
+    <script src="budget_ledger.js?v=1.50" defer></script>
     <!-- UX-1 — importance heatmap overlay: FV heat on basic events, display lane only (born modular; toolbar toggle injection). -->
     <script src="importance_heat.js?v=2.3" defer></script>
     <!-- UX-4 — leading-indicators strip on the dashboard: early warnings, display + routing only (born modular; counts from invRun / etaCouplingFindings / the engine's feasibility lane). -->
@@ -4378,7 +4379,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="hf_register_panel.js?v=1.9" defer></script>
     <script src="hf_analyses.js?v=1.21" defer></script>
     <script src="field_defs.js?v=1.9" defer></script>
-    <script src="lane_ai_bar.js?v=1.7" defer></script>
+    <script src="lane_ai_bar.js?v=1.8" defer></script>
     <script src="hf_evidence.js?v=0.2" defer></script>
     <!-- INV-HFW — crew workload ↔ FHA severity consistency (born modular; registers into the invariants sweep). -->
     <script src="hf_severity_check.js?v=1.2" defer></script>
@@ -4407,17 +4408,19 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="cert_basis_spine.js?v=1.14" defer></script>
     <script src="cert_basis_router.js?v=1.0" defer></script>
     <script src="sora_core.js?v=0.3" defer></script>
-    <script src="sora_showcase_view.js?v=0.3" defer></script>
+    <script src="sora_showcase_view.js?v=0.4" defer></script>
     <!-- Kestrel RJ (Part 25 transport) showcase loader — born-modular; lazy-loads
          demo_showcase_kestrel25.js and applies it (window.loadKestrelRj). -->
     <script src="kestrel_showcase.js?v=2" defer></script>
     <!-- Demo-project picker — one chooser routing to every showcase loader. -->
     <!-- shared showcase authoring helpers; MUST load before any showcase builder runs -->
     <script src="demo_kit.js?v=3" defer></script>
-    <script src="hl1_showcase.js?v=15" defer></script>
-    <script src="petrel_showcase.js?v=2" defer></script>
-    <script src="halcyon_showcase.js?v=7" defer></script>
-    <script src="vayu_showcase.js?v=2" defer></script>
+    <!-- 23 Dec 2026: every demo aircraft's CAD model, zones, part links and risk volumes (SLDemoCad). -->
+    <script src="demo_cad.js?v=1.0" defer></script>
+    <script src="hl1_showcase.js?v=17" defer></script>
+    <script src="petrel_showcase.js?v=4" defer></script>
+    <script src="halcyon_showcase.js?v=8" defer></script>
+    <script src="vayu_showcase.js?v=3" defer></script>
     <script src="demo_picker.js?v=7" defer></script>
     <script src="first_run.js?v=3" defer></script>
     <script src="continue_session.js?v=1.1" defer></script>
@@ -4451,28 +4454,31 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="independence_claims.js?v=1.4" defer></script>
     <script src="physical_crosscheck.js?v=1.2" defer></script>
     <script src="spacemouse.js?v=1.2" defer></script>
+    <!-- 23 Dec 2026: a bundled model's drawn shapes and STEP file (SLCadBundle), and how the 3D view looks: materials, light, shadows, edges, and what is shown (SLCadLook). -->
+    <script src="cad_bundle.js?v=1.0" defer></script>
+    <script src="cad_look.js?v=1.0" defer></script>
     <script src="zonal_ui.js?v=1.16" defer></script>
     <!-- 13 Oct 2026: CAD Model tab (ZSA area). STEP read in a worker on this computer, geometry cached locally, only metadata in the project. -->
-    <script src="cad_import.js?v=2.7" defer></script>
-    <script src="cad_render.js?v=1.1" defer></script>
-    <script src="cad_exact.js?v=1.0" defer></script>
+    <script src="cad_import.js?v=2.8" defer></script>
+    <script src="cad_render.js?v=1.2" defer></script>
+    <script src="cad_exact.js?v=1.1" defer></script>
     <script src="cad_review.js?v=1.0" defer></script>
-    <script src="cad_viewer.js?v=2.10" defer></script>
+    <script src="cad_viewer.js?v=2.11" defer></script>
     <script src="cad_viewer_panels.js?v=1.0" defer></script>
-    <script src="cad_page.js?v=2.1" defer></script>
+    <script src="cad_page.js?v=2.2" defer></script>
     <script src="pra_panel.js?v=1.18" defer></script>
     <!-- 15 Oct 2026: the exchange with Sys Lab (zones, CAD containment and risk results out; the physical architecture in). Deterministic, no AI. -->
     <script src="zonal_exchange.js?v=1.4" defer></script>
     <!-- 8 Nov 2026 (after pra_panel.js and zonal_exchange.js, which keep their places right after cad_page.js): screenshots of the 3D model for the reports (SLCadShots), drawn offscreen in a hidden viewer of its own -->
     <script src="cad_shots.js?v=1.2" defer></script>
     <!-- 14 Nov 2026: zones and risk volumes on the parts' real surfaces (SLCadTrueShape), worked out in slices on this computer, after the CAD files it reads (cad_zonal.js, cad_import.js); nothing changes until an engineer accepts the list of changes. -->
-    <script src="cad_trueshape.js?v=1.0" defer></script>
+    <script src="cad_trueshape.js?v=1.1" defer></script>
     <!-- 19 Oct 2026: the zonal safety analysis, computed zone by zone from the zone model, CAD, Sys Lab routes and the fault trees. Deterministic, no AI. -->
     <script src="zsa_engine.js?v=1.1" defer></script>
     <script src="zsa_engine_ui.js?v=1.1" defer></script>
     <!-- 4 Nov 2026: the ZSA and PRA Autopilots (the shared look first) -->
     <script src="report_comments.js?v=1.1" defer></script>
-    <script src="autopilot_ui.js?v=1.7" defer></script>
+    <script src="autopilot_ui.js?v=1.8" defer></script>
     <script src="cca_report.js?v=2.3" defer></script>
     <script src="zsa_type_hazards.js?v=1.0" defer></script>
     <script src="zsa_autopilot.js?v=1.12" defer></script>
@@ -4601,14 +4607,14 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- 15 Nov 2026: apx_engine.js (SLApx): the math under the Interdependence, MAC and CoFFE Autopilots (cases, the one order that carries an answer to other mixes, the next question, the summary, the fault tree gate, the common resource pairs). Pure, no page parts. Before pasa_autopilot.js. -->
     <script src="apx_engine.js?v=1.0" defer></script>
     <!-- 15 Nov 2026: apx_autopilots.js (SLApxAuto): the Interdependence Autopilot (the MAC and CoFFE Autopilots join it). On for everyone since 24 Nov 2026; saves in its own place (projectConfig.apx). After apx_engine.js. -->
-    <script src="apx_autopilots.js?v=1.9" defer></script>
+    <script src="apx_autopilots.js?v=2.0" defer></script>
     <!-- 15 Nov 2026: the MAC and CoFFE Autopilots register on that page; apx_bridge.js carries what is sent to the PASA and to the files that read today's stores. -->
     <script src="apx_mac.js?v=1.4" defer></script>
-    <script src="apx_coffe.js?v=1.9" defer></script>
-    <script src="apx_bridge.js?v=1.9" defer></script>
+    <script src="apx_coffe.js?v=2.1" defer></script>
+    <script src="apx_bridge.js?v=2.0" defer></script>
     <script src="pasa_autopilot.js?v=2.10" defer></script>
     <!-- 26 Nov 2026: apx_trees.js (SLApxTrees): a PASA tree with nothing built under its top gets its layers from what the CoFFE (or, without one, the MAC) Autopilot sent: the CoFFE gate, one AND per combination, the system FHA lines as shared nodes with their resource failures; it stops there (ARP4761A Figure Q.4-1). A system tree gets its change-over layer. Generated nodes change only through the Autopilot; a baselined area waits for a PR. After fc_auto_trees.js, apx_bridge.js, pasa_autopilot.js and fta_canvas_edit.js. -->
-    <script src="apx_trees.js?v=1.0" defer></script>
+    <script src="apx_trees.js?v=1.1" defer></script>
     <script src="pssa_autopilot.js?v=2.6" defer></script>
     <!-- 10 Nov 2026: ssa_autopilot.js (SLSsaAuto): the SSA Autopilot, per system, locked until its PSSA is baselined. asa_autopilot.js (SLAsaAuto): the ASA Autopilot, locked until the PASA and every SSA are baselined. After pssa_autopilot.js. -->
     <script src="ssa_autopilot.js?v=1.1" defer></script>
@@ -4621,7 +4627,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="eval_core.js?v=1.9" defer></script>
     <script src="ai_skills.js?v=2.24" defer></script>
     <!-- AI lane (assistant + KB + fidelity) is LAZY: ai_loader.js pulls it on first AI intent. -->
-    <script src="ai_loader.js?v=8.92" defer></script>
+    <script src="ai_loader.js?v=8.93" defer></script>
     <!-- 16 Oct 2026: the AI Assistant page (AI inputs, every AI analysis and the chat, the pages that read the inputs). -->
     <script src="ai_inputs_page.js?v=1.1" defer></script>
     <script src="config_management.js?v=1.12" defer></script>

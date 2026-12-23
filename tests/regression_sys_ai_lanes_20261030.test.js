@@ -150,7 +150,7 @@ const STUB = `window.__sysReqs = []; window.AiClient = Object.assign(window.AiCl
         const bar = page => pg.evaluate(page => {
             const v = document.getElementById('ws-view-' + page); const b = v && v.querySelector(':scope > .slab-ai-bar');
             if (!b || getComputedStyle(v).display === 'none') return null;
-            return { sys: b.getAttribute('data-sys-lane'), btns: [...b.querySelectorAll('button')].map(x => ({ t: x.textContent.trim(), dis: x.disabled })), note: (b.querySelector('.slab-ai-note') || {}).textContent || '' };
+            return { sys: b.getAttribute('data-sys-lane'), btns: [...b.querySelectorAll('button')].map(x => ({ t: x.textContent.trim(), dis: x.disabled, was: x.getAttribute('data-sys-lane-ai') || '' })), note: (b.querySelector('.slab-ai-note') || {}).textContent || '' };
         }, page);
 
         // ---- R1: each system page carries its own button for that system
@@ -160,9 +160,10 @@ const STUB = `window.__sysReqs = []; window.AiClient = Object.assign(window.AiCl
         const cb = await bar('fcim');
         await pg.evaluate(() => { switchWorkspaceTab('fha'); }); await sleep(400);
         const hb = await bar('fha');
-        check('R1 System Functions page: one button, "Decompose → system functions", for this system', fb && fb.sys === 'sys-fcs' && fb.btns.length === 1 && /Decompose → system functions/.test(fb.btns[0].t), JSON.stringify(fb));
-        check('R1 System FCIM page: one button, "Generate system FCIM", ready', cb && cb.sys === 'sys-fcs' && cb.btns.length === 1 && cb.btns[0].t === '✨ Generate system FCIM' && !cb.btns[0].dis, JSON.stringify(cb));
-        check('R1 System FHA page: one button, "Draft SFHA", ready', hb && hb.sys === 'sys-fcs' && hb.btns.length === 1 && hb.btns[0].t === '✨ Draft SFHA' && !hb.btns[0].dis, JSON.stringify(hb));
+        // 16 Dec 2026 (Waqas: "we want an create with AI button on every analysis"): the button reads "Create with AI" on every page; what it does is unchanged and is still carried on the button (data-sys-lane-ai)
+        check('R1 System Functions page: one button, "Create with AI" (it decomposes into system functions), for this system', fb && fb.sys === 'sys-fcs' && fb.btns.length === 1 && /^✨ Create with AI/.test(fb.btns[0].t) && fb.btns[0].was === 'Decompose → system functions', JSON.stringify(fb));
+        check('R1 System FCIM page: one button, "Create with AI" (it generates the system FCIM), ready', cb && cb.sys === 'sys-fcs' && cb.btns.length === 1 && cb.btns[0].t === '✨ Create with AI' && cb.btns[0].was === 'Generate system FCIM' && !cb.btns[0].dis, JSON.stringify(cb));
+        check('R1 System FHA page: one button, "Create with AI" (it drafts the SFHA), ready', hb && hb.sys === 'sys-fcs' && hb.btns.length === 1 && hb.btns[0].t === '✨ Create with AI' && hb.btns[0].was === 'Draft SFHA' && !hb.btns[0].dis, JSON.stringify(hb));
         check('R1 the bar names the system it drafts', hb && /^Flight Control System only/.test(hb.note), hb && hb.note);
         await pg.evaluate(() => { switchWorkspaceTab('asm'); }); await sleep(300);
         check('R1 a system page with no AI action shows no bar', await pg.evaluate(() => !document.querySelector('#ws-view-asm > .slab-ai-bar')));
@@ -252,7 +253,7 @@ const STUB = `window.__sysReqs = []; window.AiClient = Object.assign(window.AiCl
         const acb = await pg.evaluate(() => { const b = document.querySelector('#view-ac-fcim > .slab-ai-bar button'); return b ? b.textContent.trim() : null; });
         await pg.evaluate(() => { const b = document.querySelector('#view-ac-fcim > .slab-ai-bar button'); if (b) b.click(); }); await sleep(800);
         const acp = await pg.evaluate(() => ({ scope: !!document.getElementById('ai-fha-scope'), pick: (document.querySelector('#ai-scope-pick h3') || {}).textContent || '' }));
-        check('R4 the Aircraft FCIM page keeps "Generate FCIM"', acb === '✨ Generate FCIM', acb);
+        check('R4 the Aircraft FCIM page reads "Create with AI" (16 Dec 2026: one name on every page)', acb === '✨ Create with AI', acb);
         check('R4 and it goes straight to the aircraft functions, no scope question', !acp.scope && /AI-drafted FCIM · which functions\?/.test(acp.pick) && !/Powerplant|Flight Control System/.test(acp.pick), JSON.stringify(acp));
         await pg.evaluate(() => { document.querySelectorAll('#ai-scope-pick,#ai-fha-scope').forEach(p => p.remove()); });
 

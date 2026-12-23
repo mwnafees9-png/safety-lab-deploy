@@ -39,6 +39,9 @@
 
     // ---- Feature flag (off by default) --------------------------------------
     function _aiEnabled() {
+        // 16 Dec 2026: one rule, in ai_loader.js (slAiEntitled), so a page knows who has AI before this file is in.
+        // What follows is the same rule, kept for a page that loads this file without the loader.
+        try { if (typeof window.slAiEntitled === 'function') return !!window.slAiEntitled(); } catch (_) {}
         // 1 Nov 2026 (Waqas): the free student tier has no AI at all; no flag or URL turns it on
         try { if (typeof isAcademicAccount === 'function' && isAcademicAccount()) return false; } catch (_) {}
         // Dev/override flag — ?ai=1 (or ?ai=0 to force off).

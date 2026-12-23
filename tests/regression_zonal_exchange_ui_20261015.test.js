@@ -131,6 +131,7 @@ const SETUP = () => {
                 const t = document.getElementById('signup-modal-title'); if (t) { let o = t; while (o && o.parentElement && o.parentElement !== document.body) o = o.parentElement; if (o) o.style.display = 'none'; }
                 document.querySelectorAll('.modal-overlay, .modal').forEach(o => { if (getComputedStyle(o).display !== 'none' && !o.closest('.sde') && !o.classList.contains('sl-ack-overlay') && !o.classList.contains('sl-dialog-overlay')) o.style.display = 'none'; }); };
             window.__ung = ung; ung();
+            delete SLDemoCad.DEMOS.vayu;   // 23 Dec 2026: this suite brings its own zone list and CAD model, so the demo opens without the one it now carries
             await loadVayuDemo(); await new Promise(r => setTimeout(r, 1500)); ung();
         });
         const S = await page.evaluate(SETUP);

@@ -50,7 +50,7 @@
  * ==========================================================================*/
 (function (root) {
     'use strict';
-    var VERSION = '1.9';   // 1.9 3 Dec 2026: the Autopilots on the page follow the combined methods of the safety program plan   // 1.8 24 Nov 2026: on for everyone, the switch and the way back to the earlier pages retired   // 1.7 1.7 23 Nov 2026: fillAs: a built-in demo is filled through the steps of the Autopilots, signed by its named engineer on a fixed date   // 1.6 23 Nov 2026: each resource failure says what it does to each function it feeds (no effect with its reason, partial loss, total loss, wrong action); the CoFFE and the fault tree place it by that   // 1.5 17 Nov 2026: no ARP table numbers on any table; the two interdependence tables carry their title in the top row, with a white vertical divider; the common resource table has no left-hand column.   // 1.4 17 Nov 2026: "check" for "tick"; the AI reads a design document or the engineer's words and proposes the systems, functions and resources (a person accepts each); the resources are Assumed until compared with the architecture document; what was sent can be taken back out from the page.   // 1.3 17 Nov 2026: a function that does the job is traced up to the aircraft function when it is checked or added here (and the trace the Autopilot made comes off with the check); a resource's providing function is written where the architecture reads it (providedByFunctions).   // 1.2 16 Nov 2026: the Autopilot ASKS for each system and its function, and whether it is a resource system; a resource system is a row of Table Q.4-2, never a column of Table Q.4-1; no resource is checked by the tool.   // 1.1 16 Nov 2026: a field in a row lines up with its label and its button (the site's own bottom margin on fields is taken off inside the Autopilots)
+    var VERSION = '2.0';   // 2.0 16 Dec 2026: the question on the left and the tables it builds on the right; a system and its function are picked from lists (Add a new system, Add a new function last); whole aircraft view   // 1.9 3 Dec 2026: the Autopilots on the page follow the combined methods of the safety program plan   // 1.8 24 Nov 2026: on for everyone, the switch and the way back to the earlier pages retired   // 1.7 1.7 23 Nov 2026: fillAs: a built-in demo is filled through the steps of the Autopilots, signed by its named engineer on a fixed date   // 1.6 23 Nov 2026: each resource failure says what it does to each function it feeds (no effect with its reason, partial loss, total loss, wrong action); the CoFFE and the fault tree place it by that   // 1.5 17 Nov 2026: no ARP table numbers on any table; the two interdependence tables carry their title in the top row, with a white vertical divider; the common resource table has no left-hand column.   // 1.4 17 Nov 2026: "check" for "tick"; the AI reads a design document or the engineer's words and proposes the systems, functions and resources (a person accepts each); the resources are Assumed until compared with the architecture document; what was sent can be taken back out from the page.   // 1.3 17 Nov 2026: a function that does the job is traced up to the aircraft function when it is checked or added here (and the trace the Autopilot made comes off with the check); a resource's providing function is written where the architecture reads it (providedByFunctions).   // 1.2 16 Nov 2026: the Autopilot ASKS for each system and its function, and whether it is a resource system; a resource system is a row of Table Q.4-2, never a column of Table Q.4-1; no resource is checked by the tool.   // 1.1 16 Nov 2026: a field in a row lines up with its label and its button (the site's own bottom margin on fields is taken off inside the Autopilots)
     function g(n) { try { if (root.SLEnv && root.SLEnv.get) { var v = root.SLEnv.get(n); if (v !== undefined) return v; } } catch (_) {} try { return root[n]; } catch (_) { return undefined; } }
     function arr(v) { return Array.isArray(v) ? v : []; }
     function S(v) { return v == null ? '' : String(v); }
@@ -338,7 +338,7 @@
     }
 
     // ---- what the engineer does -------------------------------------------------------------------------------------------
-    var ui = { ap: 'idp', stepOf: { idp: 0 }, fc: null, step: 0, eff: 0, blocked: '', signMiss: false, open: {}, kind: {}, draft: {} };
+    var ui = { ap: 'idp', stepOf: { idp: 0 }, fc: null, step: 0, eff: 0, blocked: '', signMiss: false, open: {}, kind: {}, draft: {}, pick: {}, view: 'fc' };
     // The MAC and CoFFE Autopilots register here: { name, steps: [title], render(i, fc), click(action, arg, el, fc), change(action, arg, el, fc), status(fc) }
     var EXT = {}, ORDER = ['idp', 'mac', 'cof'];
     function register(key, def) { EXT[key] = def; if (ORDER.indexOf(key) === -1) ORDER.push(key); try { rerender(); } catch (_) {} }
@@ -444,17 +444,31 @@
         + 'table.apx-arp th.apx-ttl{vertical-align:middle;border-right:3px solid #fff;font-size:13.5px;min-width:210px}'
         + 'table.apx-grid td.apx-cell{cursor:pointer;font-weight:700;min-width:70px}table.apx-grid td.apx-cell:hover{background:rgba(26,110,242,.1)}'
         + '.apx-abbr{margin:10px 0 0;font-size:12.5px}.apx-abl{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:4px 18px}.apx-abl b{margin-right:4px}'
+        + '.apx-two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;align-items:start}.apx-two>*{min-width:0}@media (max-width:1100px){.apx-two{grid-template-columns:1fr}}'
+        + '.apx-left>.apx-card:first-child{border-left:4px solid #1A6EF2}'
+        + '.apx-left .apx-askrow,.apx-left .apx-askrow.one,.apx-left .apx-urow2,.apx-left .apx-eff,.apx-left .apx-mode{grid-template-columns:1fr}.apx-left .apx-tick{grid-template-columns:26px minmax(0,1fr)}.apx-left .apx-tick .apx-why{grid-column:2}.apx-left .apx-add{grid-template-columns:1fr}.apx-left .apx-q{font-size:20px}.apx-left .apx-tw{overflow-x:auto}'
+        + '.apx-pv{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto;background:var(--color-surface-1,#fff);border:1px solid var(--color-border,rgba(20,23,28,.82));border-radius:14px;padding:16px 18px}@media (max-width:1100px){.apx-pv{position:static;max-height:none}}'
+        + '.apx-pv .apx-card{border:0;padding:0;margin:0 0 14px;background:transparent}.apx-pvh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}.apx-pvh b{font-size:12.5px;letter-spacing:.07em;text-transform:uppercase}'
+        + '.apx-pvsw button{padding:6px 12px;font-size:13px}.apx-wait{border:1.5px dashed var(--color-border,rgba(20,23,28,.3));border-radius:10px;padding:14px;text-align:center;font-size:13px;margin:0 0 14px}'
+        + 'table.apx-arp tr.apx-cur td{box-shadow:inset 0 2px 0 #1A6EF2,inset 0 -2px 0 #1A6EF2;font-weight:700}'
+        + '@keyframes apxflash{0%,40%{background:#FFF1A8}100%{background:transparent}}table.apx-arp td.apx-flash,table.apx-arp th.apx-flash{animation:apxflash 2s ease-out}body.theme-dark table.apx-arp td.apx-flash{animation:none;outline:2px solid #E0A53A;outline-offset:-2px}'
+        + '.apx-pick{margin-top:14px}.apx-pick select{width:100%}.apx-pick label{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}'
         + '.apx-sent{border:2px solid #0B7A3E;border-radius:14px;padding:14px 16px;background:rgba(11,122,62,.07);margin-top:12px}'
         + '#view-interdep.apx-on>p,#view-interdep.apx-on .header-with-export .action-group{display:none}'
         + '@media (max-width:760px){.apx-tick,.apx-eff,.apx-mode,.apx-add{grid-template-columns:1fr}}'
         + 'body.theme-dark table.apx-arp th{background:#E8EAED;color:#101216;border-color:#E8EAED}body.theme-dark table.apx-arp td{border-color:#E8EAED}body.theme-dark table.apx-arp th.apx-ttl{border-right-color:#101216}';
     function style() { if (typeof document === 'undefined' || document.getElementById('apx-style')) return; var st = document.createElement('style'); st.id = 'apx-style'; st.textContent = CSS; document.head.appendChild(st); }
 
-    var STEPS = ['Failure condition', 'Systems that do the job', 'Systems that could cause it by failing', 'Shared resources', 'How each resource can fail', 'What each failure does', 'Check and send to the PASA'];
+    // 16 Dec 2026: six screens, down from seven. How a resource can fail is asked on the resource itself, as it is checked
+    // (it used to be a screen of its own between the resources and what each failure does).
+    var STEPS = ['Failure condition', 'Systems that do the job', 'Systems that could cause it by failing', 'Shared resources and how they fail', 'What each failure does', 'Check and send to the PASA'];
     var EFFECTS = ['No effect', 'No effect. Loss of redundancy', 'Loss of redundancy', 'Partial loss of this function', 'Total loss of this function', 'Reduced performance', 'Wrong output'];
     function acEffects(r) { var p = providerNames(r)[0]; return ['The failure condition happens', 'Degraded, failure condition not reached' + (p ? '. See ' + p + ' SFHA' : ''), 'Loss of redundancy only' + (p ? '. See ' + p + ' SFHA' : ''), 'No effect']; }
     function card(q, help, body) { return '<div class="apx-card"><div class="apx-q">' + q + '</div>' + (help ? '<p class="apx-help">' + help + '</p>' : '') + body + '</div>'; }
-    function preview(title, body) { return '<div class="apx-card">' + (title ? '<h4 style="margin:0 0 8px">' + title + '</h4>' : '') + body + '</div>'; }
+    // 16 Dec 2026 (Waqas: "have the table being developed to the right in the preview screens like all other autopilots"):
+    // while the page is being put together (PV is a list), a step's preview goes to the right-hand pane, not under the question.
+    var PV = null;
+    function preview(title, body) { var h = '<div class="apx-card">' + (title && !PV ? '<h4 style="margin:0 0 8px">' + title + '</h4>' : '') + body + '</div>'; if (PV) { PV.push(h); return ''; } return h; }
     function fcWord(fc) { return lc(acFnName(fc.subId) || 'this function'); }
 
     function stepFc(fc) {
@@ -464,47 +478,64 @@
             + '<div class="apx-facts"><div class="apx-fact"><b>Aircraft function</b>' + E(acFnLabel(fc)) + '</div><div class="apx-fact"><b>Failure condition ID</b>' + E(fc.fcId) + '</div><div class="apx-fact"><b>Description</b>' + E(fc.desc) + '</div><div class="apx-fact"><b>Classification</b>' + E(fc.sev || 'Not classified') + (fc.phases ? ', ' + E(fc.phases) : '') + '</div></div>';
         return card('Which failure condition are you working on?', (ui.ap === 'idp' ? 'You will pick the systems and shared resources behind it. ' : 'The three Autopilots work on the same failure condition. ') + 'Each failure condition is listed once, as its most conservative case.', body);
     }
-    function tickRow(fc, c, stepRole) {
+    function tickRow(fc, c, stepRole, sysName) {
         var x = cellOf(fc, c), right = '';
         if (x.src === 'data') right = '<span class="apx-tag">' + (((peek(fc.key) || {}).madeTrace || {})[c.colId] ? 'Linked here' : 'From the project') + '</span>' + E(x.why) + (ui.blocked === c.colId ? '<div class="apx-note bad" style="margin:8px 0 0">Can\'t uncheck: the project says ' + E(x.detail || x.why) + '. Fix that link first, then it can come off this table.</div>' : '');
         else if (x.src === 'earlier') right = '<span class="apx-tag">Earlier work</span>' + E(x.why);
         else if (x.proposal) right = '<span class="apx-tag">AI suggests</span>' + E(x.proposal.why || 'it feeds this failure condition') + ' <button class="apx-btn" data-apx-prop="' + E(c.colId) + '|1">Accept</button> <button class="apx-btn" data-apx-prop="' + E(c.colId) + '|0">Dismiss</button>';
         if (x.on && stepRole === 'fails') right = '<select data-apx-how="' + E(c.colId) + '" aria-label="How it causes it"><option value="loss"' + (x.how === 'loss' ? ' selected' : '') + '>By not working (loss)</option><option value="malfunction"' + (x.how === 'malfunction' ? ' selected' : '') + '>By doing the wrong thing (malfunction)</option></select> ' + right;
-        return '<div class="apx-tick' + (x.on ? ' on' : '') + '"><button type="button" class="apx-box" data-apx-tick="' + E(c.colId) + '" aria-label="' + (x.on ? 'Uncheck ' : 'Check ') + E(c.fnName) + '" aria-pressed="' + (x.on ? 'true' : 'false') + '"></button><span class="apx-nm">' + E(c.fnName) + ' <span class="apx-tag" style="font-weight:600">' + E(c.funcId) + '</span></span><span class="apx-why">' + right + '</span></div>';
+        return '<div class="apx-tick' + (x.on ? ' on' : '') + '"><button type="button" class="apx-box" data-apx-tick="' + E(c.colId) + '" aria-label="' + (x.on ? 'Uncheck ' : 'Check ') + E(c.fnName) + '" aria-pressed="' + (x.on ? 'true' : 'false') + '"></button><span class="apx-nm">' + (sysName ? '<span style="display:block;font-weight:600;font-size:12.5px">' + E(sysName) + '</span>' : '') + E(c.fnName) + ' <span class="apx-tag" style="font-weight:600">' + E(c.funcId) + '</span></span><span class="apx-why">' + right + '</span></div>';
     }
     function dl(id, names) { return '<datalist id="' + id + '">' + names.map(function (n) { return '<option value="' + E(n) + '"></option>'; }).join('') + '</datalist>'; }
-    // The ask: each system and its function, and whether it is a resource system. Then what the project already holds.
-    function askSystem(fc, stepRole) {
-        var k = ui.kind[stepRole] || '', d = ui.draft, typed = sysByName(d.name), known = typed ? (typed.role === 'resource' ? 'res' : typed.role === 'both' ? '' : '') : '';
-        if (!k && known) k = known;
-        var sw = '<div class="apx-sw apx-kind" role="group" aria-label="What kind of system it is"><button type="button" class="' + (k === 'fn' ? 'on' : '') + '" data-apx-kind="' + stepRole + '|fn">' + (stepRole === 'fails' ? 'It causes it by failing' : 'It does this job') + '</button><button type="button" class="' + (k === 'res' ? 'on' : '') + '" data-apx-kind="' + stepRole + '|res">It is a resource system</button></div>';
-        return '<div class="apx-ask"><div class="apx-askq">Add a system and its function</div>'
-            + '<div class="apx-askrow"><input type="text" list="apx-dl-sys" data-apx-newsys="name" value="' + E(d.name || '') + '" placeholder="System, for example: Wheel Brake" aria-label="System name"><input type="text" data-apx-newsys="fn" value="' + E(d.fn || '') + '" placeholder="Its function, for example: decelerate wheels on ground" aria-label="System function"></div>'
-            + '<div class="apx-askrow one"><div><b>Is it a resource system?</b><div style="font-size:12.5px">A resource system supplies something other systems need, like electrical or hydraulic power. It goes in the shared resources table, not in this one.</div></div>' + sw + '</div>'
-            + (k === 'res' ? '<div class="apx-askrow one"><b>What it supplies</b><input type="text" list="apx-dl-res" data-apx-newsys="res" value="' + E(d.res || '') + '" placeholder="The resource, as your design names it, for example: 28 VDC Bus A" aria-label="The resource it supplies"></div>' : '')
-            + '<div><button class="apx-btn p" data-apx-addsys="' + stepRole + '">' + (k === 'res' ? 'Add it as a resource' : 'Add and check') + '</button></div>'
-            + dl('apx-dl-sys', systems().map(function (x) { return T(x.name || x.id); })) + dl('apx-dl-res', resources().map(function (r) { return r.name; }))
-            + '<p style="margin:6px 0 0;font-size:12.5px">A system and its function are added to the architecture with their names, and become the starting point for that system\'s FHA and PSSA. A name already in the project is used, never added twice.</p></div>';
+    // 16 Dec 2026 (Waqas: "why do I need to type the existing systems name rather than selecting it from a down select
+    // menu"; "at the bottom for the down select menu we can say add a new system"). A system already in the project is
+    // PICKED from a list, and so is its function; only "Add a new system" and "Add a new function", the last choice of
+    // each list, open a box to type a name. The resource question is asked of a new system only: a system in the
+    // project already has its answer. What each choice does is unchanged: a function of the project is checked (tick),
+    // a new function is added to its system (addFunction), a new system is added with its function (addSystem).
+    var NEWPICK = '__new';
+    function pickOf(stepRole) { return ui.pick[stepRole] || (ui.pick[stepRole] = { sys: '', fn: '' }); }
+    function pickSystem(fc, stepRole) {
+        var P = pickOf(stepRole), cols = allCols(), other = stepRole === 'does' ? 'fails' : 'does', k = ui.kind[stepRole] || '', d = ui.draft;
+        var list = systems().filter(function (s) { return !isResSys(s) || cols.some(function (c) { return c.sysId === S(s.id) && cellOf(fc, c).on; }); });
+        if (P.sys && P.sys !== NEWPICK && !list.some(function (s) { return S(s.id) === P.sys; })) { P.sys = ''; P.fn = ''; }
+        var h = '<div class="apx-ask apx-pick" data-apx-pickbox="' + stepRole + '"><div class="apx-askq">Add a system and its function</div>'
+            + '<label>System</label><select class="apx-big" data-apx-pick="' + stepRole + '|sys" aria-label="System"><option value="">Pick a system</option>'
+            + list.map(function (s) { return '<option value="' + E(S(s.id)) + '"' + (P.sys === S(s.id) ? ' selected' : '') + '>' + E(T(s.name || s.id)) + '</option>'; }).join('')
+            + '<option value="' + NEWPICK + '"' + (P.sys === NEWPICK ? ' selected' : '') + '>Add a new system</option></select>';
+        if (P.sys === NEWPICK) {
+            var sw = '<div class="apx-sw apx-kind" role="group" aria-label="What kind of system it is"><button type="button" class="' + (k === 'fn' ? 'on' : '') + '" data-apx-kind="' + stepRole + '|fn">' + (stepRole === 'fails' ? 'It causes it by failing' : 'It does this job') + '</button><button type="button" class="' + (k === 'res' ? 'on' : '') + '" data-apx-kind="' + stepRole + '|res">It is a resource system</button></div>';
+            h += '<input type="text" data-apx-newsys="name" value="' + E(d.name || '') + '" placeholder="Name of the new system, for example: Wheel Brake" aria-label="System name">'
+                + '<input type="text" data-apx-newsys="fn" value="' + E(d.fn || '') + '" placeholder="Its function, for example: decelerate wheels on ground" aria-label="System function">'
+                + '<div><b>Is it a resource system?</b><div style="font-size:12.5px;margin:0 0 6px">A resource system supplies something other systems need, like electrical or hydraulic power. It goes in the shared resources table, not in this one.</div>' + sw + '</div>'
+                + (k === 'res' ? '<input type="text" list="apx-dl-res" data-apx-newsys="res" value="' + E(d.res || '') + '" placeholder="What it supplies, as your design names it, for example: 28 VDC Bus A" aria-label="The resource it supplies">' + dl('apx-dl-res', resources().map(function (r) { return r.name; })) : '')
+                + '<div><button class="apx-btn p" data-apx-addsys="' + stepRole + '">' + (k === 'res' ? 'Add it as a resource' : 'Add and check') + '</button></div>'
+                + '<p style="margin:0;font-size:12.5px">The new system and its function are added to the architecture, and become the starting point for that system\'s FHA and PSSA.</p>';
+        } else if (P.sys) {
+            var fns = cols.filter(function (c) { if (c.sysId !== P.sys) return false; var x = cellOf(fc, c); return !x.on; });
+            if (P.fn && P.fn !== NEWPICK && !fns.some(function (c) { return c.colId === P.fn; })) P.fn = '';
+            h += '<label>Function</label><select class="apx-big" data-apx-pick="' + stepRole + '|fn" aria-label="Function"><option value="">Pick a function</option>'
+                + fns.map(function (c) { return '<option value="' + E(c.colId) + '"' + (P.fn === c.colId ? ' selected' : '') + '>' + E(c.fnName + ' (' + c.funcId + ')') + '</option>'; }).join('')
+                + '<option value="' + NEWPICK + '"' + (P.fn === NEWPICK ? ' selected' : '') + '>Add a new function</option></select>';
+            if (P.fn === NEWPICK) h += '<input type="text" data-apx-newfn="' + E(P.sys) + '" placeholder="Name of the new function, for example: decelerate wheels on ground" aria-label="New function"><div><button class="apx-btn p" data-apx-addfn="' + E(P.sys) + '|' + stepRole + '">Add and check</button></div>';
+            else h += '<div><button class="apx-btn p" data-apx-pickadd="' + stepRole + '"' + (P.fn ? '' : ' disabled') + '>Add and check</button></div>';
+        }
+        return h + '</div>';
     }
+    // What shows above the picker: only what bears on this failure condition (checked, from the project, earlier work, an
+    // AI suggestion). Every other function of the project is one pick away in the lists above, not a wall to read.
     function sysLists(fc, stepRole) {
-        var cols = allCols(), other = stepRole === 'does' ? 'fails' : 'does', h = askSystem(fc, stepRole), lists = '', resNames = [];
-        systems().forEach(function (s) {
-            var all = cols.filter(function (c) { return c.sysId === S(s.id); }), mine = all.filter(function (c) { var x = cellOf(fc, c); return !(x.on && x.role === other); });
-            var onN = mine.filter(function (c) { return cellOf(fc, c).on; }).length, sug = mine.some(function (c) { return cellOf(fc, c).proposal; });
-            // a resource system is not offered as a column (it is in step 4), unless one of its functions is already checked here
-            if (isResSys(s) && !all.some(function (c) { return cellOf(fc, c).on; })) { resNames.push(T(s.name || s.id)); return; }
-            var k = S(s.id), open = ui.open[k] != null ? ui.open[k] : (onN > 0 || sug);
-            lists += '<details class="apx-fold" data-apx-sys="' + E(k) + '"' + (open ? ' open' : '') + '><summary><span>' + E(T(s.name || s.id)) + ' (' + mine.length + ' function' + (mine.length === 1 ? '' : 's') + (onN ? ', ' + onN + ' checked' : '') + ')</span></summary><div><div class="apx-ticks">'
-                + mine.map(function (c) { return tickRow(fc, c, stepRole); }).join('')
-                + '</div><div class="apx-add" style="grid-template-columns:auto minmax(0,1fr) auto"><b>New function</b><input type="text" data-apx-newfn="' + E(k) + '" placeholder="Its name, for example: decelerate wheels on ground" aria-label="New function of ' + E(T(s.name)) + '"><button class="apx-btn" data-apx-addfn="' + E(k) + '|' + stepRole + '">Create and check</button></div></div></details>';
-        });
-        if (lists) h += '<p style="margin:18px 0 8px;font-weight:700">Already in the project: check what applies</p>' + lists;
-        if (resNames.length) h += '<p style="margin:10px 0 0;font-size:12.5px">Resource systems are not listed here. They are in the shared resources step: ' + E(resNames.join(', ')) + '.</p>';
+        var cols = allCols(), other = stepRole === 'does' ? 'fails' : 'does', resNames = [];
+        systems().forEach(function (s) { if (isResSys(s) && !cols.some(function (c) { return c.sysId === S(s.id) && cellOf(fc, c).on; })) resNames.push(T(s.name || s.id)); });
+        var mine = cols.filter(function (c) { var x = cellOf(fc, c); if (x.on && x.role === other) return false; return x.on || x.proposal || x.src === 'data' || x.src === 'earlier'; });
+        var h = mine.length ? '<div class="apx-ticks">' + mine.map(function (c) { var s = systems().filter(function (y) { return S(y.id) === c.sysId; })[0]; return tickRow(fc, c, stepRole, s ? T(s.name || s.id) : ''); }).join('') + '</div>' : '<div class="apx-wait">Nothing is checked yet. Pick a system and its function below.</div>';
+        h += pickSystem(fc, stepRole);
+        if (resNames.length) h += '<details class="apx-fold" style="margin-top:10px"><summary><span>Resource systems are not listed here (' + resNames.length + ')</span></summary><div><p style="margin:0;font-size:12.5px">They are in the shared resources step: ' + E(resNames.join(', ')) + '.</p></div></details>';
         return h;
     }
     function stepDoes(fc) {
         var ai = fn('idpAiSweep') ? '<p><button class="apx-btn" data-apx-ai="1">AI draft: suggest the systems for this failure condition</button> <span style="font-size:12.5px">Suggestions show here to accept or dismiss. Nothing is checked for you.</span></p>' : '';
-        return card('Which systems do the job?', 'Add each system that helps ' + E(fcWord(fc)) + ', with the function it performs. Only what you add or check is shown; nothing else appears anywhere.', waysBar(fc) + sysLists(fc, 'does') + propList(fc, function (it) { return it.t === 'sys' && it.kind === 'does'; }) + ai) + preview('What the PASA will show', tableQ41(fc));
+        return card('Which systems do the job?', 'Check each system that helps ' + E(fcWord(fc)) + ', with the function it performs. Each one becomes a column of the interdependence table on the right; nothing else appears anywhere.', waysBar(fc) + sysLists(fc, 'does') + propList(fc, function (it) { return it.t === 'sys' && it.kind === 'does'; }) + ai) + preview('What the PASA will show', tableQ41(fc));
     }
     function stepFails(fc) {
         return card('Which other systems could cause it by failing?', 'Some systems are not part of the job but still matter. Flaps that don\'t extend mean a faster landing. Engines stuck at high thrust fight the brakes. Add them with their function, and say how.', waysBar(fc) + sysLists(fc, 'fails') + propList(fc, function (it) { return it.t === 'sys' && it.kind === 'fails'; })) + preview('What the PASA will show', tableQ41(fc));
@@ -518,18 +549,21 @@
         var rs = resources(), d = ui.draft;
         var ask = '<div class="apx-ask"><div class="apx-askq">Add a shared resource and who provides it</div>'
             + '<div class="apx-askrow one"><b>The resource</b><input type="text" list="apx-dl-res" data-apx-newres="name" value="' + E(d.rname || '') + '" placeholder="As your design names it, for example: 28 VDC Bus A, or Hydraulic System A" aria-label="Resource name"></div>'
-            + '<div class="apx-askrow"><input type="text" list="apx-dl-sys" data-apx-newres="sys" value="' + E(d.rsys || '') + '" placeholder="The system that provides it, for example: Electrical Power" aria-label="Providing system"><input type="text" data-apx-newres="fn" value="' + E(d.rfn || '') + '" placeholder="That system\'s function, for example: distribute electrical power" aria-label="Providing function"></div>'
+            + '<div class="apx-askrow one"><b>The system that provides it</b><select data-apx-newres="sys" aria-label="Providing system"><option value="">Pick a system</option>' + systems().map(function (x) { var n = T(x.name || x.id); return '<option value="' + E(n) + '"' + (d.rsys === n ? ' selected' : '') + '>' + E(n) + '</option>'; }).join('') + '<option value="' + NEWPICK + '"' + (d.rsys === NEWPICK ? ' selected' : '') + '>Add a new system</option></select></div>'
+            + (d.rsys === NEWPICK ? '<div class="apx-askrow one"><b>The new system</b><input type="text" data-apx-newres="sysnew" value="' + E(d.rsysnew || '') + '" placeholder="Its name, for example: Electrical Power" aria-label="New providing system"></div>' : '')
+            + '<div class="apx-askrow one"><b>That system\'s function</b><input type="text" data-apx-newres="fn" value="' + E(d.rfn || '') + '" placeholder="For example: distribute electrical power" aria-label="Providing function"></div>'
             + '<div><button class="apx-btn p" data-apx-addres="1">Add and check</button></div>'
-            + dl('apx-dl-sys', systems().map(function (x) { return T(x.name || x.id); })) + dl('apx-dl-res', rs.map(function (r) { return r.name; }))
+            + dl('apx-dl-res', rs.map(function (r) { return r.name; }))
             + '<p style="margin:6px 0 0;font-size:12.5px">The providing system becomes a resource system in the architecture, with that function, and that is where its own FHA starts. Which bus or supply feeds which function comes from your review of the architecture; the tool does not fill in any of it.</p></div>';
         var h = waysBar(fc) + ask + propList(fc, function (it) { return it.t === 'res' || it.kind === 'resource'; }) + (rs.length ? '<p style="margin:18px 0 8px;font-weight:700">Already in the project: check what applies</p><div class="apx-ticks">' + rs.map(function (r) {
             var st = resState(fc, r), prov = providerText(r);
-            return '<div class="apx-tick' + (st.on ? ' on' : '') + '"><button type="button" class="apx-box" data-apx-res="' + E(r.key) + '" aria-label="' + (st.on ? 'Uncheck ' : 'Check ') + E(r.name) + '" aria-pressed="' + (st.on ? 'true' : 'false') + '"></button><span class="apx-nm">' + E(r.name) + '</span><span class="apx-why">' + (prov ? 'Provided by ' + E(prov) + '. ' : 'No provider set yet: add it above with the same name. ') + (st.hint.length && !st.on ? '<span class="apx-tag">Hint</span>the resource register says ' + E(st.hint.join(', ')) + ' use' + (st.hint.length === 1 ? 's' : '') + ' it, at system level. It does not say which function' : '') + (st.on ? cmpHtml(fc, r) : '') + '</span></div>';
+            return '<div class="apx-tick' + (st.on ? ' on' : '') + '"><button type="button" class="apx-box" data-apx-res="' + E(r.key) + '" aria-label="' + (st.on ? 'Uncheck ' : 'Check ') + E(r.name) + '" aria-pressed="' + (st.on ? 'true' : 'false') + '"></button><span class="apx-nm">' + E(r.name) + '</span><span class="apx-why">' + (prov ? 'Provided by ' + E(prov) + '. ' : 'No provider set yet: add it above with the same name. ') + (st.hint.length && !st.on ? '<span class="apx-tag">Hint</span>the resource register says ' + E(st.hint.join(', ')) + ' use' + (st.hint.length === 1 ? 's' : '') + ' it, at system level. It does not say which function' : '') + (st.on ? cmpHtml(fc, r) + modeChips(fc, r, st) : '') + '</span></div>';
         }).join('') + '</div>' : '');
         if (resPicked(fc).length && picked(fc).length) h += '<p style="margin:18px 0 8px;font-weight:700">Click a box to say which system function each resource feeds. Nothing is filled in for you. This is the table exactly as the PASA will show it.</p>' + tableQ42(fc, true);
         if (resPicked(fc).length) { var rst = resStatus(fc); h += '<div class="apx-note ' + (rst.k === 'backed' ? 'good' : 'warn') + '">Resources: <b>' + E(rst.t) + '</b></div>'; }
-        return card('Which shared resources feed these systems?', 'Shared resources are things many systems need, like hydraulic power, electrical power or air data. Add each one that matters for this failure condition, as specific as your design is, and say who provides it.', h);
+        return card('Which shared resources feed these systems, and how can each fail?', 'Shared resources are things many systems need, like hydraulic power, electrical power or air data. Check each one that matters for this failure condition, as specific as your design is, and check each way it can fail. Partial loss means some of it is lost (for example one of three hydraulic systems). Total loss means all of it.', h);
     }
+    function modeChips(fc, r, st) { return '<div style="margin-top:8px"><div style="font-size:12.5px;font-weight:700;margin:0 0 4px">How can it fail? Check each way.</div><div class="apx-chips">' + MODES.map(function (m) { var o = st.modes.indexOf(m) !== -1; return '<label class="' + (o ? 'on' : '') + '"><input type="checkbox" data-apx-mode="' + E(r.key + '|' + m) + '"' + (o ? ' checked' : '') + '> ' + m + '</label>'; }).join('') + '</div></div>'; }
     function stepModes(fc) {
         var rs = resPicked(fc);
         if (!rs.length) return card('How can each resource fail?', 'Check a shared resource first.', '');
@@ -550,7 +584,7 @@
     }
     function stepEffects(fc) {
         var rows = effectRows(fc);
-        if (!rows.length) return card('What does each failure do?', 'Say how each checked resource can fail first.', '');
+        if (!rows.length) return card('What does each failure do?', 'Check a shared resource and the ways it can fail first (the screen before this one).', '');
         ui.eff = Math.max(0, Math.min(ui.eff, rows.length - 1));
         var x = rows[ui.eff], st = resState(fc, x.r), cols = picked(fc), k = x.r.key + '|' + x.mode + '|';
         var body = '<div class="apx-pager"><button class="apx-btn" data-apx-eff="-1"' + (ui.eff === 0 ? ' disabled' : '') + '>Previous</button><b>' + (ui.eff + 1) + ' of ' + rows.length + '</b><button class="apx-btn" data-apx-eff="1"' + (ui.eff === rows.length - 1 ? ' disabled' : '') + '>Next failure</button></div><div class="apx-eff">'
@@ -682,6 +716,44 @@
         return card('Check and send to the PASA', 'This is exactly what the PASA will show. Nothing else gets added.', body) + preview('', tableQ41(fc)) + preview('', tableQ42(fc, false)) + preview('', tableB3(fc));
     }
 
+    // The right-hand pane of the Interdependence Autopilot: the same three tables at every step, so each answer is seen
+    // landing in them. A table with nothing in it yet says what will fill it.
+    function pvIdp(fc, i) {
+        if (ui.view === 'all') return tableAll(fc);
+        var box = function (b) { return '<div class="apx-card">' + b + '</div>'; };
+        var h = box(tableQ41(fc));
+        h += resPicked(fc).length ? box(tableQ42(fc, false)) : '<div class="apx-cap">Common sources and resources</div><div class="apx-wait">Fills in when you check a shared resource.</div>';
+        h += effectRows(fc).length ? box(tableB3(fc)) : '<div class="apx-cap">Common resource analysis</div><div class="apx-wait">One line for each way a resource can fail, filled when you say what each failure does.</div>';
+        return h;
+    }
+    // Whole aircraft (read only): every failure condition against every system function checked for any of them. This is
+    // the overview the earlier interdependence page gave; the row being worked on is outlined. Nothing is edited here.
+    function tableAll(fc) {
+        var all = fcs(), seen = {}, colsU = [];
+        var rows = all.map(function (f) { var p = picked(f); p.forEach(function (c) { if (!seen[c.colId]) { seen[c.colId] = 1; colsU.push(c); } }); return { f: f, on: p.reduce(function (m, c) { m[c.colId] = 1; return m; }, {}) }; });
+        if (!colsU.length) return '<div class="apx-wait">No system is checked for any failure condition yet.</div>';
+        var sysName = function (c) { var s = systems().filter(function (y) { return S(y.id) === c.sysId; })[0]; return s ? T(s.name || s.id) : ''; };
+        return '<div class="apx-cap">Interdependence table, whole aircraft</div><div class="apx-tw"><table class="apx-arp"><thead><tr><th>AC FC ID</th><th class="l">AC FC description</th>'
+            + colsU.map(function (c) { return '<th><span class="apx-sysn">' + E(sysName(c)) + '</span>(' + E(c.funcId) + ')</th>'; }).join('') + '</tr></thead><tbody>'
+            + rows.map(function (r) { return '<tr' + (r.f.key === fc.key ? ' class="apx-cur"' : '') + '><td>' + E(r.f.fcId) + '</td><td class="l">' + E(r.f.desc) + '</td>' + colsU.map(function (c) { return '<td>' + (r.on[c.colId] ? 'X' : '') + '</td>'; }).join('') + '</tr>'; }).join('')
+            + '</tbody></table></div><p class="apx-abbr">The row you are working on is outlined. To work on another, pick it in step 1. A row with nothing checked yet is empty.</p>' + abbr(['AC', 'FC']);
+    }
+    // After a draw: the cells of the right-hand tables whose words changed since the last draw of the same pane are
+    // lit for a moment, and the first one is brought into view. Reading only; nothing is stored in the project.
+    var _pvLast = { key: '', cells: null };
+    function flashChanged() {
+        try {
+            var pv = _host && _host.querySelector('.apx-pv'); if (!pv) return;
+            var key = pv.getAttribute('data-apx-pv') || '', cells = Array.prototype.slice.call(pv.querySelectorAll('table.apx-arp td')), now2 = cells.map(function (c) { return c.textContent; });
+            var was = _pvLast.key === key ? _pvLast.cells : null;
+            _pvLast = { key: key, cells: now2 };
+            if (!was || filling()) return;
+            var first = null, n = 0;
+            if (was.length === now2.length) cells.forEach(function (c, k) { if (was[k] !== now2[k]) { c.classList.add('apx-flash'); n++; if (!first) first = c; } });
+            else { var bag = {}; was.forEach(function (w) { bag[w] = (bag[w] || 0) + 1; }); cells.forEach(function (c, k) { if (bag[now2[k]] > 0) bag[now2[k]]--; else if (now2[k]) { c.classList.add('apx-flash'); n++; if (!first) first = c; } }); }
+            if (first && n < cells.length) { var pr = pv.getBoundingClientRect(), cr = first.getBoundingClientRect(); if (cr.top < pr.top || cr.bottom > pr.bottom) pv.scrollTop += cr.top - pr.top - 60; }
+        } catch (_) {}
+    }
     function html() {
         var fc = curFc();
         var bar = '<div class="apx-bar"><span style="font-size:12.5px">Nothing reaches the PASA until you send it.</span></div>';
@@ -697,10 +769,18 @@
             + macComments(fc)
             + '<span class="apx-pill">' + (st.k === 'sent' ? 'Sent to the PASA' : st.k === 'changed' ? 'Changed since it was sent' : st.k === 'started' ? 'Started, not sent' : 'Not started') + '</span></div>'
             + '<div class="apx-steps"><select data-apx-jump="1" aria-label="Step" style="font-weight:600;border-width:1.5px">' + STP.map(function (t, k) { return '<option value="' + k + '"' + (k === i ? ' selected' : '') + '>Step ' + (k + 1) + ' of ' + STP.length + ': ' + E(t) + '</option>'; }).join('') + '</select><div class="apx-prog"><i style="width:' + Math.round((i + 1) / STP.length * 100) + '%"></i></div></div>';
-        if (ui.ap === 'idp') h += [stepFc, stepDoes, stepFails, stepRes, stepModes, stepEffects, stepSend][i](fc);
-        else if (i === 0) h += stepFc(fc);
-        else { var body; try { body = EXT[ui.ap].render(i, fc); } catch (e) { body = card('This step could not be drawn', E(e && e.message ? e.message : e), ''); } h += body; }
-        h += '<div class="apx-nav"><button class="apx-btn big" data-apx-nav="-1"' + (i === 0 ? ' disabled' : '') + '>Back</button><button class="apx-btn p big" data-apx-nav="1"' + (i === STP.length - 1 ? ' disabled' : '') + '>Next</button></div></div>';
+        // 16 Dec 2026: the question on the left, the tables it builds on the right (the layout of every other Autopilot)
+        var left = '', right = '';
+        PV = [];
+        try {
+            if (ui.ap === 'idp') left = [stepFc, stepDoes, stepFails, stepRes, stepEffects, stepSend][i](fc);
+            else if (i === 0) left = stepFc(fc);
+            else { try { left = EXT[ui.ap].render(i, fc); } catch (e) { left = card('This step could not be drawn', E(e && e.message ? e.message : e), ''); } }
+            right = ui.ap === 'idp' ? pvIdp(fc, i) : (PV.length ? PV.join('') : '<div class="apx-wait">The tables for this failure condition show here as you answer.</div>');
+        } finally { PV = null; }
+        left += '<div class="apx-nav"><button class="apx-btn big" data-apx-nav="-1"' + (i === 0 ? ' disabled' : '') + '>Back</button><button class="apx-btn p big" data-apx-nav="1"' + (i === STP.length - 1 ? ' disabled' : '') + '>Next</button></div>';
+        var sw = ui.ap === 'idp' ? '<div class="apx-sw apx-pvsw" role="group" aria-label="Which rows"><button type="button" class="' + (ui.view !== 'all' ? 'on' : '') + '" data-apx-rows="fc">This failure condition</button><button type="button" class="' + (ui.view === 'all' ? 'on' : '') + '" data-apx-rows="all">Whole aircraft</button></div>' : '';
+        h += '<div class="apx-two"><div class="apx-left">' + left + '</div><div class="apx-pv" data-apx-pv="' + E(ui.ap + '|' + fc.key + '|' + (ui.ap === 'idp' ? ui.view : i)) + '"><div class="apx-pvh"><b>' + (ui.ap === 'mac' ? 'What your answers build' : 'What the PASA will show') + '</b>' + sw + '</div>' + right + '</div></div></div>';
         return h;
     }
 
@@ -724,17 +804,19 @@
         if (!_host) { var h0 = typeof document !== 'undefined' && document.getElementById('interdep-host'); if (h0) render(h0); return; }
         if (_drawing) { _again = true; return; }
         _drawing = true;
-        try { style(); mark(true); var y = typeof root.scrollY === 'number' ? root.scrollY : 0; _host.innerHTML = html(); try { root.scrollTo(0, y); } catch (_) {} }
+        try { style(); mark(true); var y = typeof root.scrollY === 'number' ? root.scrollY : 0; _host.innerHTML = html(); try { root.scrollTo(0, y); } catch (_) {} flashChanged(); }
         finally { _drawing = false; }
         if (_again) { _again = false; draw(); }
     }
     function val(sel) { var el = _host && _host.querySelector(sel); return el ? el.value : ''; }
     function onClick(e) {
-        var t = e.target && e.target.closest ? e.target.closest('[data-apx-ap],[data-apx-x],[data-apx-kind],[data-apx-take],[data-apx-way],[data-apx-aiprop],[data-apx-pacc],[data-apx-pdis],[data-apx-nav],[data-apx-tick],[data-apx-prop],[data-apx-res],[data-apx-feed],[data-apx-eff],[data-apx-addfn],[data-apx-addsys],[data-apx-addres],[data-apx-send],[data-apx-ai]') : null;
+        var t = e.target && e.target.closest ? e.target.closest('[data-apx-ap],[data-apx-rows],[data-apx-pickadd],[data-apx-x],[data-apx-kind],[data-apx-take],[data-apx-way],[data-apx-aiprop],[data-apx-pacc],[data-apx-pdis],[data-apx-nav],[data-apx-tick],[data-apx-prop],[data-apx-res],[data-apx-feed],[data-apx-eff],[data-apx-addfn],[data-apx-addsys],[data-apx-addres],[data-apx-send],[data-apx-ai]') : null;
         if (!t || !_host || !_host.contains(t)) return;
         var d = t.dataset, fc = curFc();
         if (!fc) return;
         if (d.apxAp) { setAp(d.apxAp); draw(); return; }
+        if (d.apxRows) { ui.view = d.apxRows === 'all' ? 'all' : 'fc'; draw(); return; }
+        if (d.apxPickadd) { var P1 = pickOf(d.apxPickadd); if (!P1.fn || P1.fn === NEWPICK) return; var cx = cellOf(fc, colOf(P1.fn)); if (!cx.on) tick(fc, P1.fn, d.apxPickadd === 'fails' ? 'fails' : 'does'); P1.fn = ''; ui.view = 'fc'; draw(); return; }
         if (d.apxWay) { ui.way = d.apxWay; draw(); return; }
         if (d.apxAiprop) {
             var pl = d.apxAiprop === 'doc' ? docs().filter(function (x) { return x.name === ui.aidoc; })[0] : { text: val('[data-apx-told]') || ui.told };
@@ -754,7 +836,7 @@
         else if (d.apxFeed) { var fd = d.apxFeed.split('|'); feed(fc, fd[0], fd.slice(1).join('|')); }
         else if (d.apxEff) ui.eff += Number(d.apxEff);
         else if (d.apxCrast) { var cs = d.apxCrast.split('§'); setCraSt(fc, cs[0], cs[1]); }
-        else if (d.apxAddfn) { var a = d.apxAddfn.split('|'), r1 = addFunction(a[0], val('[data-apx-newfn="' + a[0] + '"]')); if (!r1.ok) { toast(r1.why, 'warning'); return; } if (r1.existed) toast('That function is already in this system. It is checked here instead of being added again.'); ui.open[a[0]] = true; var c1 = cellOf(fc, colOf('fn:' + r1.funcId) || { colId: 'fn:' + r1.funcId, funcId: r1.funcId }); if (!c1.on) { rec(fc.key).cols['fn:' + r1.funcId] = { role: a[1] === 'fails' ? 'fails' : 'does', how: 'loss' }; if (a[1] !== 'fails') traceUp(fc, r1.funcId); } touched(fc.key); }
+        else if (d.apxAddfn) { var a = d.apxAddfn.split('|'), r1 = addFunction(a[0], val('[data-apx-newfn="' + a[0] + '"]')); if (!r1.ok) { toast(r1.why, 'warning'); return; } if (r1.existed) toast('That function is already in this system. It is checked here instead of being added again.'); ui.open[a[0]] = true; var c1 = cellOf(fc, colOf('fn:' + r1.funcId) || { colId: 'fn:' + r1.funcId, funcId: r1.funcId }); if (!c1.on) { rec(fc.key).cols['fn:' + r1.funcId] = { role: a[1] === 'fails' ? 'fails' : 'does', how: 'loss' }; if (a[1] !== 'fails') traceUp(fc, r1.funcId); } pickOf(a[1] === 'fails' ? 'fails' : 'does').fn = ''; ui.view = 'fc'; touched(fc.key); }
         else if (d.apxKind) { var kk = d.apxKind.split('|'); ui.kind[kk[0]] = kk[1]; }
         else if (d.apxAddsys) {
             var nm = T(val('[data-apx-newsys="name"]')), fnm = T(val('[data-apx-newsys="fn"]')), rnm = T(val('[data-apx-newsys="res"]')), known = sysByName(nm), kind = ui.kind[d.apxAddsys] || (known && known.role === 'resource' ? 'res' : '');
@@ -773,9 +855,9 @@
                 var r3 = addFunction(r2.system.id, fnm); if (!r3.ok) { toast(r3.why, 'warning'); return; }
                 ui.open[S(r2.system.id)] = true; rec(fc.key).cols['fn:' + r3.funcId] = { role: d.apxAddsys === 'fails' ? 'fails' : 'does', how: 'loss' }; if (d.apxAddsys !== 'fails') traceUp(fc, r3.funcId);
             }
-            ui.draft.name = ''; ui.draft.fn = ''; ui.draft.res = ''; delete ui.kind[d.apxAddsys]; touched(fc.key);
+            ui.draft.name = ''; ui.draft.fn = ''; ui.draft.res = ''; delete ui.kind[d.apxAddsys]; ui.pick[d.apxAddsys] = { sys: '', fn: '' }; touched(fc.key);
         }
-        else if (d.apxAddres) { var rn = T(val('[data-apx-newres="name"]')), rsn = T(val('[data-apx-newres="sys"]')), rfn = T(val('[data-apx-newres="fn"]')); ui.draft.rname = rn; ui.draft.rsys = rsn; ui.draft.rfn = rfn; if (!rn) { toast('Give the resource a name.', 'warning'); return; } if (rfn && !rsn) { toast('Name the system that function belongs to.', 'warning'); return; } var r4 = addResourceFull(rn, rsn, rfn); if (!r4.ok) { toast(r4.why, 'warning'); return; } if (r4.existed) toast('That resource is already in the project. It is checked here' + (rsn ? ', with its provider set.' : '.')); var rr = resources().filter(function (x) { return x.key === r4.key; })[0]; if (rr) { resRec(fc, rr).on = true; touched(fc.key); } ui.draft.rname = ''; ui.draft.rsys = ''; ui.draft.rfn = ''; }
+        else if (d.apxAddres) { var rn = T(val('[data-apx-newres="name"]')), rsn = T(val('[data-apx-newres="sys"]')), rfn = T(val('[data-apx-newres="fn"]')); ui.draft.rname = rn; ui.draft.rsys = rsn; ui.draft.rfn = rfn; if (rsn === NEWPICK) { rsn = T(val('[data-apx-newres="sysnew"]')); ui.draft.rsysnew = rsn; if (!rsn) { toast('Give the new system its name.', 'warning'); return; } } if (!rn) { toast('Give the resource a name.', 'warning'); return; } if (rfn && !rsn) { toast('Name the system that function belongs to.', 'warning'); return; } var r4 = addResourceFull(rn, rsn, rfn); if (!r4.ok) { toast(r4.why, 'warning'); return; } if (r4.existed) toast('That resource is already in the project. It is checked here' + (rsn ? ', with its provider set.' : '.')); var rr = resources().filter(function (x) { return x.key === r4.key; })[0]; if (rr) { resRec(fc, rr).on = true; touched(fc.key); } ui.draft.rname = ''; ui.draft.rsys = ''; ui.draft.rsysnew = ''; ui.draft.rfn = ''; }
         else if (d.apxSend) { var res = send(fc, val('[data-apx-sign]')); ui.sign = val('[data-apx-sign]'); ui.signMiss = res.ok ? false : res.why; }
         else if (d.apxAi) { var sweep = fn('idpAiSweep'); if (sweep) { t.disabled = true; t.textContent = 'The AI is reading the architecture...'; Promise.resolve(safe(function () { return sweep({ fcIds: [fc.row.internalId] }); }, null)).then(function () { draw(); }, function () { draw(); }); return; } }
         draw();
@@ -785,12 +867,13 @@
         var d = t.dataset, fc = curFc();
         if (d.apxFc) { ui.fc = t.value; ui.eff = 0; ui.blocked = ''; ui.signMiss = false; ui.sign = null; draw(); return; }
         if (d.apxJump) { ui.step = Number(t.value); ui.blocked = ''; draw(); return; }
+        if (d.apxPick) { var pk = d.apxPick.split('|'), P2 = pickOf(pk[0]); if (pk[1] === 'sys') { P2.sys = t.value; P2.fn = ''; } else P2.fn = t.value; draw(); return; }
         if (d.apxNewsys) { ui.draft[d.apxNewsys] = t.value; return; }
         if (d.apxAidoc) { ui.aidoc = t.value; return; }
         if (d.apxTold) { ui.told = t.value; return; }
         if (d.apxRcmp && fc) { setCompare(fc, d.apxRcmp, t.value, val('[data-apx-rcmpref="' + d.apxRcmp.replace(/"/g, '\\"') + '"]')); draw(); return; }
         if (d.apxRcmpref && fc) { var cur9 = ((peek(fc.key) || {}).rcmp || {})[d.apxRcmpref]; if (cur9) setCompare(fc, d.apxRcmpref, cur9.state, t.value); return; }
-        if (d.apxNewres) { ui.draft['r' + d.apxNewres] = t.value; return; }
+        if (d.apxNewres) { ui.draft['r' + d.apxNewres] = t.value; if (d.apxNewres === 'sys') draw(); return; }
         if (!fc) return;
         if (d.apxXc != null && EXT[ui.ap] && EXT[ui.ap].change) { var ca = d.apxXc.split('|'), cr; try { cr = EXT[ui.ap].change(ca[0], ca.slice(1).join('|'), t, fc); } catch (e2) { toast(e2 && e2.message ? e2.message : String(e2), 'warning'); cr = true; } if (cr !== false) draw(); return; }
         if (d.apxHow) { setRole(fc, d.apxHow, 'fails', t.value); draw(); }
@@ -804,7 +887,9 @@
 
     function render(host) {
         if (!host) return;
-        if (_host !== host) { _host = host; host.addEventListener('click', onClick); host.addEventListener('change', onChange); host.addEventListener('toggle', onToggle, true); }
+        if (_host !== host) { _host = host; host.addEventListener('click', onClick); host.addEventListener('change', onChange);
+            // 16 Dec 2026: what is being typed is kept as it is typed, so picking from a list beside it (which redraws) loses nothing
+            host.addEventListener('input', function (e) { var d = e.target && e.target.dataset; if (!d || e.target.tagName !== 'INPUT') return; if (d.apxNewsys) ui.draft[d.apxNewsys] = e.target.value; else if (d.apxNewres) ui.draft['r' + d.apxNewres] = e.target.value; }); host.addEventListener('toggle', onToggle, true); }
         draw();
     }
     function rerender() { try { var f = root.renderInterdepPage; if (typeof f === 'function') f(); } catch (_) {} }

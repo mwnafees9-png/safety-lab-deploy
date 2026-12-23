@@ -1,3 +1,4 @@
+// 16 Dec 2026: ai_assistant.js bumped to v77.07 (who has AI is asked of ai_loader.js, slAiEntitled: one rule, known before the module loads).
 // 4 Dec 2026: ai_assistant.js bumped to v77.06 (where a lane is turned on now reads: the System Safety Program Plan, Analyses in the program; Program Planning is gone).
 // 22 Nov 2026: ai_assistant.js bumped to v77.05 (a MAC rule sent by the MAC Autopilot is given in words as its named combinations, and is never the rule an AI draft or a chat edit replaces).
 // 6 Nov 2026: ai_assistant.js bumped to v77.04 (the Draft a Markov model launcher action and its input gate, markov_ai.js).
@@ -44,8 +45,32 @@
 (function () {
     'use strict';
 
-    const FILES = ['fta_kb_data.js?v=1.3', 'sora_kb_data.js?v=0.1', 'stpa_kb_data.js?v=0.3', 'hf_kb_data.js?v=0.2', 'cert_std_kb_data.js?v=0.14', 'ac_library_kb_data.js?v=1.0', 'cfr_ruletext_kb_data.js?v=1.0', 'pdf_text.js?v=1.0', 'ai_assistant.js?v=77.06', 'ai_fidelity.js?v=65.25', 'ai_consistency.js?v=1.5'];
+    const FILES = ['fta_kb_data.js?v=1.3', 'sora_kb_data.js?v=0.1', 'stpa_kb_data.js?v=0.3', 'hf_kb_data.js?v=0.2', 'cert_std_kb_data.js?v=0.14', 'ac_library_kb_data.js?v=1.0', 'cfr_ruletext_kb_data.js?v=1.0', 'pdf_text.js?v=1.0', 'ai_assistant.js?v=77.07', 'ai_fidelity.js?v=65.25', 'ai_consistency.js?v=1.5'];
     let _loading = null;
+
+    // 16 Dec 2026 (Waqas: "where did the AFHA synthesis with AI go"; "Radia had it for some assessments not for the
+    // AFHA"). WHO HAS AI, in one place. This is the rule ai_assistant.js has always applied (its _aiEnabled now asks
+    // here), lifted into the file that boots with the app so that a page can know whether to offer AI BEFORE the AI
+    // module is in. Before this the idle load below looked only at the stored switch, so a licensed account without
+    // that switch never got the module unless it opened the AI Assistant or the ANEM chat, and every page whose AI
+    // button waits for the module (the aircraft FHA, the FCIM, the functions, the fault trees, PRA, ZSA, FMEA,
+    // requirements, human factors) showed no AI button at all, with nothing saying why.
+    window.slAiEntitled = function () {
+        // the free student tier has no AI at all; no flag or URL turns it on (Waqas, 1 Nov 2026)
+        try { if (typeof isAcademicAccount === 'function' && isAcademicAccount()) return false; } catch (_) {}
+        try {
+            const qs = new URLSearchParams(location.search);
+            if (qs.get('ai') === '1') localStorage.setItem('safetyLab.ai.enabled', '1');
+            if (qs.get('ai') === '0') { localStorage.removeItem('safetyLab.ai.enabled'); return false; }
+            if (localStorage.getItem('safetyLab.ai.enabled') === '1') return true;
+        } catch (_) {}
+        try {
+            const email = (localStorage.getItem('safetyLab.signup.email') || '').toLowerCase();
+            if (email && typeof isElectraEmail === 'function' && isElectraEmail(email)) return true;
+        } catch (_) {}
+        try { if (typeof isProPlusLicensed === 'function' && isProPlusLicensed()) return true; } catch (_) {}
+        return false;
+    };
 
     window.slLoadAI = function () {
         // the REAL lane exposes openChat; the tier-gated stub carries only
@@ -62,6 +87,8 @@
             document.head.appendChild(s);
         })), Promise.resolve()).then(() => {
             try { if (typeof showToast === 'function' && !window._slAiIdleLoad) showToast('AI module loaded.', 'info', 1500); } catch (_) {}
+            // 16 Dec 2026: tell the pages the module is in, so a button drawn before it can become the real one
+            try { window.dispatchEvent(new Event('slab-ai-loaded')); } catch (_) {}
         }).catch(e => { _loading = null; throw e; });
         return _loading;
     };
@@ -101,8 +128,8 @@
 
     // AI-enabled users: background load at idle — zero behavior change for them.
     try {
-        const enabled = (typeof localStorage !== 'undefined' && localStorage.getItem('safetyLab.ai.enabled')) ||
-            (typeof location !== 'undefined' && /[?&]ai=1/.test(location.search));
+        // 16 Dec 2026: every account that HAS AI (slAiEntitled), not only a browser with the stored switch
+        const enabled = window.slAiEntitled();
         if (enabled && typeof window !== 'undefined' && typeof document !== 'undefined') {
             const kick = () => { window._slAiIdleLoad = true; window.slLoadAI().catch(() => {}).then(() => { window._slAiIdleLoad = false; }); };
             if ('requestIdleCallback' in window) requestIdleCallback(kick, { timeout: 4000 });

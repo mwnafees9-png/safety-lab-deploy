@@ -26,20 +26,25 @@
     // (7 cases, zonal / PRA lanes): claude-opus-5-5 7/7 correct, citations 108/108, 0 traps, so the reasoning lane
     // (MODELS.reason, AI write-ups, AI chat default, the zonal / PRA AI lanes) moves to Opus 5.5. Draft and classify have
     // no eval of their own yet and stay on the previous models until they do.
+    // 22 Dec 2026: the reasoning lane's default is Opus 5.6 (founder's call). Same price as Opus 5.5; same request rules
+    // (platform.claude.com/docs/en/models/opus-5-6/migration-guide, read 22 Dec 2026). Two things are new in how it can
+    // refuse: it "requires 30-day data retention unless your organization is eligible to use it with zero data retention"
+    // (otherwise 400), and an account or proxy may not serve it yet. fallbackFor() names the model AiClient asks instead.
     var USE_NEXT = { reason: true, draft: false, classify: false };
     var PREVIOUS = { reason: 'claude-opus-4-8', draft: 'claude-sonnet-4-6', classify: 'claude-haiku-4-5-20251001' };
-    var NEXT = { reason: 'claude-opus-5-5', draft: 'claude-sonnet-5-5', classify: 'claude-haiku-5-5' };
+    var NEXT = { reason: 'claude-opus-5-6', draft: 'claude-sonnet-5-5', classify: 'claude-haiku-5-5' };
     // USD per million tokens (models overview, 15 Oct 2026; Haiku 5.5 "from" price) and the allowance weight
     // relative to Sonnet 4.6 ($3 / $15), the unit the Pro+ monthly allowance is counted in
     var PRICES = {
         'claude-fable-5-1':  { input: 10.00, output: 50.00 },
+        'claude-opus-5-6':   { input: 4.00,  output: 20.00 },
         'claude-opus-5-5':   { input: 4.00,  output: 20.00 },
         'claude-sonnet-5-5': { input: 2.00,  output: 10.00 },
         'claude-haiku-5-5':  { input: 0.10,  output: 0.50 }
     };
-    var WEIGHTS = { 'claude-fable-5-1': 3.33, 'claude-opus-5-5': 1.33, 'claude-sonnet-5-5': 0.67, 'claude-haiku-5-5': 0.033 };
+    var WEIGHTS = { 'claude-fable-5-1': 3.33, 'claude-opus-5-6': 1.33, 'claude-opus-5-5': 1.33, 'claude-sonnet-5-5': 0.67, 'claude-haiku-5-5': 0.033 };
     var LABELS = {
-        'claude-fable-5-1': 'Claude Fable 5.1', 'claude-opus-5-5': 'Claude Opus 5.5', 'claude-sonnet-5-5': 'Claude Sonnet 5.5', 'claude-haiku-5-5': 'Claude Haiku 5.5'
+        'claude-fable-5-1': 'Claude Fable 5.1', 'claude-opus-5-6': 'Claude Opus 5.6', 'claude-opus-5-5': 'Claude Opus 5.5', 'claude-sonnet-5-5': 'Claude Sonnet 5.5', 'claude-haiku-5-5': 'Claude Haiku 5.5'
     };
     // the explicit effort per kind of work: JSON-producing lanes are pinned (as deterministic as the API allows: no
     // sampling parameters exist on these models, so the effort level is the one control we fix and record)
@@ -62,6 +67,17 @@
         return true;
     }
     function defaultModel(role) { var r = PREVIOUS[role] ? role : 'reason'; return (USE_NEXT[r] ? NEXT : PREVIOUS)[r]; }
+    // the model to ask when the one asked for is refused as a model (not because of the request): Opus 5.6 where the
+    // account's data retention setting does not allow it, or where the account, proxy or cloud does not serve it yet
+    var FALLBACK = { 'claude-opus-5-6': 'claude-opus-5-5' };
+    function fallbackFor(model, status, message, type) {
+        var to = FALLBACK[String(model || '')]; if (!to) return null;
+        var m = String(message || ''), t = String(type || '');
+        if (status === 400 && /data retention|retention/i.test(m)) return to;
+        if (status === 404 && (/not_found/i.test(t) || /model/i.test(m))) return to;
+        if ((status === 400 || status === 403) && /model/i.test(m) && /(not (?:available|enabled|supported|found|recognized)|unknown|invalid|does not exist|no access|not have access)/i.test(m) && !/for this model/i.test(m)) return to;
+        return null;
+    }
     function effortFor(feature) {
         var f = String(feature || '');
         if (/classif|triage|extract/i.test(f)) return EFFORT.classify;
@@ -86,7 +102,7 @@
         return out;
     }
     var api = { USE_NEXT: USE_NEXT, PREVIOUS: PREVIOUS, NEXT: NEXT, PRICES: PRICES, WEIGHTS: WEIGHTS, LABELS: LABELS, EFFORT: EFFORT, MAX_TOKENS_FLOOR: MAX_TOKENS_FLOOR,
-                gen5: gen5, acceptsTemperature: acceptsTemperature, defaultModel: defaultModel, effortFor: effortFor, shape: shape };
+                FALLBACK: FALLBACK, fallbackFor: fallbackFor, gen5: gen5, acceptsTemperature: acceptsTemperature, defaultModel: defaultModel, effortFor: effortFor, shape: shape };
     try { root.SLAiRequest = api; } catch (_) {}
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

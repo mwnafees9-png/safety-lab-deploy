@@ -40,7 +40,7 @@ const within = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTi
     const stray = A.parse('{"name": "x", "transitions": [{"from": "a", "why": "w"}], "narrative": "n."}, "assumptions": ["one"]}');
     check('a stray brace closing the reply before a top-level key is repaired (seen live on the propulsion system)', stray && stray.name === 'x' && stray.assumptions && stray.assumptions[0] === 'one', JSON.stringify(stray));
     const HTML = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
-    check('markov_ai.js loads, and the pins moved (lane bar 1.7, ai_loader 8.90 with ai_assistant 77.04)', /<script src="markov_ai\.js\?v=1\.0" defer><\/script>/.test(HTML) && /lane_ai_bar\.js\?v=1\.7/.test(HTML) && /ai_loader\.js\?v=8\.9\d/.test(HTML) && /ai_assistant\.js\?v=77\.0[4-9]/.test(fs.readFileSync(path.join(SITE, 'ai_loader.js'), 'utf8')));
+    check('markov_ai.js loads, and the pins moved (lane bar 1.7, ai_loader 8.90 with ai_assistant 77.04)', /<script src="markov_ai\.js\?v=1\.0" defer><\/script>/.test(HTML) && /lane_ai_bar\.js\?v=1\.8/.test(HTML) && /ai_loader\.js\?v=8\.9\d/.test(HTML) && /ai_assistant\.js\?v=77\.0[4-9]/.test(fs.readFileSync(path.join(SITE, 'ai_loader.js'), 'utf8')));
     check('the lane bar puts the action on the Markov page', /'Draft a Markov model':\s*'markov'/.test(fs.readFileSync(path.join(SITE, 'lane_ai_bar.js'), 'utf8')));
 
     let pw = null;

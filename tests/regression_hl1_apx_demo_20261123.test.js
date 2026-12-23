@@ -7,11 +7,11 @@
  *   0  the files: demo/hl1_apx.js, hl1_hf.js and hl1_plans.js hold inputs only and are loaded by the demo; the kill switch; pins
  *   1  as every customer opens it (24 Nov 2026: the Autopilots are on for everyone, no address switch): all thirty failure conditions are answered and sent in all three Autopilots,
  *      signed by the demo's engineer on a fixed date, and carried to today's stores (MAC rules, CoFFE verdicts, interdependence)
- *   2  every table meets its objectives; no Catastrophic or Hazardous failure condition has a single-failure route; the only
+ *   2  (17 Dec 2026: no budgets in the CoFFE; the fault trees hold the numbers) no Catastrophic or Hazardous failure condition has a single-failure route; the only
  *      single failures are the two resource ones on Major failure conditions (FC-20 bleed air, FC-24 115 VAC)
- *   3  shared equipment carries one budget everywhere; the MAC and the CoFFE agree on every case; every system FHA line the
+ *   3  no budget typed anywhere in the CoFFE; the MAC and the CoFFE agree on every case; every system FHA line the
  *      Autopilots added is classified
- *   4  FC-06 has two CoFFE sources (its own table and FC-05's middle outcome), added together
+ *   4  FC-06 has two CoFFE sources (its own table and FC-05's middle outcome)
  *   5  the count of failures: both units of a pair = 2, one unit = 1, one resource failure that takes out several groups = 1
  *   6  the PASA shows the Interdependence, MAC and CoFFE parts; the kill switch opens the demo without them
  *   8  the HF Autopilot: all ten steps answered and signed by the demo's human factors engineer on a fixed date; every task
@@ -36,11 +36,11 @@ function mutate(file, body) {
 }
 (async () => {
     const idx = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'), plan = fs.readFileSync(path.join(SITE, 'demo', 'hl1_apx.js'), 'utf8'), ldr = fs.readFileSync(path.join(SITE, 'hl1_showcase.js'), 'utf8');
-    check('0 demo/hl1_apx.js: the builds, the resource answers, the sixty failure conditions and the budgets, and fill(); no em dash', /const BUILDS = \{/.test(plan) && /const RES_BY_FN = \{/.test(plan) && (plan.match(/^        'FC-\d\d': \{ /gm) || []).length === 120 && /function fill\(\)/.test(plan) && !/—/.test(plan));
+    check('0 demo/hl1_apx.js: the builds, the resource answers, the sixty failure conditions, no budgets, and fill(); no em dash', /const BUILDS = \{/.test(plan) && /const RES_BY_FN = \{/.test(plan) && (plan.match(/^        'FC-\d\d': \{ /gm) || []).length === 60 && !/BUDGETS|setBudget/.test(plan) && /function fill\(\)/.test(plan) && !/—/.test(plan));
     const hf = fs.readFileSync(path.join(SITE, 'demo', 'hl1_hf.js'), 'utf8'), pl = fs.readFileSync(path.join(SITE, 'demo', 'hl1_plans.js'), 'utf8');
     check('0 demo/hl1_hf.js and demo/hl1_plans.js: the answers and fill(), the task times labeled as assumptions; no em dash', /const ALLOC = \{/.test(hf) && /Assumed pending simulator evidence/.test(hf) && /function fill\(\)/.test(hf) && /const ANSWERS = \{/.test(pl) && /function fill\(\)/.test(pl) && !/\u2014/.test(hf + pl));
     check('0 the demo loads the three after its engines run, plans first, behind a kill switch, each at its own cache key', /var APX_SRC = 'demo\/hl1_apx\.js\?v=\d+', HF_SRC = 'demo\/hl1_hf\.js\?v=\d+', PLANS_SRC = 'demo\/hl1_plans\.js\?v=\d+'/.test(ldr) && /if \(!window\.SL_HL1_APX_OFF\) \{\s*var fills = \[\['sl-hl1-plans', PLANS_SRC[^\n]*\['sl-hl1-apx', APX_SRC[^\n]*\['sl-hl1-hf', HF_SRC/.test(ldr) && ldr.indexOf("window.SL_SHOWCASE_HL1.postLoad()") < ldr.indexOf("var fills = "));
-    check('0 pins: hl1_showcase 15, the demo 9, autopilot_ui 1.7, hf_autopilot 2.4, plan_autopilot 3.2, apx_autopilots 1.9, apx_coffe 1.9, apx_bridge 1.9, zsa_autopilot 1.12, pra_autopilot 2.12', ["demo_showcase_hl1.js?v=9'", 'autopilot_ui.js?v=1.7"', 'hf_autopilot.js?v=2.4"', 'plan_autopilot.js?v=3.3"', 'hl1_showcase.js?v=15"', 'apx_autopilots.js?v=1.9"', 'apx_coffe.js?v=1.9"', 'apx_bridge.js?v=1.9"', 'zsa_autopilot.js?v=1.12"', 'pra_autopilot.js?v=2.12"'].every(x => idx.indexOf(x) > 0));
+    check('0 pins: hl1_showcase 17, the demo 9, autopilot_ui 1.8, hf_autopilot 2.4, plan_autopilot 3.2, apx_autopilots 1.9, apx_coffe 2.1, apx_bridge 2.0, zsa_autopilot 1.12, pra_autopilot 2.12', ["demo_showcase_hl1.js?v=9'", 'autopilot_ui.js?v=1.8"', 'hf_autopilot.js?v=2.4"', 'plan_autopilot.js?v=3.3"', 'hl1_showcase.js?v=17"', 'apx_autopilots.js?v=2.0"', 'apx_coffe.js?v=2.1"', 'apx_bridge.js?v=2.0"', 'zsa_autopilot.js?v=1.12"', 'pra_autopilot.js?v=2.12"'].every(x => idx.indexOf(x) > 0));
     let pw; try { pw = require('playwright'); } catch (_) { console.log('  SKIP  browser checks'); return done(); }
     const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm' };
     const srv = http.createServer((q, r) => {
@@ -71,11 +71,11 @@ function mutate(file, body) {
             o.rules = (pc.macModels || []).filter(r => r.apx).length; o.verdicts = Object.keys((pc.coffe && pc.coffe.verdicts) || {}).filter(k => pc.coffe.verdicts[k].apx).length;
             o.cells = Object.keys((pc.interdep && pc.interdep.cells) || {}).filter(k => pc.interdep.cells[k].apx).length;
             o.per = fcs.map(f0 => {
-                const f = A.model.fcOf(f0.key), s = C.model.solved(f), mc = C.model.mathCheck(f, s), sr = C.model.shortest(f, s), P = C.model.pairs(f, s);
-                return { id: f.fcId, sev: f.sev, ok: (!mc || mc.ok === true) && C.model.linkedChecks(f, s).every(l => l.mc && l.mc.ok === true), mcNull: !mc, order: sr ? sr.order : null, single: sr ? sr.single : null, singles: P ? (P.singles || []).map(r => r.parts[0]) : [], dis: C.model.disagreements(f, s).length, b: (C.model.peek(f.key) || {}).budgets || {} };
+                const f = A.model.fcOf(f0.key), s = C.model.solved(f), sr = C.model.shortest(f, s), P = C.model.pairs(f, s);
+                return { id: f.fcId, sev: f.sev, order: sr ? sr.order : null, single: sr ? sr.single : null, singles: P ? (P.singles || []).map(r => r.parts[0]) : [], dis: C.model.disagreements(f, s).length, b: Object.keys((C.model.peek(f.key) || {}).budgets || {}).length };
             });
             o.rows = []; SLStores.snapshot().systemsData.forEach(sy => (sy.fha || []).forEach(r => { if (r && r.apx) o.rows.push({ id: r.fcId, sev: r.severity || '' }); }));
-            const srcOf = id => { const f = A.model.fcOf(fcs.find(x => x.fcId === id).key), cmb = C.model.combined(f, true); return { n: cmb.n, own: (cmb.sources || []).filter(x => x.own).length, p: cmb.p, parts: (cmb.sources || []).map(x => x.mc && x.mc.p), ok: cmb.ok }; };
+            const srcOf = id => { const f = A.model.fcOf(fcs.find(x => x.fcId === id).key), src = C.model.sourcesFor(f, true); return { n: src.length, own: src.filter(x => x.own).length, gates: src.every(x => !!x.g) }; };
             o.f6 = srcOf('FC-06'); o.f57 = srcOf('FC-57'); o.f59 = srcOf('FC-59');
             // the HF Autopilot and the plans
             const H = SLHfAuto, hs = pc.hfAuto || {}; o.hf = { cov: H.coverage().map(x => ({ n: x.n, state: x.state, by: x.signedBy })), signed: Object.keys(hs.signed || {}).map(k => hs.signed[k].by + '@' + hs.signed[k].at),
@@ -99,21 +99,16 @@ function mutate(file, body) {
         check('1 opened as every customer opens it (the Autopilots on, no address switch), the demo fills: all sixty failure conditions, no problems', R.on === true && R.fill && R.fill.ok === true && R.fill.sent === 60 && R.n === 60, R.fill);
         check('1 all three Autopilots sent for every failure condition, signed by M. Chen on 23 Nov 2026', R.sent.every(n => n === 60), R.sent);
         check('1 carried to today\'s stores: sixty MAC rules, the CoFFE verdicts and the interdependence cells', R.rules === 60 && R.verdicts > 60 && R.cells > 1000, { rules: R.rules, verdicts: R.verdicts, cells: R.cells });
-        const bad = R.per.filter(x => !x.ok);
-        check('2 every table meets its objectives (its own gate and every linked outcome)', bad.length === 0, bad.map(x => x.id));
         const sp = R.per.filter(x => /Catastrophic|Hazardous/.test(x.sev) && (x.single || (x.order !== null && x.order < 2)));
         check('2 no Catastrophic or Hazardous failure condition has a single-failure route', sp.length === 0, sp.map(x => x.id + ':' + x.order));
         const singles = R.per.filter(x => x.singles.length).map(x => x.id + ':' + x.sev + ':' + x.singles.join('/'));
         const want = ['FC-20:Major:Engine bleed air total loss', 'FC-24:Major:115 VAC electrical power total loss', 'FC-37:Major:', 'FC-45:Minor:', 'FC-50:Major:', 'FC-51:Major:'];
         check('2 the only single failures are on Major and Minor failure conditions: two resource ones (bleed air, 115 VAC) and four one-unit functions (APU, water, terrain, collision avoidance)', singles.length === want.length && want.every((w, i) => singles[i].indexOf(w) === 0), singles);
-        const byEv = {}; R.per.forEach(x => Object.keys(x.b).forEach(k => { (byEv[k] = byEv[k] || new Set()).add(x.b[k]); }));
-        const split = Object.keys(byEv).filter(k => byEv[k].size > 1);
-        check('3 shared equipment carries one budget in every table that uses it', Object.keys(byEv).length > 40 && split.length === 0, split);
+        check('3 no budget is typed anywhere in the CoFFE (the fault trees split them)', R.per.every(x => x.b === 0), R.per.filter(x => x.b).map(x => x.id));
         check('3 the MAC and the CoFFE agree on every case', R.per.every(x => x.dis === 0), R.per.filter(x => x.dis).map(x => x.id));
         check('3 every system FHA line the Autopilots added is classified', R.rows.length > 60 && R.rows.every(r => r.sev), R.rows.filter(r => !r.sev).slice(0, 5));
-        const s6 = R.f6.parts.reduce((a, b) => a + b, 0);
-        check('4 FC-06: its own table and FC-05\'s middle outcome, added together, within the objective', R.f6.n === 2 && R.f6.own === 1 && Math.abs(R.f6.p - s6) / s6 < 1e-12 && R.f6.ok === true, R.f6);
-        check('4 FC-57 (two hydraulic systems, from FC-27) and FC-59 (all engine generators, from FC-26): two sources each, within the objective', [R.f57, R.f59].every(x => x.n === 2 && x.own === 1 && x.ok === true), [R.f57, R.f59]);
+        check('4 FC-06: its own table and FC-05\'s middle outcome, each with its gate', R.f6.n === 2 && R.f6.own === 1 && R.f6.gates, R.f6);
+        check('4 FC-57 (two hydraulic systems, from FC-27) and FC-59 (all engine generators, from FC-26): two sources each', [R.f57, R.f59].every(x => x.n === 2 && x.own === 1 && x.gates), [R.f57, R.f59]);
         check('8 the HF Autopilot: all ten steps answered and signed by R. Valdez on 23 Nov 2026', R.hf.cov.length === 10 && R.hf.cov.every(x => x.state === 'done' && x.by === 'R. Váldez') && R.hf.signed.length === 10 && R.hf.signed.every(x => x === 'R. Váldez@2026-11-23T16:30:00.000Z'), R.hf.cov);
         check('8 every task time and share is labeled as an assumption pending simulator evidence', R.hf.tasks > 100 && R.hf.unlabeled === 0, { tasks: R.hf.tasks, unlabeled: R.hf.unlabeled });
         check('8 no pilot over the 80 per cent line in any phase, normal or with the worst failure on top', R.hf.wl.length === 8 && R.hf.wl.every(w => w.every(v => v != null && v <= 80)), R.hf.wl);

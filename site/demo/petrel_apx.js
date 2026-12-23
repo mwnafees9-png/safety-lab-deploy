@@ -4,7 +4,7 @@
  *
  * NOTHING HERE IS A RESULT. This file holds only what an engineer types into the three Autopilots: how each system
  * function is built, what each resource failure does to each function it feeds, the answer to each question, the
- * outcomes and what they mean, and the budget for each event. fill() puts them in through the Autopilots' own steps and
+ * outcomes and what they mean (17 Dec 2026: no budgets; the fault trees split them). fill() puts them in through the Autopilots' own steps and
  * sends each failure condition, so the tables, the gates, the math, the CMA list, the system FHA lines and the PASA text
  * all come from the live engine.
  *
@@ -15,19 +15,16 @@
  *   a loss condition          is reached when every unit of a function it depends on is lost
  *   a wrong action condition  is reached when the wrong action comes together with degraded monitoring
  *   a resource                hydraulic and emergency power are redundant supplies (no effect alone); the others degrade
- *   a budget                  the failure condition's target per flight, shared equally over the events that reach it
  * It is signed by the demo's safety engineer on a fixed date (SLApxAuto.fillAs).
  * ==========================================================================*/
 (function () {
     'use strict';
-    var VERSION = '1.0';
+    var VERSION = '1.1';   // 1.1 17 Dec 2026: no CoFFE budgets
     const SIGNER = 'T. Okonkwo', SIGNED_AT = '2026-12-11T10:00:00.000Z';
     const EV = 'Petrel BW-250 performance and handling assessment (assumption register, specification and preliminary design data), to be replaced by simulator evidence';
     const PARTIAL_PHRASE = { none: 'No effect. Loss of redundancy', partial: 'Partial loss of this function', total: 'Total loss of this function', wrong: 'Wrong output' };
-    const TARGET = { Catastrophic: 1e-8, Hazardous: 1e-6, Major: 1e-4, Minor: 1e-2, 'No Safety Effect': 1e-2 };   // per flight of 10 hours
     const MAIN = ': redundant units', MON = ': monitoring';
     const env = n => { try { return window.SLEnv.get(n); } catch (_) { return undefined; } };
-    const fmt = v => { const s = v.toExponential(0).toUpperCase(), m = /^(\d)E([+-])(\d+)$/.exec(s); return m ? m[1] + 'E' + m[2] + (m[3].length < 2 ? '0' + m[3] : m[3]) : s; };
     const lower1 = s => String(s || '').charAt(0).toLowerCase() + String(s || '').slice(1);
 
     // how each system function is built, read from the open project
@@ -121,10 +118,6 @@
                 }
                 C.act.setOutDef(fc(), 0, plan.worst);
                 (plan.mid || []).forEach((x, i) => { C.act.setOutFc(fc(), i + 1, x[1] === 'none' ? 'none' : fcBy(x[1]).key); C.act.setOutDef(fc(), i + 1, x[2]); });
-                // 6. the budgets
-                const s = C.model.solved(fc());
-                if (s && s.done) { const evs = C.model.budgetEvents(fc(), s), top2 = evs.filter(x => x.e.st !== 'D').length || 1, tgt = TARGET[f0.sev] || 1e-4;
-                    evs.forEach(x => C.act.setBudget(fc(), x.k, x.e.st === 'D' ? '2E-04' : fmt(tgt / top2))); }
             } catch (e) { problems.push(id + ': ' + (e && e.message ? e.message : String(e))); return; }
             // 7. send each Autopilot to the PASA
             const r1 = A.act.send(fc(), SIGNER), r2 = r1.ok ? M.act.send(fc(), SIGNER) : r1, r3 = r2.ok ? C.act.send(fc(), SIGNER) : r2;

@@ -2610,6 +2610,7 @@ async function loadSampleProject() {
     let data;
     try { data = window.SL_SHOWCASE.build(); }
     catch (err) { showToast('Could not build the sample: ' + (err && err.message || err), 'error', 4500); return; }
+        try { if (window.SLDemoCad) await SLDemoCad.add('kestrel', data); } catch (_) {}   // the CAD model, zones, links and risk volumes (demo_cad.js)
     try { _applyProjectData(data); }
     catch (err) { showToast('Could not load the sample: ' + (err && err.message || err), 'error', 4500); return; }
     try { window.SL_SHOWCASE.postLoad(); } catch (_) {}

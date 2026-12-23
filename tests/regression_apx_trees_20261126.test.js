@@ -9,7 +9,8 @@
  *   A  a tree with nothing built gets the layers (ARP4761A Figure Q.4-1): the top an OR; <FC>.CoFFE "Combined loss resulting
  *      in ..."; each failure in it the system FHA line's ONE shared node (sysNode, the registry's logical id), OR'd with the
  *      resource failures that do it; it stops at the system FHA nodes
- *   B  the budgets: each event holds the budget the engineer gave it in the CoFFE (apxBudget), and the allocation keeps it
+ *   B  (17 Dec 2026, Waqas: "the budgets come from the fault trees period") no event built from the CoFFE carries a budget;
+ *      the tree's own split gives them theirs
  *   C  only empty trees: a tree with an engineer's work in it is left alone
  *   D  a change to what was sent rebuilds the layers; a branch an engineer added under a generated gate is kept under it
  *   E  a baselined PASA takes no change: it waits (apxPending, an open item in the PASA) and is applied when the PASA reopens
@@ -22,7 +23,7 @@
  *   K  system failure conditions have their own numbering template ({SYS}-FC-###, editable); the Autopilots' lines can be
  *      renumbered to a new pattern, shown first, and only where nothing else names them
  *   Z  no page errors
- * Mutations (SL_TREES_MUTATE): nobudget (no CoFFE budgets on the events), fillall (fills trees with work in them), nolock
+ * Mutations (SL_TREES_MUTATE): budget (a budget put on the events built from the CoFFE), fillall (fills trees with work in them), nolock
  * (ignores the baseline), noguard (no guard on generated nodes), sysid (numbering uses the system's internal id).
  * Run: node --no-maglev --no-concurrent-sparkplug tests/regression_apx_trees_20261126.test.js
  */
@@ -34,7 +35,7 @@ const SITE = path.join(__dirname, '..', 'site'), MUT = process.env.SL_TREES_MUTA
 function mutate(file, body) {
     if (!MUT) return body;
     const rep = (a, b) => { if (body.indexOf(a) < 0) throw new Error('mutation site missing: ' + a.slice(0, 80)); body = body.split(a).join(b); };
-    if (MUT === 'nobudget' && file === 'apx_trees.js') rep('if (sp.v > 0 && sp.v <= 1) n.apxBudget = sp.v;', '');
+    if (MUT === 'budget' && file === 'apx_trees.js') rep('        n.apxGen = { fc: S(fcKey), k: sp.k, src: kind, mk: n._mk };', '        n.apxGen = { fc: S(fcKey), k: sp.k, src: kind, mk: n._mk }; if (sp.t === \'sys\' || sp.t === \'ev\') n.apxBudget = 1e-6;');
     if (MUT === 'fillall' && file === 'apx_trees.js') { rep("if (!ours && f.built(page)) return { r: 'skip', why: 'the tree already has an engineer\\'s work in it' };", ''); rep("if (page0 && !ours0 && f.built(page0)) return { r: 'skip', why: 'the tree already has an engineer\\'s work in it' };", ''); }
     if (MUT === 'nolock' && file === 'apx_trees.js') rep("var lk = lockOf('ac');", 'var lk = null;');
     if (MUT === 'noguard' && file === 'apx_trees.js') rep('if (isGen(node)) return refuse', 'if (false) return refuse');
@@ -44,8 +45,8 @@ function mutate(file, body) {
 (async () => {
     const HTML = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'), src = f => fs.readFileSync(path.join(SITE, f), 'utf8');
     const at = s => HTML.indexOf(s);
-    check('0 apx_trees.js 1.0 loads after fc_auto_trees.js, apx_bridge.js and pasa_autopilot.js 2.9', at('apx_trees.js?v=1.0"') > at('pasa_autopilot.js?v=2.10"') && at('pasa_autopilot.js?v=2.10"') > at('apx_bridge.js?v=') && at('apx_bridge.js?v=') > at('fc_auto_trees.js?v=') && at('fc_auto_trees.js?v=') > at('fta_canvas_edit.js?v='));
-    check('0 pins: fta_quant_modules 66.40, apx_coffe 1.9, comment_kinds 1.3, cma_autopilot 1.8, numbering 1.0.2, numbering_plan 1.5, numbering_ui 1.0.3, helpers_modules 3.80', ['fta_quant_modules.js?v=66.40"', 'apx_coffe.js?v=1.9"', 'comment_kinds.js?v=1.3"', 'cma_autopilot.js?v=1.8"', 'numbering.js?v=1.0.2"', 'numbering_plan.js?v=1.5"', 'numbering_ui.js?v=1.0.3"', 'helpers_modules.js?v=3.82"'].every(x => HTML.indexOf(x) > 0) && /var VERSION = '1\.0';/.test(src('apx_trees.js')) && /var VERSION = '2\.9';/.test(src('pasa_autopilot.js')) && /var VERSION = '1\.9';/.test(src('apx_coffe.js')));
+    check('0 apx_trees.js 1.1 loads after fc_auto_trees.js, apx_bridge.js and pasa_autopilot.js 2.9', at('apx_trees.js?v=1.1"') > at('pasa_autopilot.js?v=2.10"') && at('pasa_autopilot.js?v=2.10"') > at('apx_bridge.js?v=') && at('apx_bridge.js?v=') > at('fc_auto_trees.js?v=') && at('fc_auto_trees.js?v=') > at('fta_canvas_edit.js?v='));
+    check('0 pins: fta_quant_modules 66.41, apx_coffe 2.1, comment_kinds 1.3, cma_autopilot 1.8, numbering 1.0.2, numbering_plan 1.5, numbering_ui 1.0.3, helpers_modules 3.83', ['fta_quant_modules.js?v=66.41"', 'apx_coffe.js?v=2.1"', 'comment_kinds.js?v=1.3"', 'cma_autopilot.js?v=1.8"', 'numbering.js?v=1.0.2"', 'numbering_plan.js?v=1.5"', 'numbering_ui.js?v=1.0.3"', 'helpers_modules.js?v=3.83"'].every(x => HTML.indexOf(x) > 0) && /var VERSION = '1\.1';/.test(src('apx_trees.js')) && /var VERSION = '2\.9';/.test(src('pasa_autopilot.js')) && /var VERSION = '2\.1';/.test(src('apx_coffe.js')));
     check('0 no em dash in apx_trees.js or this test', src('apx_trees.js').indexOf(EM) < 0 && fs.readFileSync(__filename, 'utf8').indexOf(EM) < 0);
     let pw; try { pw = require('playwright'); } catch (_) { console.log('  SKIP  browser checks'); return done(); }
     const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm' };
@@ -71,7 +72,7 @@ function mutate(file, body) {
         const AB = await pg.evaluate(() => {
             const F = SLFcTrees, Cm = SLApxCof.model, fc = SLApxAuto.model.fcs().find(x => x.fcId === 'FC-02');
             const g = F.groups('ac').find(x => x.gov && String(x.gov.internalId) === fc.key), p = F.treeFor(g), top = p.root;
-            const cof = top.children[0], b = (Cm.peek(fc.key) || {}).budgets || {};
+            const cof = top.children[0];
             const leaves = []; (function w(n) { (n.children || []).forEach(c => { if (c.type !== 'gate') leaves.push(c); w(c); }); })(top);
             const sys = leaves.filter(n => n.sysNode), res = leaves.filter(n => !n.sysNode);
             const reg = (projectConfig.sysNodes || []);
@@ -79,13 +80,13 @@ function mutate(file, body) {
             return { ours: !!p.apxTree, src: p.apxTree && p.apxTree.src, topGate: top.gateType, cofId: cof.displayId, cofName: cof.name, cofGate: cof.gateType, kids: cof.children.length,
                 sysOk: sys.length > 0 && sys.every(n => reg.some(e => String(e.lid) === String(n.logicalId) && String(e.sysId) === n.sysNode.sysId && String(e.fcId) === String(n.sysNode.fcId))),
                 resNames: res.map(n => n.name), evOr: evOr ? { gate: evOr.gateType, kids: evOr.children.map(c => !!c.sysNode), budget: evOr.apxBudget, p: evOr.probability } : null,
-                budgets: Object.keys(b).map(k => b[k]).sort(), held: cof.children.map(c => c.apxBudget).filter(x => x != null).sort(), probs: cof.children.map(c => c.probability).sort(),
+                held: leaves.concat(cof.children).map(c => c.apxBudget).filter(x => x != null), probs: cof.children.map(c => c.probability).sort(),
                 deeper: leaves.every(n => !(n.children || []).length), gen: leaves.every(n => n.apxGen && n.apxGen.fc === fc.key) };
         });
         check('A FC-02: the tree is built from the CoFFE, its top an OR', AB.ours && AB.src === 'coffe' && AB.topGate === 'OR', AB);
         check('A the first layer is FC-02.CoFFE "Combined loss resulting in ..." (an AND here: both failures together)', AB.cofId === 'FC-02.CoFFE' && /^Combined loss resulting in /.test(AB.cofName) && AB.cofGate === 'AND' && AB.kids === 2, AB);
         check('A each failure is its system FHA line\'s one shared node, OR\'d with the resource failure that does it; nothing below', AB.sysOk && AB.evOr && AB.evOr.gate === 'OR' && AB.evOr.kids[0] === true && AB.resNames.some(n => /115 VAC electrical power total loss/.test(n)) && AB.deeper && AB.gen, AB);
-        check('B every event holds its CoFFE budget, and the allocation keeps it', MUT === 'nobudget' ? false : (JSON.stringify(AB.held) === JSON.stringify(AB.budgets) && AB.probs.every((p, i) => Math.abs(p - AB.held[i]) / AB.held[i] < 1e-6)), AB);
+        check('B no event built from the CoFFE carries a budget; the tree splits the AND gate evenly between its two inputs', AB.held.length === 0 && AB.probs.length === 2 && AB.probs[0] > 0 && Math.abs(AB.probs[0] - AB.probs[1]) / AB.probs[1] < 1e-9, AB);
 
         // ---- C: only empty trees ---------------------------------------------------------------------------------------
         const C1 = await pg.evaluate(() => { const r = SLApxTrees.sync(); const fc5 = r.find(x => x.fc === 'FC-05'); const F = SLFcTrees, g = F.groups('ac').find(x => x.fcId === 'FC-05'), p = F.treeFor(g); return { r: fc5 && fc5.r, why: fc5 && fc5.why, ours: !!p.apxTree, gen: JSON.stringify(p.root).indexOf('"apxGen"') >= 0 }; });
@@ -98,16 +99,14 @@ function mutate(file, body) {
             const evOr = p.root.children[0].children.find(c => c.type === 'gate');
             const mine = { id: 990001, logicalId: 990001, type: 'basic', name: 'Engineer: harness chafe on the lane connectors', probability: 0, children: [], inputMode: 'probability' };
             evOr.children.push(mine);
-            const b = (Cm.peek(fc.key) || {}).budgets, k = Object.keys(b)[0], was = b[k];
-            A.setBudget(fc, k, String(was / 2)); const held0 = JSON.stringify(p.root.children[0].children.map(c => c.apxBudget));
-            SLApxTrees.sync(fc.key); const heldWhileChanged = JSON.stringify(p.root.children[0].children.map(c => c.apxBudget));
+            const was = Cm.outcomes(fc)[0], name0 = p.root.children[0].name;
+            A.setOutcome(fc, 0, 'Pitch response wrong at low altitude, test wording'); SLApxTrees.sync(fc.key); const nameWhileChanged = p.root.children[0].name;
             A.send(fc, 'Test Engineer'); SLApxTrees.sync(fc.key);   // a send is taken a moment later on its own; here at once
-            const ev2 = p.root.children[0].children.find(c => c.type === 'gate');
-            const held = p.root.children[0].children.map(c => c.apxBudget);
-            A.setBudget(fc, k, String(was)); A.send(fc, 'Test Engineer'); SLApxTrees.sync(fc.key);
-            return { holds: held0 === heldWhileChanged, kept: !!ev2 && ev2.children.some(c => c.name === mine.name), newHeld: held.indexOf(was / 2) >= 0 || held.some(h => Math.abs(h - was / 2) < 1e-15), orphans: p.apxTree.orphans };
+            const ev2 = p.root.children[0].children.find(c => c.type === 'gate'), name2 = p.root.children[0].name;
+            A.setOutcome(fc, 0, was); A.send(fc, 'Test Engineer'); SLApxTrees.sync(fc.key);
+            return { holds: name0 === nameWhileChanged, kept: !!ev2 && ev2.children.some(c => c.name === mine.name), follows: /test wording/.test(name2), orphans: p.apxTree.orphans, name0, name2 };
         });
-        check('D a CoFFE budget changed: the tree waits until it is sent again, then follows; the engineer\'s branch stays under its gate', D1.holds && D1.kept && D1.newHeld && !D1.orphans, D1);
+        check('D a CoFFE change: the tree waits until it is sent again, then follows; the engineer\'s branch stays under its gate', D1.holds && D1.kept && D1.follows && !D1.orphans, D1);
 
         // ---- E: baselined, it waits -------------------------------------------------------------------------------------
         const E1 = await pg.evaluate(() => {
@@ -115,15 +114,14 @@ function mutate(file, body) {
             const g = F.groups('ac').find(x => x.gov && String(x.gov.internalId) === fc.key), p = F.treeFor(g);
             if (!projectConfig.gateBaselines) projectConfig.gateBaselines = {};
             projectConfig.gateBaselines.PASA = { state: 'locked', by: 'test', at: new Date().toISOString() };
-            const before = JSON.stringify(p.root.children[0].children.map(c => c.apxBudget));
-            const b = (Cm.peek(fc.key) || {}).budgets, k = Object.keys(b)[0], was = b[k];
-            A.setBudget(fc, k, String(was / 4)); A.send(fc, 'Test Engineer'); const r = SLApxTrees.sync(fc.key).find(x => x.fc === 'FC-02');
-            const during = JSON.stringify(p.root.children[0].children.map(c => c.apxBudget)), pending = !!p.apxPending;
+            const before = p.root.children[0].name, was = Cm.outcomes(fc)[0];
+            A.setOutcome(fc, 0, 'Pitch response wrong at low altitude, baselined wording'); A.send(fc, 'Test Engineer'); const r = SLApxTrees.sync(fc.key).find(x => x.fc === 'FC-02');
+            const during = p.root.children[0].name, pending = !!p.apxPending;
             const left = SLPasaAuto.fnLeft(fc.subId).join(' | ');
             delete projectConfig.gateBaselines.PASA; SLApxTrees.sync(fc.key);
-            const after = p.root.children[0].children.map(c => c.apxBudget);
-            A.setBudget(fc, k, String(was)); A.send(fc, 'Test Engineer'); SLApxTrees.sync(fc.key);
-            return { r: r && r.r, same: before === during, pending, left: /after the PASA was baselined/.test(left), applied: after.some(h => Math.abs(h - was / 4) < 1e-15), cleared: !p.apxPending };
+            const after = p.root.children[0].name;
+            A.setOutcome(fc, 0, was); A.send(fc, 'Test Engineer'); SLApxTrees.sync(fc.key);
+            return { r: r && r.r, same: before === during, pending, left: /after the PASA was baselined/.test(left), applied: /baselined wording/.test(after), cleared: !p.apxPending };
         });
         check('E baselined: nothing written, the change waits and is an open item in the PASA', E1.r === 'pending' && E1.same && E1.pending && E1.left, E1);
         check('E reopened: the waiting change is applied', E1.applied && E1.cleared, E1);

@@ -1,5 +1,6 @@
 // ============================================================================
-// cad_render.js, v1.1: drawing very large CAD assemblies (window.SLCadRender, 13 Oct 2026, cad-C; 1.1 15 Oct 2026: the frame triangle budget).
+// cad_render.js, v1.2: drawing very large CAD assemblies (window.SLCadRender, 13 Oct 2026, cad-C; 1.1 15 Oct 2026: the frame triangle budget;
+// 1.2 23 Dec 2026: a finish per part carried with its color, parts hidden by the Show setting, cad_look.js).
 //
 // Hundreds of thousands of parts cannot be one three.js mesh each (one draw call per part). This
 // module turns the cached geometry (prototypes + placements, cad_import.js) into a few batches:
@@ -31,7 +32,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '1.1';
+    var VERSION = '1.2';
     // triBudget: the most triangles one frame may draw. When the parts in view would need more,
     // the smallest on screen switch to their coarse copy first, then the very smallest are left
     // out, until the frame fits (budgetLevels). Every part is decided before it is drawn.
@@ -765,7 +766,7 @@
         this.group = new T.Group(); this.group.name = 'sl-cad-model';
         this.chunks = []; this.inst = []; this._byPid = {}; this.list = []; this.protos = []; this.bvh = {};
         this.material = opts && opts.material || new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.1, roughness: 0.65, side: T.DoubleSide });
-        this.ghostMaterial = new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.0, roughness: 0.9, side: T.DoubleSide, transparent: true, opacity: 0.12, depthWrite: false });
+        this.ghostMaterial = opts && opts.ghostMaterial || new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.0, roughness: 0.9, side: T.DoubleSide, transparent: true, opacity: 0.12, depthWrite: false });
         this.stats = { chunks: 0, instancedShapes: 0, instances: 0, prototypes: 0, coarse: 0, drawn: 0, culledFrustum: 0, culledSmall: 0, coarseDrawn: 0, occludedChunks: 0, drawCalls: 0, triangles: 0, budgetLodPx: null, budgetCullPx: null, overBudget: false, passes: 0, decisions: 0 };
         this._viewKey = ''; this.ghost = false; this._vis = null;
     }
@@ -909,7 +910,7 @@
                         var it = items[ii], id = bm.addInstance(gid[it.proto].full);
                         if (it.matrix) M4.fromArray(it.matrix); else M4.identity();
                         bm.setMatrixAt(id, M4);
-                        bm.setColorAt(id, C.setRGB(it.base[0], it.base[1], it.base[2]));
+                        bm.setColorAt(id, C.setRGB(_red(it, it.base), it.base[1], it.base[2]));
                         it.chunk = chunk; it.id = id; it.drawn = true; it.gidNow = gid[it.proto].full;
                         self._apply(it);   // as decided (hidden until the visibility pass decides it)
                         var ib = self._bboxOf(it); for (var j = 0; j < 3; j++) { cb.min[j] = Math.min(cb.min[j], ib.min[j]); cb.max[j] = Math.max(cb.max[j], ib.max[j]); }
@@ -927,6 +928,8 @@
     };
     // Pack an instanced shape: the copies to draw, at full detail or coarse, at the front of the
     // two instance buffers.
+    // the finish a part has (cad_look.js) goes with its color: the red channel plus twice the finish number
+    function _red(it, c) { return it.fin ? Math.min(1, c[0]) + 2 * it.fin : c[0]; }
     SP._pack = function (g) {
         var T = this.T, M4 = this._m4 || (this._m4 = new T.Matrix4()), off = this.offsets;
         var nf = 0, nc = 0, F = g.full, Cm = g.coarse;
@@ -937,7 +940,7 @@
             if (it.matrix) M4.fromArray(it.matrix); else M4.identity();
             var o = off && off[it.pid]; if (o) { M4.elements[12] += o[0]; M4.elements[13] += o[1]; M4.elements[14] += o[2]; }
             tgt.instanceMatrix.array.set(M4.elements, slot * 16);
-            tgt.instanceColor.array[slot * 3] = it.cur[0]; tgt.instanceColor.array[slot * 3 + 1] = it.cur[1]; tgt.instanceColor.array[slot * 3 + 2] = it.cur[2];
+            tgt.instanceColor.array[slot * 3] = _red(it, it.cur); tgt.instanceColor.array[slot * 3 + 1] = it.cur[1]; tgt.instanceColor.array[slot * 3 + 2] = it.cur[2];
             it.slotMesh = tgt; it.slot = slot;
         }
         _upload(F, nf); if (Cm) _upload(Cm, nc);
@@ -954,7 +957,7 @@
         });
     }
     SP._apply = function (it) {
-        var want = it.userVisible && !it.ghostHidden && it.lod >= 0 && !it.frustumOut;
+        var want = it.userVisible && !it.ghostHidden && !it.layerHidden && it.lod >= 0 && !it.frustumOut;
         if (it.group) {
             var lodNow = it.lod === 1 && it.group.coarse ? 1 : 0;
             if (want !== it.drawn || (want && lodNow !== it.lodDrawn)) { it.drawn = want; it.lodDrawn = lodNow; it.group.dirty = true; }
@@ -1044,7 +1047,7 @@
             var it = items[ii], id = bm.addInstance(gid[it.proto].full);
             M4.fromArray(old.getMatrixAt(it.id, M4).elements);
             bm.setMatrixAt(id, M4);
-            bm.setColorAt(id, C.setRGB(it.cur[0], it.cur[1], it.cur[2]));
+            bm.setColorAt(id, C.setRGB(_red(it, it.cur), it.cur[1], it.cur[2]));
             it.id = id; it.gidNow = gid[it.proto].full;
             if (!it.drawn) bm.setVisibleAt(id, false);
         });
@@ -1060,7 +1063,7 @@
     SP.setVisible = function (pids, on) {
         var self = this;
         var V = this._vis;
-        (pids === true ? this.list.map(function (it) { return it.pid; }) : pids).forEach(function (pid) { var it = self.byPid[pid]; if (it) { it.userVisible = !!on; if (V) V.hid[it.index] = (V.hid[it.index] & 2) | (on ? 0 : 1); self._apply(it); } });
+        (pids === true ? this.list.map(function (it) { return it.pid; }) : pids).forEach(function (pid) { var it = self.byPid[pid]; if (it) { it.userVisible = !!on; if (V) V.hid[it.index] = (V.hid[it.index] & 6) | (on ? 0 : 1); self._apply(it); } });
         this._redecide();
         this._flush();
     };
@@ -1070,11 +1073,11 @@
         var c = rgb || it.base; it.cur = [c[0], c[1], c[2]];
         if (it.group) {
             var m = it.slotMesh;
-            if (m) { m.instanceColor.array[it.slot * 3] = c[0]; m.instanceColor.array[it.slot * 3 + 1] = c[1]; m.instanceColor.array[it.slot * 3 + 2] = c[2]; m.instanceColor.needsUpdate = true; }
+            if (m) { m.instanceColor.array[it.slot * 3] = _red(it, c); m.instanceColor.array[it.slot * 3 + 1] = c[1]; m.instanceColor.array[it.slot * 3 + 2] = c[2]; m.instanceColor.needsUpdate = true; }
             return;
         }
         if (!it.chunk) return;
-        it.chunk.mesh.setColorAt(it.id, new this.T.Vector4(c[0], c[1], c[2], alpha == null ? 1 : alpha));
+        it.chunk.mesh.setColorAt(it.id, new this.T.Vector4(_red(it, c), c[1], c[2], alpha == null ? 1 : alpha));
     };
     // Ghost mode: every part draws see-through; `focus` parts are drawn solid by the caller.
     SP.setGhost = function (on, focusPids) {
@@ -1084,9 +1087,25 @@
         this.chunks.forEach(function (c) { c.mesh.material = mat; });
         this.inst.forEach(function (g) { g.full.material = mat; if (g.coarse) g.coarse.material = mat; });
         var V = this._vis;
-        this.list.forEach(function (it) { var h = on && focus.has(it.pid); if (!!it.ghostHidden !== h) { it.ghostHidden = h; if (V) V.hid[it.index] = (V.hid[it.index] & 1) | (h ? 2 : 0); self._apply(it); } });
+        this.list.forEach(function (it) { var h = on && focus.has(it.pid); if (!!it.ghostHidden !== h) { it.ghostHidden = h; if (V) V.hid[it.index] = (V.hid[it.index] & 5) | (h ? 2 : 0); self._apply(it); } });
         this._redecide();
         this._flush();
+    };
+    // Parts left out by the Show setting (cad_look.js): apart from what the user hides or ghosts, and never picked.
+    SP.setLayerHidden = function (fn) {
+        var self = this, V = this._vis;
+        this.list.forEach(function (it) { var h = !!fn(it); if (!!it.layerHidden !== h) { it.layerHidden = h; if (V) V.hid[it.index] = (V.hid[it.index] & 3) | (h ? 4 : 0); self._apply(it); } });
+        this._redecide(); this._flush();
+    };
+    // every part's color written again (its finish has been set)
+    SP.repaint = function () { var self = this; this.list.forEach(function (it) { self.setColor(it.pid, it.cur, 1); }); this.inst.forEach(function (g) { g.dirty = true; }); this._flush(); };
+    SP.eachMesh = function (fn) { this.chunks.forEach(function (c) { fn(c.mesh); }); this.inst.forEach(function (g) { fn(g.full); if (g.coarse) fn(g.coarse); }); };
+    // Run fn with every shown part drawn, wherever the camera looks (for shadows), then back to the camera's own choice.
+    SP.all = function (fn, camera) {
+        var V = this._vis, L = this.list, n = L.length, i, was = new Int8Array(n), out = new Uint8Array(n);
+        for (i = 0; i < n; i++) { was[i] = L[i].lod; out[i] = L[i].frustumOut ? 1 : 0; L[i].lod = V && V.coarse && V.coarse[i] < V.full[i] && n > 5000 ? 1 : 0; L[i].frustumOut = false; this._apply(L[i]); }
+        this._flush();
+        try { fn(); } finally { for (i = 0; i < n; i++) { L[i].lod = was[i]; L[i].frustumOut = !!out[i]; this._apply(L[i]); } this._flush(); }
     };
     // Explode: offsets { pid: [dx,dy,dz] } or null.
     SP.setOffsets = function (off) {
@@ -1184,7 +1203,7 @@
         for (i = 0; i < n; i++) {
             var out = OUT[i], lod = off0 ? 0 : levelOf(PX[i], CO[i] < FU[i], B, opts);
             if (lod !== LOD[i] || out !== WAS[i]) { var t = L[i]; t.frustumOut = out === 1; t.lod = lod; LOD[i] = lod; WAS[i] = out; this._apply(t); }
-            var h = H[i]; if (h & 1) continue;
+            var h = H[i]; if (h & 5) continue;
             if (out) st.culledFrustum++; else if (lod < 0) st.culledSmall++;
             else if (!(h & 2)) { st.drawn++; if (lod === 1) { st.coarseDrawn++; st.triangles += CO[i]; } else st.triangles += FU[i]; }
         }
@@ -1271,7 +1290,7 @@
         var inv = new T.Matrix4(), M = new T.Matrix4(), v = new T.Vector3(), w = new T.Vector3();
         for (var k = 0; k < cand.length; k++) {
             var c = cand[k], it = this.list[c.i]; if (best && c.t > best.t) break;
-            if (!it.userVisible || (!it.chunk && !it.group)) continue;
+            if (!it.userVisible || it.layerHidden || (!it.chunk && !it.group)) continue;
             if (filter && filter(it) === false) continue;
             var m = self.matrixOf(it.pid); M.fromArray(m); inv.copy(M).invert();
             v.fromArray(o).applyMatrix4(inv); w.fromArray([o[0] + d[0], o[1] + d[1], o[2] + d[2]]).applyMatrix4(inv).sub(v);

@@ -45,7 +45,7 @@ check('[W] the picker has the Petrel entry with its loader and its gate', /loade
 check('[W] the loader lists the demo for every account', /var PETREL_PUBLIC = true;/.test(src['petrel_showcase.js']));
 check('[W] index.html loads the loader and pins the demo source', /petrel_showcase\.js\?v=\d+/.test(index) && /SL_SHOWCASE_PETREL_SRC\s*=\s*'demo_showcase_petrel\.js\?v=\d+'/.test(index));
 check('[W] the loader exposes loadPetrelDemo and slPetrelVisible', /window\.loadPetrelDemo\s*=/.test(src['petrel_showcase.js']) && /window\.slPetrelVisible\s*=/.test(src['petrel_showcase.js']));
-check('[W] the loader names the CAD files and the three Autopilot answer files', ['demo/petrel_cad_data.js', 'demo/petrel_cad_step.js', 'demo/petrel_plans.js', 'demo/petrel_apx.js', 'demo/petrel_hf.js'].every(f => src['petrel_showcase.js'].indexOf(f) >= 0 && fs.existsSync(path.join(SITE, f))));
+check('[W] the loader names the CAD files and the three Autopilot answer files', ['demo/petrel_cad_step.js', 'demo/petrel_plans.js', 'demo/petrel_apx.js', 'demo/petrel_hf.js'].every(f => src['petrel_showcase.js'].indexOf(f) >= 0 && fs.existsSync(path.join(SITE, f))));
 check('[W] the loader signs the zones again after the Autopilots', /signZones\(\)/.test(src['petrel_showcase.js']));
 
 // ---- [B] the project ------------------------------------------------------------------------------------------------
@@ -101,11 +101,16 @@ check('[B] the Autopilot answer files and the loader have no em dash', ['petrel_
 
 // ---- [C] the CAD model ----------------------------------------------------------------------------------------------
 console.log('\n[C] the CAD model');
-const GEO = require(path.join(TOOL, 'geometry.js')), ITEMS = require(path.join(TOOL, 'items.js')), ROUTES = require(path.join(TOOL, 'routes.js'));
+const GEO = require(path.join(TOOL, 'geometry.js')), ITEMS = require(path.join(TOOL, 'placed.js')), ROUTES = require(path.join(TOOL, 'runs.js')), OLD_SHA = 'e4a2ddc136a5b17949968d1eb65e6d72c177ce5ae3943ad9c1991fecf0cb4eac';
 const cadSb = sandbox(); vm.runInContext(src['demo/petrel_cad_data.js'], cadSb); const CAD = cadSb.SL_PETREL_CAD;
 check('[C] the geometry has the 64 zones of the zonal analysis, none overlapping', GEO.ZONES.length === 64 && GEO.ZONES.every(z => zoneIds.has(z[0])) && (() => { const Z = GEO.ZONES; for (let i = 0; i < Z.length; i++) for (let j = i + 1; j < Z.length; j++) { const a = Z[i][1], b = Z[j][1]; if (a[0] < b[1] - 1e-9 && b[0] < a[1] - 1e-9 && a[2] < b[3] - 1e-9 && b[2] < a[3] - 1e-9 && a[4] < b[5] - 1e-9 && b[4] < a[5] - 1e-9) return false; } return true; })());
 const outside = ITEMS.filter(i => { const b = GEO.ZONE[i.zone]; return !b || i.pos[0] < b[0] || i.pos[0] > b[1] || i.pos[1] < b[2] || i.pos[1] > b[3] || i.pos[2] < b[4] || i.pos[2] > b[5]; });
 check('[C] at least 340 installed units, each inside its zone box, and every zone holds at least one', ITEMS.length >= 340 && outside.length === 0 && GEO.ZONES.every(z => ITEMS.some(i => i.zone === z[0])), ITEMS.length + ' units, outside: ' + outside.slice(0, 3).map(i => i.id).join(','));
+{
+    const B0 = {}; require(path.join(TOOL, 'items.js')).forEach(i => { B0[i.id] = i; }); const mv = ITEMS.filter(i => JSON.stringify(i.pos) !== JSON.stringify(B0[i.id].pos));
+    check('[C] 23 Dec 2026: the 126 units moved into the true body stay in their own zones, and nothing else about a unit changes', ITEMS.length === Object.keys(B0).length && mv.length <= 126 && mv.length > 100 && ITEMS.every(i => ['ident', 'name', 'sys', 'zone', 'pn'].every(k => i[k] === B0[i.id][k])), String(mv.length));
+    const R0 = require(path.join(TOOL, 'routes.js')); check('[C] the runs brought inside the body keep their number, kind, size and routing table line', ROUTES.length === R0.length && ROUTES.every((q, k) => ['id', 'kind', 'd', 'rt', 'name'].every(f => q[f] === R0[k][f])));
+}
 const projItems = new Set(P.itemsData.map(i => i.itemId));
 check('[C] every installed unit is a part of the project (same ident)', ITEMS.every(i => projItems.has(i.ident)), ITEMS.filter(i => !projItems.has(i.ident)).slice(0, 3).map(i => i.ident).join(','));
 check('[C] the runs the routing table lists are in the CAD model', ['RT-001', 'RT-002', 'RT-003', 'RT-004', 'RT-005', 'RT-006', 'RT-007', 'RT-008', 'RT-009', 'RT-010'].every(rt => ROUTES.some(r => r.rt === rt)) && ROUTES.length >= 36);
@@ -120,10 +125,11 @@ check('[C] every risk volume is tied to a particular risk row that exists', !!CA
     try {
         require(path.join(TOOL, 'make_step.js')).generate(out);
         const sha = crypto.createHash('sha256').update(fs.readFileSync(out)).digest('hex');
-        check('[C] the STEP writer gives the bundled model, byte for byte', sha === CAD.sha256 && m0.sha256 === CAD.sha256, sha.slice(0, 12) + ' vs ' + String(CAD.sha256).slice(0, 12));
+        check('[C] the December 14 model, kept for the copies saved with it, is still what its STEP writer gives, and the loader knows its fingerprint', sha === OLD_SHA && src['petrel_showcase.js'].indexOf(OLD_SHA) > 0, sha.slice(0, 12));
+        check('[C] the demo carries the new solid model', m0.sha256 === CAD.sha256 && CAD.sha256 !== OLD_SHA);
         const stepJs = path.join(SITE, 'demo', 'petrel_cad_step.js');
         const sSb = sandbox(); vm.runInContext(fs.readFileSync(stepJs, 'utf8'), sSb);
-        check('[C] the bundled STEP text carries the same fingerprint', sSb.SL_PETREL_STEP.sha256 === CAD.sha256 && crypto.createHash('sha256').update(Buffer.from(sSb.SL_PETREL_STEP.text, 'latin1')).digest('hex') === CAD.sha256);
+        check('[C] the kept STEP text carries that fingerprint', sSb.SL_PETREL_STEP.sha256 === OLD_SHA && crypto.createHash('sha256').update(Buffer.from(sSb.SL_PETREL_STEP.text, 'latin1')).digest('hex') === OLD_SHA);
     } catch (e) { check('[C] the STEP writer runs', false, String(e && e.message || e)); }
     try { fs.unlinkSync(out); } catch (_) {}
 }

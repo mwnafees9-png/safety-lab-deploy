@@ -7,7 +7,7 @@
  *
  * NOTHING HERE IS A RESULT. This file holds only what an engineer types into the three Autopilots: how each system
  * function is built, what each resource failure does to each function it feeds, the answer to each question, the
- * outcomes and what they mean, and the budget for each event. fill() puts them in through the Autopilots' own steps
+ * outcomes and what they mean (17 Dec 2026: no budgets; the fault trees split them). fill() puts them in through the Autopilots' own steps
  * and sends each failure condition, so the tables, the gates, the math, the CMA list, the system FHA lines and the PASA
  * text all come from the live engine, the same way the rest of this demo is built ("run the real engines over the
  * loaded model"). It is signed by the demo's safety engineer on a fixed date (SLApxAuto.fillAs), and it is carried to
@@ -18,7 +18,7 @@
  * ==========================================================================*/
 (function () {
     'use strict';
-    var VERSION = '1.1';
+    var VERSION = '1.2';   // 1.2 17 Dec 2026: no CoFFE budgets
 
     const B = (name, pattern, units, extra) => Object.assign({ name, pattern, units }, extra || {});
     const BUILDS = {
@@ -214,71 +214,8 @@
         'FC-60': { malf: { 'SFN-LDG2': 'combo' }, best: 'Uncommanded braking caught by the brake control monitor', worst: 'Acceleration lost on the strip', lvl: s => (s.m('SFN-LDG2') && s('Brake control monitor') !== 'O') ? 1 : 0 }
     };
     const EV = 'HL-1 performance and handling assessment (ASM-AC set, public information and assumptions), to be replaced by simulator evidence';
-    // the budget for each event, per flight, as allocated for each table (shared equipment carries its most conservative figure)
-    const BUDGETS = {
-        'FC-01': { 'Elevator surfaces|F': '1E-09', 'Pitch control lanes|F': '1E-09' },
-        'FC-02': { 'Pitch control lanes|D': '2E-04', 'M:SFN-FCS1': '1E-06' },
-        'FC-03': { 'Ailerons|F': '1E-08', 'Roll spoilers|F': '1E-08', 'Roll spoilers|D': '2E-04', 'Ailerons|D': '2E-04' },
-        'FC-04': { 'Rudders|F': '2E-09' },
-        'FC-05': { 'Left wing powerplants|F': '1E-08', 'Right wing powerplants|F': '1E-08' },
-        'FC-06': { 'Left wing powerplants|F': '1E-08', 'Right wing powerplants|F': '1E-08' },
-        'FC-07': { 'Thrust asymmetry monitor|F': '1E-08' },
-        'FC-08': { 'Brake hydraulic supply|F': '1E-08', 'Ground spoilers|F': '1E-08', 'Thrust reversers|F': '1E-08' },
-        'FC-09': { 'Nose-wheel steering|F': '1E-08' },
-        'FC-10': { 'Display channels|F': '1E-10' },
-        'FC-11': { 'Display channels|D': '1E-07', 'M:SFN-AVI1': '1E-06' },
-        'FC-12': { 'Crew alerting computers|F': '1E-08' },
-        'FC-13': { 'Wing and tail anti-ice|F': '1E-08', 'Probe heaters|F': '1E-10' },
-        'FC-14': { 'Tank groups|F': '1E-09', 'Engine feed paths|F': '1E-09', 'Engine feed paths|D': '2E-05', 'Transfer and balance control|F': '1E-06' },
-        'FC-15': { 'Gear extension|F': '1E-08' },
-        'FC-16': { 'Navigation sources|D': '2E-04', 'M:SFN-AVI3': '1E-06' },
-        'FC-17': { 'Restraint load paths|F': '2E-09' },
-        'FC-18': { 'Center of gravity determination|F': '2E-09' },
-        'FC-19': { 'Center of gravity determination|D': '2E-04', 'M:SFN-CRG2': '1E-06' },
-        'FC-20': { 'Pressurization packs|F': '1E-08' },
-        'FC-21': { 'Relief valves|F': '1E-08', 'M:SFN-ECS1': '1E-06' },
-        'FC-22': { 'Flight-deck pressure control|F': '1E-08', 'Crew oxygen|F': '1E-08' },
-        'FC-23': { 'Latches and locks|F': '2E-09' },
-        'FC-24': { 'Lock indication channels|F': '1E-08' },
-        'FC-25': { 'Lock indication channels|D': '2E-04', 'M:SFN-NZD3': '1E-06' },
-        'FC-26': { 'Engine generators|F': '2E-09', 'Emergency sources|F': '2E-09', 'Main AC buses|F': '2E-09', 'Main AC buses|D': '5E-05', 'Wiring segregation|F': '2E-06' },
-        'FC-27': { 'Hydraulic systems|F': '1E-10', 'Hydraulic systems|D': '1E-07', 'System isolation valves|F': '1E-05' },
-        'FC-28': { 'Main gear bogies|F': '2E-09' },
-        'FC-29': { 'Detection loops|F': '1E-09', 'Extinguisher bottles|F': '1E-09' },
-        'FC-30': {  },
-        'FC-31': { 'Autopilot channels|D': '2E-04', 'M:SFN-AFS1': '1E-06' },
-        'FC-32': { 'Autopilot channels|F': '1E-08' },
-        'FC-33': { 'Autothrust drive|F': '1E-08' },
-        'FC-34': { 'Asymmetry brakes|F': '1E-08', 'Trailing-edge flaps|D': '2E-04', 'Leading-edge slats|D': '2E-04' },
-        'FC-35': { 'Trailing-edge flaps|F': '1E-08' },
-        'FC-36': { 'Position monitoring lanes|D': '2E-04', 'M:SFN-HLF1': '1E-06' },
-        'FC-37': { 'APU|F': '1E-05' },
-        'FC-38': { 'APU bleed shutoff|F': '1E-05', 'M:SFN-APU1': '1E-06' },
-        'FC-39': { 'Voice radios|F': '1E-10' },
-        'FC-40': { 'Voice radios|D': '1E-07', 'M:SFN-COM2': '1E-06' },
-        'FC-41': { 'Landing lights|F': '1E-08' },
-        'FC-42': { 'Flight deck lighting|F': '1E-08' },
-        'FC-43': { 'Emergency lighting|F': '1E-08' },
-        'FC-44': { 'Waste containment|F': '1E-08' },
-        'FC-45': { 'Potable water|F': '1E-05' },
-        'FC-46': { 'Voice recording|F': '1E-05', 'Data recording|F': '1E-05' },
-        'FC-47': { 'Shaker channels|F': '1E-08' },
-        'FC-48': { 'Shaker channels|D': '2E-04', 'Pusher channels|D': '2E-04', 'M:SFN-STW2': '1E-06' },
-        'FC-49': { 'Pusher channels|F': '1E-08' },
-        'FC-50': { 'Terrain warning|F': '1E-05' },
-        'FC-51': { 'Collision avoidance|F': '1E-05' },
-        'FC-52': {  },
-        'FC-53': { 'Windshield heat|F': '1E-08', 'Wipers|F': '1E-08' },
-        'FC-54': { 'Avionics cooling fans|F': '1E-08' },
-        'FC-55': { 'Trailing-edge flaps|F': '1E-08', 'Leading-edge slats|F': '1E-08', 'Position monitoring lanes|D': '2E-04', 'M:SFN-HLF4': '1E-06', 'Leading-edge slats|D': '2E-04', 'Asymmetry brakes|D': '2E-04', 'Trailing-edge flaps|D': '2E-04', 'Asymmetry brakes|F': '1E-08' },
-        'FC-56': { 'Fuel quantity channels|D': '2E-04', 'M:SFN-FUE4': '1E-06' },
-        'FC-57': { 'Hydraulic systems|D': '1E-07' },
-        'FC-58': { 'Detection loops|D': '2E-04', 'M:SFN-FPR1': '1E-06' },
-        'FC-59': { 'Engine generators|F': '2E-09' },
-        'FC-60': { 'Brake control monitor|D': '2E-04', 'M:SFN-LDG2': '1E-06' }
-    };
     const SIGNER = 'M. Chen', SIGNED_AT = '2026-11-23T16:00:00.000Z';
-    const PLAN = { BUILDS, RES_BY_FN, PARTIAL_PHRASE, AC, FCS, EV, BUDGETS, SIGNER, SIGNED_AT };
+    const PLAN = { BUILDS, RES_BY_FN, PARTIAL_PHRASE, AC, FCS, EV, SIGNER, SIGNED_AT };
 
     // Puts the plan in through the Autopilots' own steps and sends each failure condition. Returns { ok, sent, problems }.
     function fill() {
@@ -356,12 +293,6 @@
                 }
                 C.act.setOutDef(fc(), 0, plan.worst);
                 (plan.mid || []).forEach((x, i) => { C.act.setOutFc(fc(), i + 1, x[1] === 'none' ? 'none' : fcBy(x[1]).key); C.act.setOutDef(fc(), i + 1, x[2]); });
-                // 6. the budgets
-                const s = C.model.solved(fc()), b = BUDGETS[id] || {};
-                if (s && s.done) C.model.budgetEvents(fc(), s).forEach(x => {
-                    const d = s.ds.find(dd => dd.id === x.e.col), k = d ? (d.isM ? 'M:' + d.funcId : d.name + '|' + x.e.st) : '';
-                    if (b[k]) C.act.setBudget(fc(), x.k, b[k]); else problems.push(id + ': no budget for ' + k + '.');
-                });
             } catch (e) { problems.push(id + ': ' + (e && e.message ? e.message : String(e))); return; }
             // 7. send each Autopilot to the PASA
             const r1 = A.act.send(fc(), SIGNER), r2 = r1.ok ? M.act.send(fc(), SIGNER) : r1, r3 = r2.ok ? C.act.send(fc(), SIGNER) : r2;

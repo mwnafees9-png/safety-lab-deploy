@@ -10,7 +10,7 @@
 // questions and the answers.
 (function (root) {
     'use strict';
-    var VERSION = '1.7';   // 1.7 4 Dec 2026: fitPreview: every Autopilot preview (the plans and the reports) runs the full length of the screen   // 1.6 23 Nov 2026: fillAs: a built-in demo answers the Autopilots as its named engineer, on a fixed date
+    var VERSION = '1.8';   // 1.8 23 Dec 2026: any built-in demo without its CAD model gets it (demo_cad.js)   // 1.7 4 Dec 2026: fitPreview: every Autopilot preview (the plans and the reports) runs the full length of the screen   // 1.6 23 Nov 2026: fillAs: a built-in demo answers the Autopilots as its named engineer, on a fixed date
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     var CSS = ''
         + '.slap{font-size:14px;line-height:1.45}'
@@ -155,12 +155,12 @@
             '<button type="button" class="slap-btn" data-slap-import="zones" onclick="SLAutopilotUI.importZones()">Import a zone list</button>' +
             '<button type="button" class="slap-btn" data-slap-import="page" onclick="SLAutopilotUI.openCad()">Open the CAD Model page</button>';
     }
-    // what an Autopilot shows with no CAD model yet: what to do, with the buttons; the Aeolus demo adds its own
+    // what an Autopilot shows with no CAD model yet: what to do, with the buttons; a built-in demo adds its own
     function emptyCard(title, what) {
-        var adding = !!(root.SLHl1Cad && root.SLHl1Cad.isAeolus && root.SLHl1Cad.isAeolus());
-        if (adding) { try { root.SLHl1Cad.ensure(); } catch (_) {} }
+        var DC = root.SLDemoCad, demo = DC ? DC.which() : null, adding = !!demo;
+        if (adding) { try { DC.ensure(); } catch (_) {} }
         return '<div class="slap slap-card" data-slap-empty="1"><div class="slap-head"><span class="slap-title">' + E(title) + '</span></div>' +
-            '<div class="slap-why">' + (adding ? 'Adding the Aeolus HL-1 3D model to this project...' : E(what) + ' Import the CAD model and the zone list first. The table below still works by hand.') + '</div>' +
+            '<div class="slap-why">' + (adding ? 'Adding the ' + E(DC.DEMOS[demo].short) + ' 3D model to this project...' : E(what) + ' Import the CAD model and the zone list first. The table below still works by hand.') + '</div>' +
             '<div class="slap-nav">' + importButtons(false) + '</div></div>';
     }
     // While a built-in demo is filled (fillAs), every answer is signed as the demo's engineer on the demo's date, not as whoever opened it.
@@ -225,4 +225,15 @@
     }
     root.SLAutopilotUI = { VERSION: VERSION, E: E, fitPreview: fitPreview, importCad: importCad, importZones: importZones, openCad: openCad, importButtons: importButtons, emptyCard: emptyCard, style: style, picture: picture, figure: figure, question: question, pill: pill, rail: rail, progress: progress, who: who, now: now, fillAs: fillAs, filling: filling, save: save, openReport: openReport };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.SLAutopilotUI;
+
+    // 23 Dec 2026: another project opened while the ZSA or PRA Autopilot page is on screen: the page is drawn again from that project.
+    // It kept showing the project before (its zones, its questions) until the tab was left, and an answer clicked there went into the new one.
+    (function () {
+        if (!root.setInterval || typeof document === 'undefined') return;
+        var hook = function () {
+            var orig = root._applyProjectData; if (typeof orig !== 'function') return false; if (orig._slApFresh) return true;
+            var w = function () { var r = orig.apply(this, arguments); setTimeout(function () { ['SLZsaAuto', 'SLPraAuto'].forEach(function (k) { try { var A = root[k]; if (A && A.reset && A.render) { A.reset(); A.render(); } } catch (e) { try { console.warn('[autopilot] redraw', e); } catch (_) {} } }); }, 0); return r; };
+            w._slApFresh = true; try { if (root.SLWrap) root.SLWrap.preserve(orig, w); } catch (_) {} root._applyProjectData = w; return true;
+        }, n = 0, t = root.setInterval(function () { if (hook() || ++n > 60) root.clearInterval(t); }, 250);
+    })();
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -12,8 +12,9 @@
  *   3  the full table (Q.4-6) has every case with a result, 27 a page, none cut; fewer questions than cases
  *   4  the summary (Q.4-7, Q.4-8): the smallest mixes for the failure condition, the most that can be lost for the
  *      best outcome; the shortest route; a wrong action that causes it alone is a single-failure finding
- *   5  the gate and its probability, exactly: core x (1 - product(1 - p)); a budget over 1 is refused; nothing is
- *      checked until every event has a budget
+ *   5  the gate, drawn open; one independence principle per combination. No budgets and no math (17 Dec 2026, apx_coffe
+ *      2.1: "the budgets come from the fault trees period"); the gate's probability math lives in apx_engine.js and is
+ *      checked by regression_apx_engine_20261115
  *   6  the pairs (Q.4-9): every way of the core event against every way of the others; pairs on one resource are
  *      pulled out (Q.4-10)
  *   7  nothing reaches today's stores until an Autopilot is sent; sending writes them: every function asserted or
@@ -27,8 +28,8 @@
  *  13  (17 Nov 2026) the PSSA of a system shows its assemblies and the FHA lines the aircraft level added; one Autopilot
  *      can be taken back out on its own; the pages say "check"
  *  12  no page errors
- * MUTATION PROOFS (SL_APXC_MUTATE): takeall (taking one Autopilot out takes all three), guesssev (the PSSA shows a severity for a line nobody classified), ownwrong (a line's own effect is read from a case with other failures in it), nosug (the MAC's answer is not outlined), badmath (the gate probability is the plain
- *   product), cutrows (the full table drops cases), nofcfilter (a sent rule speaks for every condition of its function),
+ * MUTATION PROOFS (SL_APXC_MUTATE): takeall (taking one Autopilot out takes all three), guesssev (the PSSA shows a severity for a line nobody classified), ownwrong (a line's own effect is read from a case with other failures in it), nosug (the MAC's answer is not outlined),
+ *   cutrows (the full table drops cases), nofcfilter (a sent rule speaks for every condition of its function),
  *   nosets (today's reader ignores the sent sets), delold (the earlier rule is deleted, not kept), early (stores are
  *   written before sending), offruns (the bridge writes with the switch off). Each must turn this red.
  * Run: node tests/regression_apx_coffe_bridge_20261115.test.js
@@ -47,7 +48,6 @@ function mutate(file, body) {
     if (MUT === 'guesssev' && file === 'apx_bridge.js') rep("Severity: 'Not classified yet' }; })", "Severity: 'Hazardous' }; })");
     if (MUT === 'ownwrong' && file === 'apx_coffe.js') rep("var c = sol.ds.map(function (d, j) { return j === i ? e.st : 'O'; }).join(''), lv = sol.lvl[c];", "var c = sol.ds.map(function (d, j) { return j === i ? e.st : 'F'; }).join(''), lv = sol.lvl[c];");
     if (MUT === 'nosug' && file === 'apx_coffe.js') rep("var m = macSays(fc, nq.c, sol), fco", "var m = null, fco");
-    if (MUT === 'badmath' && file === 'apx_engine.js') rep("return { p: pc * (1 - q), core: pc, any: 1 - q };", "return { p: pc * g.any.reduce(function (a, e) { return a * P(e); }, 1), core: pc, any: 1 - q };");
     if (MUT === 'cutrows' && file === 'apx_bridge.js') rep("rows: sol.cases.map(function (c, i) { var row = { 'Case #'", "rows: sol.cases.slice(0, 60).map(function (c, i) { var row = { 'Case #'");
     if (MUT === 'nofcfilter' && file === 'misc_fn_modules.js') rep("r.subId === fc.subId && (!r.apx || String(r.apx.fcId) === String(fc.fcId))", "r.subId === fc.subId");
     if (MUT === 'nosets' && file === 'misc_fn_modules.js') rep("if (rule && rule.apx && Array.isArray(rule.apx.sets)) return", "if (false) return");
@@ -91,7 +91,7 @@ function mutate(file, body) {
         const snap0 = await pg.evaluate(snapFn);
 
         // ---- 1: what it needs first -------------------------------------------------------------------------------------------
-        await jump(3);
+        await jump(2);
         const n1 = await pg.evaluate((K) => { const A = SLApxAuto, C = SLApxCof, f = A.model.fcOf(K); return { txt: document.querySelector('#interdep-host').innerText, ready: C.model.ready(f), left: C.model.left(f) }; }, K);
         check('1 without the builds the CoFFE sends the engineer to the MAC Autopilot', n1.ready === false && /Set the builds in the MAC Autopilot first/.test(n1.txt) && /MAC Autopilot/.test(n1.left[0] || ''), n1);
         // builds, the MAC, one wrong action that only matters with others and one that causes it alone
@@ -108,7 +108,7 @@ function mutate(file, body) {
             return { macQ: n, refused, named: C.model.named(f), out: C.model.outcomes(f) };
         }, K);
         check('1 no question before every outcome is named; the worst outcome is the failure condition itself', setup.named === false && /Name every outcome/.test(setup.refused) && setup.out[0] === 'Loss of deceleration capability on landing', setup);
-        await jump(2);
+        await jump(1);
         await pg.fill('#interdep-host input[data-apx-xc="out|1"]', 'No overrun'); await pg.dispatchEvent('#interdep-host input[data-apx-xc="out|1"]', 'change'); await tick(300);
         await pg.click('#interdep-host [data-apx-x="addout"]'); await tick(300);
         await pg.fill('#interdep-host input[data-apx-xc="out|1"]', 'Low-speed overrun'); await pg.dispatchEvent('#interdep-host input[data-apx-xc="out|1"]', 'change'); await tick(300);
@@ -117,7 +117,7 @@ function mutate(file, body) {
         check('1 the outcomes are named on the page, worst first', o.join('|') === 'Loss of deceleration capability on landing|Low-speed overrun|No overrun', o);
 
         // ---- 2: the MAC's answer outlined ---------------------------------------------------------------------------------------
-        await jump(3);
+        await jump(2);
         const q = await pg.evaluate((K) => { const A = SLApxAuto, C = SLApxCof, f = A.model.fcOf(K), s = C.model.solved(f), nq = C.model.next(s), h = document.querySelector('#interdep-host'), sug = h.querySelector('.apx-btn.sug'); return { phase: nq.phase, c: nq.c, mac: C.model.macSays(f, nq.c, s), sug: sug ? sug.getAttribute('data-apx-x') : null, txt: h.innerText, cases: s.cases.length }; }, K);
         check('2 the question asks whether the mix causes the failure condition, and outlines what the MAC says', q.phase === 1 && /Does it cause loss of deceleration capability on landing\?/.test(q.txt) && q.sug === 'a1|' + q.c + '|' + (q.mac ? 1 : 0), q);
         const dis = await pg.evaluate((K) => { const A = SLApxAuto, C = SLApxCof, f = A.model.fcOf(K), s = C.model.solved(f), nq = C.model.next(s), m = C.model.macSays(f, nq.c, s); C.act.answer(f, 1, nq.c, !m); A.kit.draw(); const txt = document.querySelector('#interdep-host').innerText; const n = C.model.disagreements(f, C.model.solved(f)).length; C.act.undo(f); return { n, shown: /disagrees with the MAC\. That is a finding/.test(txt), after: Object.keys(C.model.peek(K).a1).length }; }, K);
@@ -137,7 +137,7 @@ function mutate(file, body) {
         const own = await pg.evaluate((K) => { const A = SLApxAuto, M = SLApxMac, C = SLApxCof, f = A.model.fcOf(K); M.act.ensureSysFcs(f); C.model.ownEffects(f); const s = C.model.solved(f), d0 = s.ds[0], r = M.model.sysFcRow(M.model.linkOf(f, d0.id + '|F')), r2 = M.model.sysFcRow(M.model.linkOf(f, s.ds[1].id + '|F')); return { eff: r && r.effAc, sev: r && r.severity, eff2: r2 && r2.effAc, case1: s.cases.indexOf('FOOO') + 1, case2: s.cases.indexOf('OFOO') + 1, fcSev: f.sev }; }, K);
         check('4 a system FHA line the tool added says what that failure does on its own, from the CoFFE table, and what it contributes to', new RegExp('^On its own, with the other systems working: low-speed overrun \\(CoFFE case ' + own.case1 + ' of FC-07\\)\\. Contributes to FC-07 \\(.*\\) together with: ').test(own.eff || '') && new RegExp('no overrun \\(CoFFE case ' + own.case2 + ' of FC-07\\)').test(own.eff2 || ''), own);
         check('4 ...and its severity is still blank: mitigated or not is the system engineer\'s call', own.sev === '' && own.fcSev === 'Hazardous', own);
-        await jump(4);
+        await jump(2);
         const t46 = await pg.evaluate(() => { const h = document.querySelector('#interdep-host'), t = h.querySelector('table.apx-arp'); return { cap: (h.querySelector('.apx-cap') || {}).innerText.replace(/\s+/g, ' '), rows: t.querySelectorAll('tr').length - 1, first: t.querySelectorAll('tr')[1].innerText.replace(/\s+/g, ' '), pager: (h.querySelector('.apx-pager b') || {}).innerText, head: t.querySelectorAll('tr')[0].innerText.replace(/\s+/g, ' ') }; });
         check('3 the CoFFE table on the page: the book\'s order (case 1 is all failed), 27 cases a page, the result column named', /^CoFFE table$/.test(t46.cap.trim()) && t46.rows === 27 && /^1 F F F F Loss of deceleration capability on landing/.test(t46.first) && t46.pager === 'Cases 1 to 27 of 81' && /STOPPING CAPABILITY RESULT/i.test(t46.head), t46);
         await pg.click('#interdep-host [data-apx-x="page|1"]'); await tick(300); await pg.click('#interdep-host [data-apx-x="page|1"]'); await tick(300);
@@ -158,18 +158,15 @@ function mutate(file, body) {
         // ---- 5: the gate and its probability ------------------------------------------------------------------------------------------
         const g = await pg.evaluate((K) => {
             const A = SLApxAuto, C = SLApxCof, f = A.model.fcOf(K), s = C.model.solved(f), gt = C.model.gate(f, s), evs = C.model.gateEvents(gt);
-            const m0 = C.model.mathCheck(f, s), bad = C.act.setBudget(f, evs[0].col + '|' + evs[0].st, 1.5);
-            evs.forEach(e => C.act.setBudget(f, e.col + '|' + e.st, e.st === 'F' ? 1e-7 : 1e-3));
-            const m1 = C.model.mathCheck(f, s); A.kit.draw();
-            return { shape: gt.shape, core: gt.core.length, any: gt.any.length, m0, bad, p: m1.p, target: m1.target, ok: m1.ok, fmt: C.model.fmt(m1.p), ip: C.model.indepList(f, s).map(x => x.text) };
+            A.kit.draw();
+            return { shape: gt.shape, core: gt.core.length, any: gt.any.length, noBudgets: C.act.setBudget === undefined && C.model.mathCheck === undefined, ip: C.model.indepList(f, s).map(x => x.text), ipAllOn: C.model.indepList(f, s).every(x => x.on) };
         }, K);
         check('5 the gate is the book\'s shape: the core event AND any one of the others', g.shape === 'core-any' && g.core === 1 && g.any === 3, g);
-        check('5 nothing is checked until every event has a budget; a budget over 1 is refused', g.m0.missing === 4 && g.bad === false, g);
-        check('5 the probability is exact: 1E-07 x (1 - 0.999^3) = 2.997E-10', Math.abs(g.p - 1e-7 * (1 - Math.pow(0.999, 3))) < 1e-22 && g.fmt === '2.997E-10' && g.target === 1e-7 && g.ok === true, g);
-        check('5 one independence principle per combination, in the book\'s words', g.ip.length === 3 && g.ip.every(t => /^The complete loss of .* function and the partial loss of .* function do not result from a single failure or event$/.test(t)), g.ip);
-        await jump(6);
-        const fig = await pg.evaluate(() => { const h = document.querySelector('#interdep-host'), t = h.querySelector('.apx-tree'); return { cap: Array.from(h.querySelectorAll('.apx-cap')).map(c => c.innerText.replace(/\s+/g, ' '))[0], txt: t ? t.innerText : '', visible: !!t && t.offsetParent !== null && !t.querySelector('details:not([open])') && !t.closest('.sl-fold'), math: h.innerText }; });
-        check('5 the gate is drawn open on the page: the failure condition, OR, its .CoFFE gate, AND', /^The gate under FC-07/.test(fig.cap) && fig.visible && /FC-07\.CoFFE/.test(fig.txt) && /\bOR\b/.test(fig.txt) && /\bAND\b/.test(fig.txt) && /Math check, FC-07:/.test(fig.math) && /2\.997E-10 per flight/.test(fig.math), fig.txt.slice(0, 300));
+        check('5 the CoFFE takes no budget and works out no math (the fault trees hold every number)', g.noBudgets, g);
+        check('5 one independence principle per combination, in the book\'s words, none to turn down', g.ipAllOn && g.ip.length === 3 && g.ip.every(t => /^The complete loss of .* function and the partial loss of .* function do not result from a single failure or event$/.test(t)), g.ip);
+        await jump(3);
+        const fig = await pg.evaluate(() => { const h = document.querySelector('#interdep-host'), t = h.querySelector('.apx-tree'); return { cap: Array.from(h.querySelectorAll('.apx-cap')).map(c => c.innerText.replace(/\s+/g, ' ')).filter(c => /^The gate under/.test(c))[0] || '', txt: t ? t.innerText : '', visible: !!t && t.offsetParent !== null && !t.querySelector('details:not([open])') && !t.closest('.sl-fold'), math: h.innerText }; });
+        check('5 the gate is drawn open on the page: the failure condition, OR, its .CoFFE gate, AND', /^The gate under FC-07/.test(fig.cap) && fig.visible && /FC-07\.CoFFE/.test(fig.txt) && /\bOR\b/.test(fig.txt) && /\bAND\b/.test(fig.txt) && !/Math check|Probability budgets|per flight/.test(fig.math), { cap: fig.cap, vis: fig.visible, txt: fig.txt.slice(0, 300), bad: (fig.math.match(/Math check|Probability budgets|per flight/) || [])[0] });
 
         // ---- 6: the pairs ----------------------------------------------------------------------------------------------------------------
         const pr = await pg.evaluate((K) => {
@@ -180,9 +177,9 @@ function mutate(file, body) {
             return { shape: P.shape, n: P.rows.length, want: f1 * f2, same: P.rows.filter(x => x.same).length, numbered: P.rows.every((x, i) => x.n === i + 1) };
         }, K);
         check('6 Table Q.4-9 lists every way of the core event against every way of the others, numbered', pr.shape === 'pairs' && pr.n === pr.want && pr.n > 0 && pr.numbered, pr);
-        await jump(7);
+        await jump(3);
         const t9 = await pg.evaluate(() => Array.from(document.querySelectorAll('#interdep-host .apx-cap')).map(c => c.innerText.replace(/\s+/g, ' ')));
-        check('6 pairs resting on one resource are pulled out as their own table, named after the resource', /^Potential failure combinations/.test(t9[0] || '') && pr.same > 0 && /^.+ common source failures/.test(t9[1] || '') && !t9.some(c => /Q\.4|\(PASA\)/.test(c)), { t9, same: pr.same });
+        check('6 pairs resting on one resource are pulled out as their own table, named after the resource', (function () { const k = t9.findIndex(c => /^Potential failure combinations/.test(c)); /* 16 Dec 2026: the send screen also carries the summary, result and full tables in the pane; the pairs table is followed by its common source table */ return k >= 0 && pr.same > 0 && /^.+ common source failures/.test(t9[k + 1] || '') && !t9.some(c => /Q\.4|\(PASA\)/.test(c)); })(), { t9, same: pr.same });
 
         // ---- 7: nothing reaches today's stores until sent ----------------------------------------------------------------------------------
         const snap1 = await pg.evaluate(snapFn);
@@ -228,11 +225,11 @@ function mutate(file, body) {
             const q41 = by('q41'), q46 = by('q46'), q48 = by('q48'), q49 = by('q49'), mac = by('mac'), bud = by('bud');
             return { names: tabs.map(t => t.name.replace('-FC-07', '').replace(/^apx-/, '')), heads: arr0.filter(b => b && b.k === 'h').map(b => b.text), q41: q41 && { keys: Object.keys(q41.rows[0]), xs: Object.values(q41.rows[0]).filter(v => v === 'X').length, title: q41.title }, q46: q46 && { n: q46.rows.length, first: Object.values(q46.rows[0]).join(' '), last: Object.values(q46.rows[80]).join(' ') }, q48: q48 && q48.rows.length, q49: q49 && q49.rows.length, mac: mac && mac.rows.map(r => r.Why), bud: bud && bud.lead, picked: A.model.picked(f).length, ax: !!ax, titles: tabs.map(t => t.title) };
         }, K);
-        check('10 the PASA appendix carries the tables of the book, in order', pasa.ax && ['q41', 'q42', 'b3', 'build', 'mac', 'links', 'q43', 'q44', 'q46', 'q47', 'q48', 'bud', 'ind', 'q49'].every((n, i, a) => pasa.names.indexOf(n) !== -1 && (i === 0 || pasa.names.indexOf(n) > pasa.names.indexOf(a[i - 1]))), pasa.names);
+        check('10 the PASA appendix carries the tables of the book, in order', pasa.ax && ['q41', 'q42', 'b3', 'build', 'mac', 'links', 'q43', 'q44', 'q46', 'q47', 'q48', 'ind', 'q49'].every((n, i, a) => pasa.names.indexOf(n) !== -1 && (i === 0 || pasa.names.indexOf(n) > pasa.names.indexOf(a[i - 1]))), pasa.names);
         check('10 Table Q.4-1 there: AC function, AC FC ID, AC FC description, then one X per ticked function and no other column', pasa.q41 && pasa.q41.keys.slice(0, 3).join('|') === 'AC Function|AC FC ID|AC FC Description' && pasa.q41.keys.length === 3 + pasa.picked && pasa.q41.xs === pasa.picked && /^Interdependence table for FC-07$/.test(pasa.q41.title), pasa.q41);
         check('10 no report table title carries a number from the book: the report numbers its own tables in sequence', pasa.titles.length >= 10 && !pasa.titles.some(t => /Q\.4|ARP4761A|Table B3|Figure/.test(t)), pasa.titles);
         check('10 Table Q.4-6 there has all 81 cases, first all failed, last all operational', pasa.q46 && pasa.q46.n === 81 && /^1 F F F F Loss of deceleration/.test(pasa.q46.first) && /^81 O O O O No overrun/.test(pasa.q46.last), pasa.q46);
-        check('10 the result, the pairs, the MAC rules with their reasons and the budget math are there, per flight and then per flight hour', pasa.q48 === 3 && pasa.q49 === pr.n && pasa.mac.length > 0 && pasa.mac.every(w => /stopping force/.test(w)) && /= 2\.997E-10 per flight\. Over a [0-9.]+ h flight that is [0-9.]+E-10 per flight hour, within the 1\.0E-07 per flight hour objective/.test(pasa.bud || ''), { q48: pasa.q48, q49: pasa.q49, bud: pasa.bud });
+        check('10 the result, the pairs and the MAC rules with their reasons are there, and no CoFFE budget table', pasa.q48 === 3 && pasa.q49 === pr.n && pasa.mac.length > 0 && pasa.mac.every(w => /stopping force/.test(w)) && pasa.bud == null && pasa.names.indexOf('bud') === -1, { q48: pasa.q48, q49: pasa.q49, bud: pasa.bud });
         check('10 the appendix has its MAC and CoFFE parts', pasa.heads.some(h => /Minimum acceptable configuration \(MAC\)/.test(h)) && pasa.heads.some(h => /Combined functional failure effects \(CoFFE\)/.test(h)), pasa.heads);
         const chg = await pg.evaluate((K) => { const A = SLApxAuto, C = SLApxCof, B = SLApxBridge, f = A.model.fcOf(K), gr = SLFcTrees.groups('ac').find(g => String(g.gov.internalId) === K); C.act.setResultName(f, 'Stopping Result'); const ax = B.pasa(gr); const blocks = SLPasaAuto.fnSection(f.subId, {}), arr0 = Array.isArray(blocks) ? blocks : (blocks && blocks.blocks) || []; const fin = arr0.filter(b => b && b.k === 'p' && /changed after being sent/.test(b.text || '')).length; const st = C.model.status(f).k; C.act.send(f, 'Test Engineer'); return { changed: ax.changed, cof: ax.cof, fin, st }; }, K);
         check('10 a change after sending takes that part out of the appendix and is a finding there until it is sent again', chg.st === 'changed' && chg.changed.join() === 'CoFFE' && chg.cof === null && chg.fin === 1, chg);

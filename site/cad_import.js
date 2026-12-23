@@ -43,7 +43,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '2.6';   // 2.6 (14 Nov 2026): a mesh simplified for display is marked (decimated), and the cache says it marks them (ts: 1), so the true-shape answers never trust a simplified mesh.  2.5 (17 Oct 2026): full assembly paths (attachTrails), each part's own part number, estimated boxes marked
+    var VERSION = '2.7';   // 2.7 (23 Dec 2026): every body of a part with several keeps the part's color (attachTrails).   // 2.6 (14 Nov 2026): a mesh simplified for display is marked (decimated), and the cache says it marks them (ts: 1), so the true-shape answers never trust a simplified mesh.  2.5 (17 Oct 2026): full assembly paths (attachTrails), each part's own part number, estimated boxes marked
     var DB_NAME = 'sl-cad', DB_STORE = 'meshes', DB_STEPS = 'steps', DB_VERSION = 2;
     var START_MS = 20000;   // the worker's first message (it comes before any parsing) must arrive within this
     var OCCT_DIR = 'vendor/occt/';
@@ -371,7 +371,7 @@
             var A = res.meshes[i].matrix, B = b.meshes[i].matrix;
             if (A && B) { var tol = 1e-6 * Math.max(1, Math.abs(A[12]) + Math.abs(A[13]) + Math.abs(A[14])); for (var k = 0; k < 16; k++) if (Math.abs((A[k] || 0) - (B[k] || 0)) > tol) return { full: false, why: 'part ' + (i + 1) + ' is placed differently by the structure reader' }; }
         }
-        for (var j = 0; j < b.meshes.length; j++) { var t = b.meshes[j], m = res.meshes[j]; m.trail = t.trail; m.product = t.product; m.partNumber = t.partNumber; m.bodies = t.bodies; m.solid = t.solid; m.name = t.name; }   // names as the structure reader decodes them (one rule for every reader)
+        for (var j = 0; j < b.meshes.length; j++) { var t = b.meshes[j], m = res.meshes[j]; m.trail = t.trail; m.product = t.product; m.partNumber = t.partNumber; m.bodies = t.bodies; m.solid = t.solid; m.name = t.name; if (!m.color && t.color) m.color = t.color; }   // a part made of several bodies keeps its color (23 Dec 2026: only its first body did); names as the structure reader decodes them (one rule for every reader)
         return { full: true };
     }
 

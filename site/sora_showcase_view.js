@@ -434,6 +434,7 @@
         let data;
         try { data = window.SL_SHOWCASE_SORA.build(); }
         catch (err) { if (typeof showToast === 'function') showToast('Could not build the SORA showcase: ' + (err && err.message || err), 'error', 4500); return; }
+        try { if (window.SLDemoCad) await SLDemoCad.add('barracuda', data); } catch (_) {}   // the CAD model, zones, links and risk volumes (demo_cad.js)
         try { _applyProjectData(data); }
         catch (err) { if (typeof showToast === 'function') showToast('Could not load the SORA showcase: ' + (err && err.message || err), 'error', 4500); return; }
         try { if (window.SL_SHOWCASE_SORA.postLoad) window.SL_SHOWCASE_SORA.postLoad(); } catch (_) {}

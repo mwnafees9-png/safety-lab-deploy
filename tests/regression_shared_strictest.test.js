@@ -263,7 +263,7 @@ console.log('\n[6] Wiring — the cap rides the existing external-cap channel');
   check('only ROOT pages are allocated project-wide (transfer targets are seeded by their parent)',
     /transferTargets\.has\(p\.id\)/.test(quant));
   check('a verification-side page allocates nothing', /p\.mode === 'bottom-up'/.test(quant));
-  check('the round runs before the active page is apportioned', /_slSharedStrictestRound\(\); \} catch/.test(quant));
+  check('the round runs before the active page is apportioned', /_slSharedStrictestRound(IfChanged)?\(\); \} catch/.test(quant));
   check('reentrancy is guarded', /_slStrictestBusy/.test(quant));
   const view = read('fta_view_modules.js');
   check('the panel explains the held number and names the source tree',

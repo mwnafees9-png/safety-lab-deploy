@@ -301,10 +301,27 @@
     // Read the natural (uncapped) allocations and stamp caps on the looser instances.
     // Returns { capped, conflicts, groups } — `capped` is how many nodes were marked,
     // so the caller knows whether a re-allocation is worth running.
-    function slSharedStrictestPass() {
-        const out = { capped: 0, conflicts: 0, groups: [] };
-        const byLid = new Map();
-        _pages().forEach(function (page) {
+    // 17 Dec 2026: the round now repeats (fta_quant_modules.js _slSharedStrictestRound). prevHeld is the set of nodes that an
+    // earlier pass of the same round held to another tree's number: once they sit at that number they are still HELD (the
+    // panel names the tree it came from), not the strictest instance themselves.
+    // 19 Dec 2026: the round that calls this repeats it until the shared numbers settle (fta_quant_modules.js,
+    // _slSharedStrictestRound). Holding one shared node tighter gives its siblings more, which can loosen another shared
+    // node, so the strictest tree for a node can swap back and forth between passes and the numbers swing around the
+    // answer instead of landing on it (the Petrel's two powerplant transfers moved by about 0.1% a pass after twelve).
+    // opts.prev (the rate each group was held at in the last pass) and opts.tol turn that swing into a landing: each group
+    // is held halfway (in log terms) between its last hold and the strictest its trees now give it, which settles on the same
+    // answer, and once no group moves by more than opts.tol the exact strictest is held, with no averaging left in it.
+    // out.used (lid to the rate held), out.maxDelta (largest change, as |ln(new/last)|) and out.settled report the pass.
+    function slSharedStrictestPass(prevHeld, opts) {
+        opts = opts || {};
+        const prev = (opts.prev && opts.prev.get) ? opts.prev : null;
+        const tol = (typeof opts.tol === 'number' && opts.tol > 0) ? opts.tol : 0;
+        const out = { capped: 0, conflicts: 0, groups: [], used: new Map(), dir: new Map(), maxDelta: 0, settled: true };
+        const wasHeld = function (n) { return !!(prevHeld && prevHeld.has && prevHeld.has(n)); };
+        // the groups: the trees do not change shape during a round, so the round hands back the map the first pass built
+        const byLid = (opts.byLid && opts.byLid.forEach) ? opts.byLid : new Map();
+        out.byLid = byLid;
+        if (!opts.byLid) _pages().forEach(function (page) {
             if (!page || !page.root || page.verifies) return;      // allocation pages only
             _walk(page.root, function (n) {
                 if (!n || n.type === 'house' || n.type === 'conditioning') return;   // 2 Nov 2026: a house or conditioning event keeps the value set on it (slIsSetEvent)
@@ -326,6 +343,9 @@
                 byLid.get(lid).push({ node: n, page: page });
             });
         });
+        const valOf = function (n) { return (typeof window !== 'undefined' && typeof window.slFreeValue === 'function') ? window.slFreeValue(n) : n.probability; };
+        // first: the strictest each shared group's trees give it now
+        const found = [];
         byLid.forEach(function (arr, lid) {
             if (arr.length < 2) return;
             const distinctPages = new Set(arr.map(function (e) { return e.page.id; }));
@@ -346,31 +366,52 @@
             let best = null;
             arr.forEach(function (e) {
                 const t = _instExposure(e.node);
-                const r = _rateOf(e.node.probability, t);
+                const r = _rateOf(valOf(e.node), t);
                 if (r == null) return;
-                if (!best || r < best.rate) best = { rate: r, from: e.page, node: e.node };
+                // ties: an instance that is there on its own merit is the source, not one held there earlier in the round
+                if (!best || r < best.rate * (1 - 1e-9) || (r <= best.rate * (1 + 1e-9) && wasHeld(best.node) && !wasHeld(e.node))) best = { rate: r, from: e.page, node: e.node };
             });
-            if (!best) return;
-
+            if (!best || !(best.rate > 0)) return;
+            const last = prev ? prev.get(lid) : undefined;
+            if (typeof last === 'number' && last > 0) { const _d = Math.abs(Math.log(best.rate / last)); if (_d > out.maxDelta) { out.maxDelta = _d; out.maxLid = lid; } }
+            else if (prev) out.maxDelta = Infinity;               // a group the last pass did not hold
+            found.push({ lid: lid, arr: arr, best: best, last: last });
+        });
+        // then: hold them. Settled (or no last pass to settle against): the exact strictest. Still moving: halfway, in log
+        // terms, between the last hold and the strictest now.
+        // A group still moving the same way as last pass takes the whole step (it is closing in from one side); one that
+        // turned round (it overshot) takes half. That keeps a swing from lasting without slowing a group that is only catching up.
+        out.settled = !prev || out.maxDelta <= tol;
+        const prevDir = (opts.dir && opts.dir.get) ? opts.dir : null;
+        found.forEach(function (f) {
+            const arr = f.arr, best = f.best;
+            let rate = best.rate;
+            if (!out.settled && typeof f.last === 'number' && f.last > 0) {
+                const d = best.rate > f.last ? 1 : (best.rate < f.last ? -1 : 0), pd = prevDir ? (prevDir.get(f.lid) || 0) : 0;
+                out.dir.set(f.lid, d);
+                if (d !== 0 && pd !== 0 && d !== pd) rate = Math.sqrt(f.last * best.rate);
+            }
+            out.used.set(f.lid, rate);
             out.shared = (out.shared || 0) + 1;
-            const group = { lid: lid, rate: best.rate, fromPageId: best.page ? best.page.id : null, marked: 0 };
+            const group = { lid: f.lid, rate: rate, fromPageId: best.from ? best.from.id : null, marked: 0 };
             arr.forEach(function (e) {
                 const t = _instExposure(e.node);
-                const own = _rateOf(e.node.probability, t);
+                const own = _rateOf(valOf(e.node), t);
                 // 11 Nov 2026: an instance already AT the strictest is held there too (own: true). The gates now rebalance by
                 // themselves (allocateTopDown), and without this the strictest instance could be loosened in its own tree
                 // by a sibling held there, leaving one node with two numbers. It is not counted as capped or shown as held.
-                if (e.node === best.node || own == null || !(own > best.rate * 1.0001)) {
-                    const p0 = _probOf(best.rate, t);
-                    if (p0 != null && p0 > 0) e.node._sharedStrictest = { rate: best.rate, prob: p0, naturalProb: e.node.probability, fromPageId: best.from.id, fromPageName: best.from.name || best.from.id, instances: arr.length, exposure: t, own: true };
+                if (e.node === best.node || own == null || (!(own > rate * 1.0001) && !wasHeld(e.node))) {
+                    const p0 = _probOf(rate, t);
+                    if (p0 != null && p0 > 0) e.node._sharedStrictest = { lid: f.lid, rate: rate, prob: p0, naturalProb: valOf(e.node), fromPageId: best.from.id, fromPageName: best.from.name || best.from.id, instances: arr.length, exposure: t, own: true };
                     return;
                 }
-                const p = _probOf(best.rate, t);
+                const p = _probOf(rate, t);
                 if (p == null || !(p > 0)) return;
                 e.node._sharedStrictest = {
-                    rate: best.rate,
+                    lid: f.lid,
+                    rate: rate,
                     prob: p,
-                    naturalProb: e.node.probability,
+                    naturalProb: valOf(e.node),
                     fromPageId: best.from.id,
                     fromPageName: best.from.name || best.from.id,
                     instances: arr.length,
@@ -388,6 +429,9 @@
     function slSharedStrictestTarget(node, heldOnly) {
         const m = node && node._sharedStrictest;
         if (!m) return null;
+        // 19 Dec 2026: while the round asks a tree what it would give one shared node with nothing holding it, that node's
+        // group is let go (fta_quant_modules.js, _slAllocateTreesFree): none of its instances in the tree is held
+        try { if (typeof window !== 'undefined' && window._slSuspendLid != null && m.lid === window._slSuspendLid) return null; } catch (_) {}
         if (heldOnly && m.own) return null;   // the strictest instance itself: nothing to show or to cap from elsewhere
         const p = (typeof m.prob === 'number' && isFinite(m.prob) && m.prob > 0) ? m.prob : null;
         return p;

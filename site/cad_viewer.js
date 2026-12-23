@@ -38,7 +38,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '2.2';
+    var VERSION = '2.3';
     var THREE_URL = 'vendor/three/three.min.js';
 
     // =================================================================== pure helpers
@@ -408,6 +408,12 @@
             self.menus[key] = { wrap: wrap, btn: b, pop: pop, label: label };
             holder = pop; return pop;
         }
+        // 23 Dec 2026: what is shown comes first: the outside, the skin see-through, the structure, the systems
+        if (root.SLCadLook) (function () {
+            var LM = root.SLCadLook.MODES; menu('look', 'Show: Outside');
+            self.$.look = {}; Object.keys(LM).forEach(function (k) { self.$.look[k] = btn('look-' + k, LM[k].label, LM[k].title); });
+            sep(); self.$.lookEdges = btn('look-edges', 'Drawn edges', 'Draw the edges and outlines of the parts'); self.$.lookShadows = btn('look-shadows', 'Shadows', 'Sun and ground shadows and soft shading in corners');
+        })();
         menu('navigate', 'Navigate');
         this.$.orbit = btn('mode-orbit', 'Orbit', 'Drag to turn around the model, right drag or Shift drag to pan, wheel to zoom at the cursor, double click to turn around a point');
         this.$.fly = btn('mode-fly', 'Fly', 'Fly through: W A S D to move, Q / E down / up, drag to look, Shift for speed, wheel sets speed');
@@ -566,10 +572,14 @@
             self.camera.up.set(0, 0, 1);
             self.camera.position.set(-1000, -1000, 800);
             self.target = new T.Vector3();
-            var hemi = new T.HemisphereLight(0xffffff, 0x8890a0, 1.1); hemi.layers.enableAll(); scene.add(hemi);
-            self.light = new T.DirectionalLight(0xffffff, 1.6); self.light.layers.enableAll();
-            self.camera.add(self.light); self.light.position.set(0.3, 0.6, 1);
-            self.light.target.position.set(0, 0, -1); self.camera.add(self.light.target);
+            // 23 Dec 2026: the light, the finishes, the shadows and the shading pass live in cad_look.js; without it, a plain light
+            if (root.SLCadLook && !self.look) { self.look = new root.SLCadLook.Look(self); self.look.init(T, r, scene, self.camera); }
+            if (!self.look) {
+                var hemi = new T.HemisphereLight(0xffffff, 0x8890a0, 1.1); hemi.layers.enableAll(); scene.add(hemi);
+                self.light = new T.DirectionalLight(0xffffff, 1.6); self.light.layers.enableAll();
+                self.camera.add(self.light); self.light.position.set(0.3, 0.6, 1);
+                self.light.target.position.set(0, 0, -1); self.camera.add(self.light.target);
+            }
             scene.add(self.camera);
             self.gModel = new T.Group(); self.gFocus = new T.Group(); self.gZones = new T.Group(); self.gVols = new T.Group(); self.gSec = new T.Group(); self.gMeasure = new T.Group();
             self.gCaps = new T.Group(); self.gPmi = new T.Group(); self.gNotes = new T.Group(); self.gCompare = new T.Group(); self.gClash = new T.Group();
@@ -588,6 +598,7 @@
                 if (self.mode !== 'orbit' && self._moveKeys(dt)) self.dirty = true;
                 if (self.scene3 && self.scene3.update(self.camera, self.$.canvas.clientHeight || 1)) self.dirty = true;
                 if (self.continuous) self.dirty = true;
+                if (self.look && self.look._settle && performance.now() - (self._interacting || 0) > 220) { self.look._settle = false; self.dirty = true; }
                 if (self.dirty || self._capsPending) {
                     self.dirty = false;
                     var t0 = performance.now();
@@ -614,6 +625,9 @@
     // still (they cost two passes of the model per plane); while the camera moves they wait.
     P._render = function (now) {
         var r = this.renderer, cam = this.camera;
+        now = now || performance.now();
+        var shade = this.look ? this.look.begin(now, cam) : null;   // cad_look.js: the target the shading pass reads, or straight to the screen
+        r.setRenderTarget(shade);
         r.clear(true, true, true);
         cam.layers.set(0);
         r.render(this.scene, cam);
@@ -624,6 +638,7 @@
             if (this._interacting && (now || performance.now()) - this._interacting < 200) this._capsPending = true;
             else this._renderCaps(planes);
         }
+        if (shade) { this.look.end(cam); r.setRenderTarget(null); }
         this._renderCube();
         this._updateLabels();
         this.frames = (this.frames || 0) + 1;
@@ -704,6 +719,13 @@
         // 4 Nov 2026: a demo project's model whose STEP ships with the app (window.SLCadBundled, hl1_showcase.js) is read
         // from there, with no file to pick; the fingerprint is checked as for any re-opened file
         var B = root.SLCadBundled && entry && entry.sha256 ? root.SLCadBundled[entry.sha256] : null;
+        // 23 Dec 2026: a bundled model brings its drawn shapes (cad_bundle.js): on screen in seconds, the STEP file only for exact measurement
+        if (B && typeof B.ready === 'function' && !this._bundledTried) {
+            this._bundledTried = true;
+            this._overlay('<div class="scv-card"><b>Loading the 3D model of ' + esc(B.label || entry.fileName) + '...</b></div>');
+            B.ready().then(function (payload) { self._bundledTried = false; if (self.disposed || self.entry !== entry) return false; return self.showModel(entry, payload); }).catch(function (e) { try { console.warn('bundled model', e); } catch (_) {} self._askReopen(entry); });
+            return;
+        }
         if (B && typeof B.text === 'function' && !this._bundledTried) {
             this._bundledTried = true;
             this._overlay('<div class="scv-card"><b>Loading the 3D model of ' + esc(B.label || entry.fileName) + '...</b><div class="scv-prog" style="display:block"><div></div></div><div data-reopen-msg style="margin-top:8px"></div></div>');
@@ -773,7 +795,7 @@
             self._detailK = ms > 12 ? Math.max(1, Math.floor(k / 2)) : ms < 4 ? Math.min(1024, k * 2) : k;
             self.detailApplied = (self.detailApplied || 0) + part.length;
             var now = performance.now();
-            if (!q.length || !(now - (self._detailDrawn || 0) < 250)) { self.scene3.flushChunks(); self.dirty = true; self._detailDrawn = now; }
+            if (!q.length || !(now - (self._detailDrawn || 0) < 250)) { self.scene3.flushChunks(); if (self.look) { self.look.refreshGlass(); self.look.shadowsLater(); } self.dirty = true; self._detailDrawn = now; }
             if (q.length) self._detailT = setTimeout(drain, 0);
         }, 250);
     };
@@ -831,10 +853,12 @@
             }
             TR('viewer: parts indexed');
             self._sizeScene();
-            self.setView('iso');
+            self.setView('iso'); self._firstFit = true;
             var N = self.order.length;
             self._overlay('<div class="scv-card">Building ' + N + ' parts...<div class="scv-prog"><div></div></div></div>');
-            var sc = self.scene3 = new R.Scene(T, {});
+            // the coarse copies are for models past the triangle budget: a model that fits it is drawn with its own shapes down to a few pixels
+            var tot = 0, cap = (self.gpu && self.gpu.triBudget) || 12e6; (geom.protos || []).forEach(function (p) { tot += p && p.index ? p.index.length / 3 : 0; });
+            var sc = self.scene3 = new R.Scene(T, Object.assign(tot < cap && self.order.length < 20000 ? { lodPx: 3 } : {}, self.look ? self.look.materials() : {}));
             if (self.gpu && self.gpu.triBudget) sc.setTriangleBudget(self.gpu.triBudget);
             sc.clipOk = function (p) { return self._clipOk(p); };
             self.gModel.add(sc.group);
@@ -852,6 +876,8 @@
                 self._overlay(null);
                 sc.chunks.forEach(function (c) { c.mesh.layers.enable(1); });
                 if (self.opts.occlusion !== false) sc.setupOcclusion(self.renderer);
+                if (self._firstFit) { self._firstFit = false; if (!self._interacting) self.setView('iso'); }
+                if (self.look) { var _at = self.attrs || {}; self.look.modelShown(sc, function (pid) { return self.metaBy[pid]; }, function (pid) { var a = _at[pid]; return a && (a.material || (a.materials && a.materials[0])) || ''; }); }
                 self._applyClipping();
                 // the parts tree: built when first needed (its tab, a search, a selection), so a
                 // very large model is on screen first
@@ -894,7 +920,7 @@
     };
     P._emitLoaded = function () { var cb = this.opts.onLoaded; if (typeof cb === 'function') { try { cb(this.entry); } catch (_) {} } };
     P._clearModel = function () {
-        var self = this; this._packedParts = null;
+        var self = this; this._packedParts = null; if (this.look) this.look.clear();
         if (this.scene3) { this.scene3.dispose(); this.scene3 = null; }
         [this.gModel, this.gFocus, this.gZones, this.gVols, this.gMeasure, this.gPmi, this.gNotes, this.gCompare, this.gClash].forEach(function (g) {
             if (!g) return;
@@ -922,13 +948,27 @@
     P.setView = function (name) {
         if (!this.camera || !this._modelBox) return;
         var box = this._visibleBox() || this._modelBox;
-        var v = standardView(name, box, this.camera.fov, this.camera.aspect);
+        var v = standardView(name, box, this.camera.fov, this.camera.aspect), near = this._fitParts(v.target, v.position);
+        if (near) v.position = near;
         this.camera.up.set(0, 0, 1);
         this.camera.position.set(v.position[0], v.position[1], v.position[2]);
         this.target.set(v.target[0], v.target[1], v.target[2]);
         this.camera.lookAt(this.target);
         if (this.mode !== 'orbit') this._setMode('orbit');
         this.dirty = true;
+    };
+    // An aircraft fills little of its own box: the distance that just holds every shown part's own box, looking the same way.
+    P._fitParts = function (c, eye) {
+        var sc = this.scene3, L = sc && sc.list; if (!L || !L.length || L.length > 30000) return null;
+        var dir = [eye[0] - c[0], eye[1] - c[1], eye[2] - c[2]], far = Math.hypot(dir[0], dir[1], dir[2]); if (!(far > 0)) return null; dir = dir.map(function (x) { return x / far; });
+        var up = Math.abs(dir[2]) > 0.999 ? [1, 0, 0] : [0, 0, 1], r = [up[1] * dir[2] - up[2] * dir[1], up[2] * dir[0] - up[0] * dir[2], up[0] * dir[1] - up[1] * dir[0]], rl = Math.hypot(r[0], r[1], r[2]); r = r.map(function (x) { return x / rl; });
+        var u = [dir[1] * r[2] - dir[2] * r[1], dir[2] * r[0] - dir[0] * r[2], dir[0] * r[1] - dir[1] * r[0]], tv = Math.tan(this.camera.fov * Math.PI / 360), th = tv * (this.camera.aspect || 1), d = 0;
+        for (var i = 0; i < L.length; i++) {
+            if (!L[i].userVisible || L[i].layerHidden && !(this.look && this.look.isGlass(L[i].pid))) continue;
+            var b = sc._bboxOf(L[i]), o = sc.offsetOf(L[i].pid);
+            for (var k = 0; k < 8; k++) { var x = (k & 1 ? b.max[0] : b.min[0]) + o[0] - c[0], y = (k & 2 ? b.max[1] : b.min[1]) + o[1] - c[1], z = (k & 4 ? b.max[2] : b.min[2]) + o[2] - c[2], q = x * dir[0] + y * dir[1] + z * dir[2]; d = Math.max(d, q + Math.abs(x * r[0] + y * r[1] + z * r[2]) / th, q + Math.abs(x * u[0] + y * u[1] + z * u[2]) / tv); }
+        }
+        d *= 1.06; return d > 0 && d < far ? [c[0] + dir[0] * d, c[1] + dir[1] * d, c[2] + dir[2] * d] : null;
     };
     P._visibleBox = function () {
         var self = this, sc = this.scene3;
@@ -1214,6 +1254,7 @@
             var changed = []; prev.forEach(function (p) { if (!self.sel.has(p)) changed.push(p); }); this.sel.forEach(function (p) { if (!prev.has(p)) changed.push(p); });
             this._paint(changed);
             if (this.xray) this.scene3.setGhost(true, Array.from(this.sel));
+            if (this.look) { if (this.sel.size && !this.xray && this.look.reveal(Array.from(this.sel))) this._hint('Skin made see-through to show the part inside. Show: Outside puts it back.'); else if (this.look.mode !== 'outside') this.look.refreshGlass(); }
         }
         this._renderPane();
         var parts = Array.from(this.sel).map(function (p) { return self.metaBy[p]; });
@@ -1226,7 +1267,7 @@
     };
     P.onSelect = function (cb) { var self = this; if (typeof cb !== 'function') return function () {}; this.listeners.push(cb); return function () { self.listeners = self.listeners.filter(function (x) { return x !== cb; }); }; };
     P.isVisible = function (pid) { return !!(this.scene3 && this.scene3.isVisible(pid)); };
-    P.setVisible = function (pids, on) { if (this.scene3) this.scene3.setVisible(pids, on); if (this.xray) this._buildFocus(); this.dirty = true; this._renderPane(); };
+    P.setVisible = function (pids, on) { if (this.scene3) this.scene3.setVisible(pids, on); if (this.xray) this._buildFocus(); if (this.look) { this.look.refreshGlass(); this.look.shadowsLater(); } this.dirty = true; this._renderPane(); };
     P.hideSelected = function () { this.setVisible(Array.from(this.sel), false); };
     P.showAll = function () { this.setVisible(this.order, true); };
     P.isolate = function () {
@@ -1240,7 +1281,7 @@
     // Ghost: every part see-through except the selection, which is drawn solid on top.
     P.setXray = function (on) {
         this.xray = !!on;
-        if (this.scene3) { this.scene3.setGhost(this.xray, Array.from(this.sel)); this._buildFocus(); }
+        if (this.scene3) { this.scene3.setGhost(this.xray, Array.from(this.sel)); this._buildFocus(); if (this.look) { this.look.refreshGlass(); this.look.shadowsLater(); } }
         this._syncButtons(); this.dirty = true;
     };
     P._buildFocus = function () {
@@ -1272,6 +1313,7 @@
         this.scene3.setOffsets(this.explode > 0 ? R.explodeOffsets(this.order.map(function (p) { return this.metaBy[p]; }, this), this.explode * 1.5, c) : null);
         if (this.$.explode && +this.$.explode.value !== Math.round(this.explode * 100)) this.$.explode.value = Math.round(this.explode * 100);
         if (this.xray) this._buildFocus();
+        if (this.look) { this.look.refreshGlass(); this.look.shadowsLater(); }
         if (this.explode > 0 && this.measure !== 'off') this.setMeasure('off');
         this._refreshOverlayPositions();
         this.dirty = true;
@@ -1338,6 +1380,7 @@
         var planes = this._clipPlanes = this._threePlanes();
         var list = planes.length ? planes : null;
         if (this.scene3) { this.scene3.material.clippingPlanes = list; this.scene3.material.needsUpdate = true; this.scene3.ghostMaterial.clippingPlanes = list; this.scene3.ghostMaterial.needsUpdate = true; }
+        if (this.look) this.look.clip(list);
         this.focusMat.clippingPlanes = list; this.focusMat.needsUpdate = true;
         if (this._compareMat) { this._compareMat.clippingPlanes = list; this._compareMat.needsUpdate = true; }
         this._stencil = null;
@@ -1768,8 +1811,10 @@
         });
         this.dirty = true;
     };
-    P.setZonesOn = function (on) { this.zonesOn = !!on; if (this.gZones) { this.gZones.visible = this.zonesOn; this._buildZones(); } this._syncButtons(); this.dirty = true; };
-    P.setVolumesOn = function (on) { this.volumesOn = !!on; if (this.gVols) this.gVols.visible = this.volumesOn; this._syncButtons(); this.dirty = true; };
+    // zones and risks lie inside the aircraft: turning them on makes an opaque skin see-through
+    P._seeInside = function () { if (this.look && this.look.sc && this.look.mode === 'outside' && this.look.can && this.look.can.glass && !this.xray) this.look.setMode('glass'); };
+    P.setZonesOn = function (on) { this.zonesOn = !!on; if (on) this._seeInside(); if (this.gZones) { this.gZones.visible = this.zonesOn; this._buildZones(); } this._syncButtons(); this.dirty = true; };
+    P.setVolumesOn = function (on) { this.volumesOn = !!on; if (on) this._seeInside(); if (this.gVols) this.gVols.visible = this.volumesOn; this._syncButtons(); this.dirty = true; };
     P.refreshOverlays = function () { if (this.T && this.order.length) { this._buildZones(); this._buildVolumes(); if (this._refreshNotes) this._refreshNotes(); } this._renderPane(); };
     P.highlightZone = function (zoneId) {
         var z = this._zones().find(function (x) { return x && x.id === zoneId; });
@@ -1799,7 +1844,7 @@
         // every region view starts clean: no ghost, nothing hidden or isolated from another view (the user's own state comes back on leaving)
         if ((list || []).length && this.scene3) { if (this.xray) this.setXray(false); this.showAll(); }
         else if (!(list || []).length && this._rotorSaved) { var rs = this._rotorSaved; this._rotorSaved = null; if (rs.hidden.length) this.setVisible(rs.hidden, false); if (rs.xray) this.setXray(true); }
-        if ((list || []).length) { this.setVolumesOn(false); this.setZonesOn(false); if (this.gPaths) this.gPaths.visible = false; }   // other risk labels and the path lines stay out of the rotor view
+        if ((list || []).length) { this._seeInside(); this.setVolumesOn(false); this.setZonesOn(false); if (this.gPaths) this.gPaths.visible = false; }   // other risk labels and the path lines stay out of the rotor view
         var self = this, mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
         var order = (list || []).slice().sort(function (a, b) { return (b.spec ? b.spec.halfAngleDeg : 0) - (a.spec ? a.spec.halfAngleDeg : 0); });   // widest first, narrowest drawn on top
         order.forEach(function (v, n) {
@@ -2090,6 +2135,9 @@
     // ---------------------------------------------------------------- toolbar
     P._act = function (a) {
         switch (a) {
+            case 'look-outside': case 'look-glass': case 'look-structure': case 'look-systems': if (this.look) this.look.setMode(a.slice(5)); break;
+            case 'look-edges': if (this.look) { this.look.setEdges(!this.look.edges); this._syncButtons(); } break;
+            case 'look-shadows': if (this.look) { this.look.setShadows(!this.look.shadows); this._syncButtons(); } break;
             case 'fit': this.fitAll(); break;
             case 'sm-connect': if (this.spaceMouse) this.spaceMouse.connect(); break;
             case 'mode-orbit': this._setMode('orbit'); break;
@@ -2169,6 +2217,12 @@
             M.section.btn.textContent = axes.length ? 'Section: ' + axes.join(', ') : 'Section';
             M.measure.btn.textContent = this.measure && this.measure !== 'off' ? 'Measure: ' + ({ point: 'point', edge: 'edge', radius: 'radius', angle: 'angle', part: 'clearance' }[this.measure] || this.measure) : 'Measure';
             M.display.btn.textContent = this.xray ? 'Display: ghost' : 'Display';
+            if (M.look && this.look) {
+                var LK = this.look, can = LK.can || { outside: true };
+                M.look.btn.textContent = 'Show: ' + root.SLCadLook.MODES[LK.mode].label;
+                Object.keys($.look).forEach(function (k) { $.look[k].disabled = !can[k]; $.look[k].setAttribute('aria-pressed', String(LK.mode === k)); });
+                $.lookEdges.setAttribute('aria-pressed', String(LK.edges)); $.lookShadows.setAttribute('aria-pressed', String(LK.shadows));
+            }
         }
         $.orbit.setAttribute('aria-pressed', String(this.mode === 'orbit'));
         $.fly.setAttribute('aria-pressed', String(this.mode === 'fly'));
@@ -2210,6 +2264,7 @@
         if (this.fullscreen) { try { document.documentElement.style.overflow = ''; } catch (_) {} }
         this._clearModel();
         if (this.gSec) while (this.gSec.children.length) this._disposeObj(this.gSec.children.pop());
+        if (this.look) { try { this.look.dispose(); } catch (_) {} }
         if (this.renderer) { try { this.renderer.dispose(); this.renderer.forceContextLoss(); } catch (_) {} }
         if (this.root && this.root.parentNode) this.root.parentNode.removeChild(this.root);
         if (_last === this) _last = null;

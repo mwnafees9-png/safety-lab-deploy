@@ -21,16 +21,13 @@
  * It is already how the CoFFE columns are built, so it shows up as the events of layer 3, never as a layer under them.
  *
  * WHAT IS BUILT FROM WHAT (the tool never guesses at a missing part):
- *   CoFFE sent                the gate above from the CoFFE's own result and budgets
- *   MAC sent, no CoFFE        the MAC's breaking combinations are layer 2; no budgets (the tree's even split)
+ *   CoFFE sent                the gate above from the CoFFE's own result
+ *   MAC sent, no CoFFE        the MAC's breaking combinations are layer 2
  *   neither                   nothing here: the PASA asks, per traced system line, "on its own, or only together with
  *                             others?" (pasa_autopilot.js) and places it
- * BUDGETS. Each event carries the budget the engineer gave it in the CoFFE (apxBudget, a probability per flight, the unit a
- * node's probability has in the tree). The allocation holds it like any other constraint (slApxCap in fta_quant_modules.js):
- * verbatim, its free siblings taking the rest, and never looser than a stricter share from another tree (a shared node keeps
- * its strictest budget, slSharedStrictestPass). Budgets tighter than the gate needs leave spare, flagged as everywhere else;
- * budgets that add up to more than the objective leave the gate over-committed, which the CoFFE's own check also says. A
- * resource failure under an event has no budget of its own: it shares the event's. The MAC alone gives no budgets.
+ * BUDGETS (17 Dec 2026, Waqas: "the budgets come from the fault trees period"). No layer built here carries a budget. The
+ * tree's own split gives every event its budget, and only a stricter share of the same node in another tree holds it lower
+ * (slSharedStrictestPass). apxBudget left on nodes built before this is ignored (slApxCap) and dropped when a tree is rebuilt.
  * ONLY EMPTY TREES. A tree is filled only when it has nothing built under its top (SLFcTrees.built is false). Once filled it
  * is ours (page.apxTree): a later change to what was sent rebuilds the generated layers; anything an engineer added under a
  * generated gate is put back under the gate with the same key, or under the top, flagged, when that gate is gone.
@@ -48,7 +45,7 @@
  * ==========================================================================*/
 (function (root) {
     'use strict';
-    var VERSION = '1.0';
+    var VERSION = '1.1';   // 1.1 17 Dec 2026: no CoFFE budgets on generated events (the fault tree's split decides them)
     function S(v) { return String(v == null ? '' : v); }
     function T(s) { return S(s).replace(/\s*\u2014\s*/g, ', ').replace(/\s+/g, ' ').trim(); }
     function g(name) { try { if (root.SLEnv && root.SLEnv.get) { var v = root.SLEnv.get(name); if (v !== undefined) return v; } } catch (_) {} try { return root[name]; } catch (_) { return undefined; } }
@@ -87,11 +84,11 @@
         if (changed(Cm, fc) || (!sent(Cm, fc) && changed(Mm, fc))) return { kind: 'hold' };
         if (Cm && sent(Cm, fc)) {
             var sol = safe(function () { return Cm.solved(fc); }, null);
-            if (sol && !sol.error && sol.done) return { kind: 'coffe', sol: sol, gate: safe(function () { return Cm.gate(fc, sol); }, null), budgets: ((Cm.peek(fc.key) || {}).budgets) || {} };
+            if (sol && !sol.error && sol.done) return { kind: 'coffe', sol: sol, gate: safe(function () { return Cm.gate(fc, sol); }, null) };
         }
         if (Mm && sent(Mm, fc) && Xe) {
             var ms = safe(function () { return Mm.solved(fc); }, null);
-            if (ms && !ms.error && ms.done) { var br = safe(function () { return Mm.breaking(ms); }, []) || []; return { kind: 'mac', sol: ms, gate: br.length ? safe(function () { return Xe.gate(br, ms.cols); }, null) : null, budgets: {} }; }
+            if (ms && !ms.error && ms.done) { var br = safe(function () { return Mm.breaking(ms); }, []) || []; return { kind: 'mac', sol: ms, gate: br.length ? safe(function () { return Xe.gate(br, ms.cols); }, null) : null }; }
         }
         return null;
     }
@@ -109,8 +106,6 @@
         var res = safe(function () { return Cm.resEvents(fc, d, isM ? 'M' : e.st); }, []) || [];
         var node = !res.length ? own : { t: 'gate', gateType: 'OR', name: (ff ? ff + ' ' : '') + words, k: 'ev:' + fc.key + '|' + k,
             children: [own].concat(res.map(function (r) { return { t: 'res', name: T(r.code), k: r.shared ? 'res:' + r.id + '|' + r.mode : 'res:' + r.id + '|' + r.mode + '|' + (d.colId || d.id) }; })) };
-        var b = Number(src.budgets[e.col + '|' + e.st]);
-        node.v = b > 0 && b <= 1 ? b : null;
         return node;
     }
     function evKey(e) { return e.col + '|' + e.st; }
@@ -208,7 +203,6 @@
         }
         n.apxGen = { fc: S(fcKey), k: sp.k, src: kind, mk: n._mk };
         delete n._mk;
-        if (sp.v > 0 && sp.v <= 1) n.apxBudget = sp.v;
         return n;
     }
     function isGen(n) { return !!(n && n.apxGen && n.apxGen.k && n.apxGen.k !== 'top'); }

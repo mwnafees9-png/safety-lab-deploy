@@ -732,7 +732,11 @@
                 const kids = n.children || []; if (!kids.length) return;
                 const ps = kids.map(pOf), and = n.gateType === 'AND';
                 const parts = ps.map(v => and ? -Math.log(Math.max(v, 1e-300)) : v), sum = parts.reduce((a, b) => a + b, 0);
-                if (sum > 0 && kids.length > 1) kids.forEach((c, i) => { c.weight = Math.round(parts[i] / sum * 1e6) / 1e4; });
+                // 19 Dec 2026: six significant figures, not four decimal places of a percent. The fixed rounding made a branch far
+                // smaller than its siblings (three control computers under an AND beside a whole actuator set) a weight of
+                // exactly 0, which told the engine to give that branch nothing while its computers were held at another tree's
+                // budget: five gates showed over-committed for a rounding, not a design, reason.
+                if (sum > 0 && kids.length > 1) kids.forEach((c, i) => { c.weight = Number((parts[i] / sum * 100).toPrecision(6)); });
                 kids.forEach(walk);
             };
             allocPages.forEach(p => walk(p.root));

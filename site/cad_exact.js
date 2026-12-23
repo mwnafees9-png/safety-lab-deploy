@@ -19,7 +19,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '1.0';
+    var VERSION = '1.1';
     var S = { worker: null, cadId: null, sha: null, status: 'none', phase: null, frac: null, error: null, pids: null, seq: 0, wait: {}, listeners: [] };
     function _emit() { var st = state(); S.listeners.slice().forEach(function (cb) { try { cb(st); } catch (_) {} }); }
     function state() { return { status: S.status, cadId: S.cadId, phase: S.phase, frac: S.frac, error: S.error, parts: S.pids ? S.pids.length : 0 }; }
@@ -67,6 +67,10 @@
         _set('loading', { phase: 'file', frac: null, error: null });
         var src = opts.file ? Promise.resolve(opts.file) : (I && I.stepGet ? I.stepGet(entry.sha256).catch(function () { return null; }) : Promise.resolve(null));
         S._openP = src.then(function (blob) {
+            // 23 Dec 2026: a demo aircraft's STEP file ships with the app (cad_bundle.js); fetched once, then kept like any other
+            var B = !blob && root.SLCadBundle ? root.SLCadBundle.of(entry) : null;
+            return B && B.file ? B.file().then(function (f) { return Promise.resolve(I.stepPut(entry.sha256, f)).catch(function () {}).then(function () { return f; }); }) : blob;
+        }).then(function (blob) {
             if (!blob) { var e = new Error('The STEP file for ' + entry.fileName + ' is not kept on this computer. Open it to measure on the exact geometry.'); e.code = 'need-file'; throw e; }
             return blob.arrayBuffer ? blob.arrayBuffer() : blob;
         }).then(function (buf) {

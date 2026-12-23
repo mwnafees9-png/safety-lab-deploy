@@ -3,14 +3,15 @@
  * show every source, check their SUM (each is a different route, so the bigger one alone would leave the other out), name
  * the driver, and compare the sources where they share assembly groups; "ok lets get it done".
  *   1  claimed by two tables and no table of its own: its CoFFE points to both, and shows both sources
- *   2  the figure is the sum of the sources per flight (by hand), turned into a rate per flight hour; the driver is the larger
+ *   2  (17 Dec 2026, apx_coffe 2.1: no budgets in the CoFFE) no figure, no sum and no driver: each source is a route, and its
+ *      fault tree takes every one of them
  *   3  where the sources share assembly groups, the cases with one or two failures and everything else working are compared;
  *      every case answered two ways is listed (checked against the two rules by hand)
  *   4  its own table is never shelved: it can start one, and a failure condition with its own table keeps it live, with the
  *      other sources shown on every step; its own table is a third source in the sum
- *   5  the PASA shows each source, the sum against the objective, the driver and the disagreements
+ *   5  the PASA shows each source and the disagreements, and no sum
  *   6  no page errors
- * Mutations (SL_SRC_MUTATE): maxonly (the larger source instead of the sum), nodis (no comparison), shelve (its own table
+ * Mutations (SL_SRC_MUTATE): nodis (no comparison), shelve (its own table
  * shelved when another claims it).
  */
 const fs = require('fs'), path = require('path'), http = require('http');
@@ -20,14 +21,13 @@ const SITE = path.join(__dirname, '..', 'site'), MUT = process.env.SL_SRC_MUTATE
 function mutate(file, body) {
     if (!MUT || file !== 'apx_coffe.js') return body;
     const rep = (a, b) => { if (body.indexOf(a) < 0) throw new Error('mutation site missing: ' + a.slice(0, 80)); body = body.split(a).join(b); };
-    if (MUT === 'maxonly') rep("var p = Math.min(1, withGate.reduce(function (a, x) { return a + x.mc.p; }, 0))", "var p = Math.min(1, withGate.reduce(function (a, x) { return Math.max(a, x.mc.p); }, 0))");
     if (MUT === 'nodis') rep("var src = sourcesFor(fc2, onlySent), out = [];\n        for (var a = 0;", "var src = [], out = [];\n        for (var a = 0;");
     if (MUT === 'shelve') rep("function ownStarted(fc) { var r = peek(fc.key); return !!(", "function ownStarted(fc) { var r = peek(fc.key); return false && !!(");
     return body;
 }
 (async () => {
     const cof = fs.readFileSync(path.join(SITE, 'apx_coffe.js'), 'utf8');
-    check('0 the files: the sources, the sum and the comparison are there; no em dash in the new text', /function sourcesFor\(/.test(cof) && /function combined\(/.test(cof) && /function disagreements2\(/.test(cof) && !/23 Nov 2026[^\n]*—/.test(cof));
+    check('0 the files: the sources and the comparison are there, the sum is gone; no em dash in the new text', /function sourcesFor\(/.test(cof) && !/function combined\(/.test(cof) && /function disagreements2\(/.test(cof) && !/23 Nov 2026[^\n]*—/.test(cof));
     let pw; try { pw = require('playwright'); } catch (_) { console.log('  SKIP  browser checks'); return done(); }
     const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm' };
     const srv = http.createServer((q, r) => {
@@ -67,17 +67,16 @@ function mutate(file, body) {
                 C.act.setOutcome(fc(), 1, 'Nothing happens'); C.act.addOutcome(fc()); C.act.setOutcome(fc(), 1, name);
                 let n = 0; for (;;) { const s = C.model.solved(fc()), nq = C.model.next(s); if (!nq) break; if (nq.phase === 1) C.act.answer(fc(), 1, nq.c, rule(mapOf(f, nq.c)) === 2); else C.act.answer(fc(), 2, nq.c, rule(mapOf(f, nq.c))); if (++n > 900) break; }
                 C.act.setOutDef(fc(), 0, 'the worst outcome'); C.act.setOutDef(fc(), 1, 'the middle outcome'); C.act.setOutFc(fc(), 1, fX.key);
-                const s = C.model.solved(fc()); s.ds.forEach(d => d.states.filter(x => x !== 'O').forEach(st => C.act.setBudget(fc(), d.id + '|' + st, st === 'F' ? '2E-06' : '1E-03')));
                 return C.model.solved(fc()).done;
             };
             o.done = [build(f7, r7, 'Middle outcome'), build(fB, rB, 'Middle outcome')];
             o.keys = { g0: K[0], f7: f7.key, fB: fB.key, fX: fX.key, idX: fX.fcId, idB: fB.fcId, sevX: fX.sev };
             // what FC-X's CoFFE shows with no table of its own
-            A._ui.fc = fX.key; A.setAp('cof'); A._ui.step = 3; A.kit.draw(); await new Promise(r => setTimeout(r, 200));
+            A._ui.fc = fX.key; A.setAp('cof'); A._ui.step = 2; A.kit.draw(); await new Promise(r => setTimeout(r, 200));
             const h = document.querySelector('#interdep-host');
             o.page = { txt: h.innerText, btns: Array.from(h.querySelectorAll('[data-apx-x^="gofc|"]')).map(b => b.getAttribute('data-apx-x').split('|')[1]), own: !!h.querySelector('[data-apx-x="owntoo"]') };
-            const fx = A.model.fcOf(fX.key), cmb = C.model.combined(fx, false);
-            o.cmb = { n: cmb.n, p: cmb.p, rate: cmb.rate, hours: cmb.hours, parts: cmb.sources.map(x => x.mc && x.mc.p), labels: cmb.sources.map(x => x.label), driver: cmb.driver && cmb.driver.label, share: cmb.share, page: SLTopBasis.missionHours(SLApxMac.model.acTree(fx)).hours, ok: cmb.ok, target: cmb.target };
+            const fx = A.model.fcOf(fX.key), srcs = C.model.sourcesFor(fx, false);
+            o.cmb = { n: srcs.length, labels: srcs.map(x => x.label), gates: srcs.map(x => !!x.g), numbers: srcs.some(x => 'mc' in x), noSum: C.model.combined === undefined };
             // the comparison, by hand from the two rules: singles and pairs over the four shared groups, everything else working
             const dsB = C.model.solved(A.model.fcOf(fB.key)).ds, want = [];
             const sh = ds7.filter(d => dsB.some(e => e.id === d.id)), stOf = d => d.states.filter(x => x !== 'O' && dsB.find(e => e.id === d.id).states.indexOf(x) !== -1);
@@ -90,10 +89,7 @@ function mutate(file, body) {
         const k = R.keys;
         check('1 claimed by two tables with no table of its own: its CoFFE points to both and offers a table of its own', R.done.every(Boolean) && R.page.btns.sort().join() === [k.f7, k.fB].sort().join() && R.page.own && /Those tables cover it/.test(R.page.txt), R.page.btns);
         check('1 ...and shows both sources', R.cmb.n === 2 && R.cmb.labels.every(l => /^the outcome "Middle outcome" of the CoFFE table for /.test(l)) && /The CoFFE sources of /.test(R.page.txt), R.cmb.labels);
-        const sum = R.cmb.parts[0] + R.cmb.parts[1], rate = -Math.log1p(-sum) / R.cmb.page;
-        check('2 the figure is the sum of the two sources per flight', R.cmb.parts.every(p => p > 0) && Math.abs(R.cmb.p - sum) / sum < 1e-12, R.cmb);
-        check('2 turned into a rate per flight hour over its own flight time: -ln(1 - P) / t', Math.abs(R.cmb.rate - rate) / rate < 1e-12 && R.cmb.hours === R.cmb.page, [R.cmb.rate, rate]);
-        check('2 the driver is the larger source, with its share', R.cmb.driver === R.cmb.labels[R.cmb.parts[0] >= R.cmb.parts[1] ? 0 : 1] && Math.abs(R.cmb.share - Math.max.apply(null, R.cmb.parts) / sum) < 1e-12 && /The driver is /.test(R.page.txt), R.cmb);
+        check('2 no figure, no sum and no driver: each source is a route with its gate, and its fault tree takes every one', R.cmb.noSum && !R.cmb.numbers && R.cmb.gates.every(Boolean) && /its fault tree takes every one of them/.test(R.page.txt) && !/added together|The driver is|per flight/.test(R.page.txt), { cmb: R.cmb, takes: /its fault tree takes every one of them/.test(R.page.txt), bad: (R.page.txt.match(/.{60}(added together|The driver is|per flight).{60}/) || [])[0] });
         check('3 every case answered two ways is found, as worked out by hand from the two rules (' + R.want + ')', R.want > 0 && R.dis.length === R.want && R.disShown, { want: R.want, got: R.dis });
         // ---- 4: a table of its own as well
         const O = await pg.evaluate(async (k) => {
@@ -103,10 +99,10 @@ function mutate(file, body) {
             C.act.setOutcome(fx(), 1, 'No overrun');
             const ids = C.model.solved(fx()).ds.map(d => d.id), rX = c => (c[ids.indexOf(k.g0)] === 'F') ? 1 : 0;   // its own: the first totally lost causes it
             let n = 0; for (;;) { const s = C.model.solved(fx()), nq = C.model.next(s); if (!nq) break; C.act.answer(fx(), 1, nq.c, rX(nq.c) === 1); if (++n > 900) break; }
-            C.act.setOutDef(fx(), 0, 'its own definition'); const s = C.model.solved(fx()); s.ds.forEach(d => d.states.filter(x => x !== 'O').forEach(st => C.act.setBudget(fx(), d.id + '|' + st, '3E-06')));
-            A._ui.step = 3; A.kit.draw(); const h = document.querySelector('#interdep-host');
+            C.act.setOutDef(fx(), 0, 'its own definition');
+            A._ui.step = 2; A.kit.draw(); const h = document.querySelector('#interdep-host');
             o.banner = /This failure condition has more than one CoFFE source/.test(h.innerText); o.live = !!h.querySelector('[data-apx-x^="a1|"], [data-apx-x="undo"]');
-            const cmb = C.model.combined(fx(), false); o.n = cmb.n; o.own = cmb.sources.filter(x => x.own).length; o.p = cmb.p; o.parts = cmb.sources.map(x => x.mc && x.mc.p);
+            const srcs = C.model.sourcesFor(fx(), false); o.n = srcs.length; o.own = srcs.filter(x => x.own).length;
             // send the three CoFFEs, then the PASA of FC-X
             [k.f7, k.fB, k.fX].forEach(key => { const r = C.act.send(A.model.fcOf(key), 'Test Engineer'); o['sent' + key] = r.ok ? 'ok' : r.why; });
             const g = (SLFcTrees.groups('ac') || []).find(x => x && x.gov && String(x.gov.internalId) === String(k.fX)), px = SLApxBridge.pasa(g);
@@ -114,10 +110,9 @@ function mutate(file, body) {
             return o;
         }, k);
         check('4 it can start a table of its own; the page then keeps its own table live and shows the other sources on every step', O.started && O.banner && O.live, O);
-        const sum3 = O.parts.reduce((a, b) => a + b, 0);
-        check('4 its own table is a third source in the sum', O.n === 3 && O.own === 1 && Math.abs(O.p - sum3) / sum3 < 1e-12, O);
+        check('4 its own table is a third source', O.n === 3 && O.own === 1, O);
         check('5 all three send', ['sent' + k.f7, 'sent' + k.fB, 'sent' + k.fX].every(x => O[x] === 'ok'), O);
-        check('5 the PASA for it: each source, the sum against the objective, the driver, and the disagreements', O.pasa.indexOf('The CoFFE sources of ' + k.idX) !== -1 && /has 3 CoFFE sources, added together: /.test(O.pasa) && /never lower than the true one/.test(O.pasa) && /The driver is /.test(O.pasa) && /Finding: the CoFFE sources of .* disagree on \d+ case/.test(O.pasa) && O.pasa.indexOf('is the outcome \\"Middle outcome\\" of the CoFFE table for FC-07') !== -1 && O.pasa.indexOf('is the outcome \\"Middle outcome\\" of the CoFFE table for ' + k.idB) !== -1, O.pasa.slice(0, 600));
+        check('5 the PASA for it: each source and the disagreements, no sum', O.pasa.indexOf('The CoFFE sources of ' + k.idX) !== -1 && /has 3 CoFFE sources\. Each is a different route to it/.test(O.pasa) && !/added together|The driver is/.test(O.pasa) && /Finding: the CoFFE sources of .* disagree on \d+ case/.test(O.pasa) && O.pasa.indexOf('is the outcome \\"Middle outcome\\" of the CoFFE table for FC-07') !== -1 && O.pasa.indexOf('is the outcome \\"Middle outcome\\" of the CoFFE table for ' + k.idB) !== -1, O.pasa.slice(0, 600));
         check('6 no page errors', errs.length === 0, errs.join(' | '));
         await pg.context().close();
     } catch (e) { check('browser run completed', false, e && e.stack ? e.stack : String(e)); }

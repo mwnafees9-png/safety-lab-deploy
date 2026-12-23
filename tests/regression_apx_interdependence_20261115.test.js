@@ -134,8 +134,13 @@ function mutate(file, body) {
         check('2 the abbreviations list says AC Aircraft and FC Failure Condition', /AC Aircraft/.test(vis.abbrText) && /FC Failure Condition/.test(vis.abbrText), vis.abbrText);
 
         // 16 Nov 2026 (Waqas, on the New function row: "these need to be lined up"): a label, its field and its button sit on one line
-        const lined = await pg.evaluate(() => { document.querySelectorAll('#interdep-host details').forEach(d => { d.open = true; }); return Array.from(document.querySelectorAll('#interdep-host .apx-add')).map(row => { const mid = Array.from(row.children).map(c => { const b = c.getBoundingClientRect(); return (b.top + b.bottom) / 2; }); return Math.max.apply(null, mid) - Math.min.apply(null, mid); }); });
-        check('4 in every "New function" and "New system" row the label, the field and the button are lined up', lined.length >= 2 && lined.every(d => d <= 1), JSON.stringify(lined.slice(0, 12)));
+        // 16 Dec 2026: the row became a picker (a system list, then a function list, "Add a new ..." last in each). Lined up now
+        // means: in the picker every list, field and button starts on the same left edge, and the lists and fields are one width.
+        await pg.selectOption('[data-apx-pick$="|sys"]', await pg.evaluate(() => String(systemsData[0].id))); await tick(300);
+        await pg.selectOption('[data-apx-pick$="|fn"]', '__new'); await tick(300);
+        const lined = await pg.evaluate(() => { const box = document.querySelector('#interdep-host [data-apx-pickbox]'), els = Array.from(box.querySelectorAll('select, input[type=text], button.apx-btn')), L = els.map(e => Math.round(e.getBoundingClientRect().left)), W = Array.from(box.querySelectorAll('select, input[type=text]')).map(e => Math.round(e.getBoundingClientRect().width)); return { n: els.length, left: Math.max.apply(null, L) - Math.min.apply(null, L), width: Math.max.apply(null, W) - Math.min.apply(null, W) }; });
+        check('4 in the "Add a system and its function" picker the lists, the field and the button are lined up', lined.n >= 4 && lined.left <= 1 && lined.width <= 1, JSON.stringify(lined));
+        await pg.selectOption('[data-apx-pick$="|sys"]', ''); await tick(300);
         // ---- 5: locked by the project's own data ---------------------------------------------------------------------------
         const before = await pg.evaluate(() => JSON.stringify((typeof projectConfig !== 'undefined' && projectConfig && projectConfig.interdep) || null));
         const lock = await pg.evaluate((K) => {
@@ -157,8 +162,11 @@ function mutate(file, body) {
         const h0 = await heads();
         check('6 Table Q.4-1 has one column per ticked function and no other', h0.length === lock.n, h0.length + ' vs ' + lock.n);
         const F0 = lock.free[0], F0id = F0.replace(/^fn:/, '');
-        await pg.evaluate((F0) => { const b = document.querySelector('[data-apx-tick="' + F0 + '"]'); const d = b.closest('details'); if (d) d.open = true; }, F0);
-        await pg.click('[data-apx-tick="' + F0 + '"]'); await tick(400);
+        // 16 Dec 2026: a function of the project is picked from the lists (its system, then the function) and added
+        const F0sys = await pg.evaluate((F0) => window.SLApxAuto.model.allCols().find(c => c.colId === F0).sysId, F0);
+        check('6 a function that is not checked is not a row to read: it is one pick away', (await pg.$('[data-apx-tick="' + F0 + '"]')) === null);
+        await pg.selectOption('[data-apx-pick$="|sys"]', F0sys); await tick(300); await pg.selectOption('[data-apx-pick$="|fn"]', F0); await tick(300);
+        await pg.click('[data-apx-pickadd]'); await tick(400);
         const h1 = await heads();
         check('6 ticking a function adds exactly its column', h1.length === h0.length + 1 && h1.some(t => t.indexOf(F0id) !== -1), JSON.stringify(h1).slice(0, 300));
         // 17 Nov 2026 (Waqas: "linked directly to the system level analyses"): a function that does the job is traced up to the aircraft function
@@ -176,23 +184,26 @@ function mutate(file, body) {
         const sys0 = await pg.evaluate(() => String(systemsData[0].id));
         const nFn = () => pg.evaluate(() => systemsData.reduce((n, s) => n + (s.functions || []).length, 0));
         const n0 = await nFn();
-        await pg.evaluate((s) => { const d = document.querySelector('details[data-apx-sys="' + s + '"]'); if (d) d.open = true; }, sys0);
+        // 16 Dec 2026: the system is picked from the list, then "Add a new function"
+        await pg.selectOption('[data-apx-pick$="|sys"]', sys0); await tick(300); await pg.selectOption('[data-apx-pick$="|fn"]', '__new'); await tick(300);
         await pg.fill('[data-apx-newfn="' + sys0 + '"]', 'Dump lift on the ground'); await pg.click('[data-apx-addfn^="' + sys0 + '|"]'); await tick(500);
         const n1 = await nFn();
         const made = await pg.evaluate(([K, s]) => { const A = window.SLApxAuto, f = A.model.fcOf(K), sy = systemsData.find(x => String(x.id) === s), r = (sy.functions || []).find(x => x.funcName === 'Dump lift on the ground'); const ids = systemsData.reduce((a, x) => a.concat((x.functions || []).map(y => y.funcId)), []); return { id: r && r.funcId, uniq: r && ids.filter(i => i === r.funcId).length === 1, on: !!(r && A.model.picked(f).some(c => c.funcId === r.funcId)) }; }, [K, sys0]);
         check('7 a new function is created in its system with its own ID and ticked', n1 === n0 + 1 && !!made.id && made.uniq && made.on, JSON.stringify(made));
-        await pg.evaluate((s) => { const d = document.querySelector('details[data-apx-sys="' + s + '"]'); if (d) d.open = true; }, sys0);
+        // 16 Dec 2026: the system is picked from the list, then "Add a new function"
+        await pg.selectOption('[data-apx-pick$="|sys"]', sys0); await tick(300); await pg.selectOption('[data-apx-pick$="|fn"]', '__new'); await tick(300);
         await pg.fill('[data-apx-newfn="' + sys0 + '"]', 'Dump lift on the ground'); await pg.click('[data-apx-addfn^="' + sys0 + '|"]'); await tick(500);
         check('7 the same name again does not make a second function', (await nFn()) === n1);
         const s0n = await pg.evaluate(() => systemsData.length);
         // 16 Nov 2026 (Waqas: "ask them to add systems, and their functions as part of the PASA"; "ask them if the system is a resource system")
+        await pg.selectOption('[data-apx-pick$="|sys"]', '__new'); await tick(300);   // 16 Dec 2026: "Add a new system", the last choice of the list, opens the fields
         const ask = await pg.evaluate((K) => { const A = window.SLApxAuto, f = A.model.fcOf(K), h = document.querySelector('#interdep-host'), askEl = h.querySelector('.apx-ask'), firstList = h.querySelector('details.apx-fold'); return { askFirst: !!askEl && (!firstList || !!(askEl.compareDocumentPosition(firstList) & 4)), q: (h.querySelector('.apx-askq') || {}).innerText, txt: h.innerText, resCols: A.model.picked(f).filter(c => { const sy = systemsData.find(x => String(x.id) === c.sysId); return sy && sy.role === 'resource'; }).length, resSys: systemsData.filter(x => x.role === 'resource').map(x => x.name), listed: Array.from(h.querySelectorAll('details.apx-fold > summary')).map(x => x.innerText) }; }, K);
         check('7 the step asks for a system and its function first, and whether it is a resource system', ask.askFirst && /Add a system and its function/.test(ask.q) && /Is it a resource system\?/.test(ask.txt), JSON.stringify({ a: ask.askFirst, q: ask.q }));
         check('7 a resource system is never a column of Table Q.4-1, and is not offered as one', ask.resSys.length >= 1 && ask.resCols === 0 && ask.resSys.every(n => !ask.listed.some(t => t.indexOf(n) === 0)) && /Resource systems are not listed here/.test(ask.txt), JSON.stringify({ res: ask.resSys, cols: ask.resCols }));
         // the project's data saying "this function provides a resource used for the aircraft function" no longer makes it a column
         const rk = await pg.evaluate((K) => { const A = window.SLApxAuto, f = A.model.fcOf(K), c = A.model.allCols().find(x => !A.model.cellOf(f, x).on), real = window._idpDerivedFn; window._idpDerivedFn = function (fc, funcId) { return String(funcId) === c.funcId ? { kind: 'resource', why: 'provides a resource consumed for this function' } : real(fc, funcId); }; const seen = A.kit.derived(f, c), x = A.model.cellOf(f, c); window._idpDerivedFn = real; return { seen: seen && seen.kind, on: x.on, locked: x.locked }; }, K);
         check('7 a function the data only knows as a resource provider is not ticked and not locked as a column', rk.seen === 'resource' && rk.on === false && rk.locked === false, JSON.stringify(rk));
-        await pg.fill('[data-apx-newsys="name"]', 'Lift Dump System'); await pg.fill('[data-apx-newsys="fn"]', 'Spoil lift after touchdown'); await pg.click('[data-apx-addsys]'); await tick(500);
+        await pg.selectOption('[data-apx-pick$="|sys"]', '__new'); await tick(300); await pg.fill('[data-apx-newsys="name"]', 'Lift Dump System'); await pg.fill('[data-apx-newsys="fn"]', 'Spoil lift after touchdown'); await pg.click('[data-apx-addsys]'); await tick(500);
         const noKind = await pg.evaluate(() => ({ n: systemsData.length, kept: document.querySelector('[data-apx-newsys="name"]').value }));
         check('7 nothing is added until the engineer says which kind of system it is; what was typed is kept', noKind.n === s0n && noKind.kept === 'Lift Dump System', JSON.stringify(noKind));
         await pg.click('[data-apx-kind$="|fn"]'); await tick(300); await pg.click('[data-apx-addsys]'); await tick(600);
@@ -205,14 +216,14 @@ function mutate(file, body) {
         // a resource system added from the systems step: its function supplies a resource; it is a row here, not a column there
         await pg.selectOption('[data-apx-jump]', '1'); await tick(400);
         const colsBefore = await pg.evaluate((K) => window.SLApxAuto.model.picked(window.SLApxAuto.model.fcOf(K)).length, K);
-        await pg.fill('[data-apx-newsys="name"]', 'Brake Hydraulic Supply System'); await pg.fill('[data-apx-newsys="fn"]', 'Supply brake hydraulic pressure'); await pg.click('[data-apx-kind$="|res"]'); await tick(300);
+        await pg.selectOption('[data-apx-pick$="|sys"]', '__new'); await tick(300); await pg.fill('[data-apx-newsys="name"]', 'Brake Hydraulic Supply System'); await pg.fill('[data-apx-newsys="fn"]', 'Supply brake hydraulic pressure'); await pg.click('[data-apx-kind$="|res"]'); await tick(300);
         await pg.fill('[data-apx-newsys="res"]', 'Brake Hydraulic System B'); await pg.click('[data-apx-addsys]'); await tick(600);
         const rs = await pg.evaluate((K) => { const A = window.SLApxAuto, f = A.model.fcOf(K), sy = systemsData.find(x => x.name === 'Brake Hydraulic Supply System'), r = resourcesData.find(x => x.name === 'Brake Hydraulic System B'); return { role: sy && sy.role, fn: sy && sy.functions.map(x => x.funcName).join('|'), cols: A.model.picked(f).length, prov: r && (r.providedBy || []).map(String).indexOf(String(sy.id)) !== -1, provFn: r && r.providedByFn === sy.functions[0].funcId, on: A.model.resPicked(f).some(x => x.name === 'Brake Hydraulic System B'), feeds: r ? Object.values(A.model.resState(f, A.model.resources().find(x => x.name === 'Brake Hydraulic System B')).feeds).filter(Boolean).length : -1 }; }, K);
         check('7 a system added as a resource system: the architecture has it as a resource system with its function', rs.role === 'resource' && rs.fn === 'Supply brake hydraulic pressure', JSON.stringify(rs));
         check('7 ...it adds no column to Table Q.4-1; what it supplies is a ticked resource, provided by that system and function', rs.cols === colsBefore && rs.prov && rs.provFn && rs.on, JSON.stringify(rs));
         check('7 ...and which function it feeds is left for the engineer: nothing is filled in', rs.feeds === 0, JSON.stringify(rs));
         await pg.selectOption('[data-apx-jump]', '3'); await tick(400);
-        await pg.fill('[data-apx-newres="name"]', 'Weight on Wheels Signal'); await pg.fill('[data-apx-newres="sys"]', 'Avionics & Display'); await pg.fill('[data-apx-newres="fn"]', 'Detect weight on wheels'); await pg.click('[data-apx-addres]'); await tick(500);
+        await pg.fill('[data-apx-newres="name"]', 'Weight on Wheels Signal'); await pg.selectOption('[data-apx-newres="sys"]', { label: 'Avionics & Display' }); await tick(300);   /* 16 Dec 2026: the provider is picked from the list of systems */ await pg.fill('[data-apx-newres="fn"]', 'Detect weight on wheels'); await pg.click('[data-apx-addres]'); await tick(500);
         const prov = await pg.evaluate(() => { const sy = systemsData.find(x => x.name === 'Avionics & Display'), r = resourcesData.find(x => x.name === 'Weight on Wheels Signal'), f = sy.functions.find(x => x.funcName === 'Detect weight on wheels'); return { role: sy.role, fn: !!f, prov: (r.providedBy || []).map(String).indexOf(String(sy.id)) !== -1, provFn: !!f && r.providedByFn === f.funcId, th: Array.from(document.querySelectorAll('#interdep-host table.apx-arp th.l')).map(x => x.innerText.replace(/\s+/g, ' ')).join(' | ') }; });
         check('7 a resource is added with who provides it: an existing function system becomes "both", its function is created, and Table Q.4-2 names the provider', prov.role === 'both' && prov.fn && prov.prov && prov.provFn && /weight on wheels signal.*avionics & display: detect weight on wheels/i.test(prov.th), JSON.stringify(prov));
         const resMade = await pg.evaluate((K) => { const A = window.SLApxAuto, f = A.model.fcOf(K); const t = document.querySelector('#interdep-host table.apx-arp'); return { n: resourcesData.length, on: A.model.resPicked(f).some(r => r.name === 'Weight on Wheels Signal'), inTable: !!t && /weight on wheels signal/i.test(t.innerText), cap: (document.querySelector('#interdep-host table.apx-arp th.apx-ttl') || {}).innerText || '' }; }, K);
@@ -234,7 +245,7 @@ function mutate(file, body) {
         }, K);
         check('8 a finished table is sent with one signature', s2.left.length === 0 && s2.res.ok === true && s2.status.k === 'sent' && s2.sent && s2.sent.by === 'Test Engineer', JSON.stringify(s2).slice(0, 400));
         check('8 the name and date are recorded on every shown answer', s2.n > 0 && s2.stamped === s2.n, s2.stamped + ' of ' + s2.n);
-        await pg.selectOption('[data-apx-jump]', '6'); await tick(500);
+        await pg.selectOption('[data-apx-jump]', '5'); await tick(500);
         const fin = await pg.evaluate(() => { const h = document.querySelector('#interdep-host'); const ts = Array.from(h.querySelectorAll('table.apx-arp')); const tt = t => (t.querySelector('th.apx-ttl') || {}).innerText || ''; const th = t => t.querySelector('th.apx-ttl'); return { caps: Array.from(h.querySelectorAll('.apx-cap')).map(c => c.innerText.replace(/\s+/g, ' ')), txt: h.innerText, n: ts.length, t1: tt(ts[0]).replace(/\s+/g, ' '), t2: tt(ts[1]).replace(/\s+/g, ' '), top: [ts[0], ts[1]].every(t => t && th(t) && th(t).parentNode === t.querySelector('tr')), white: [ts[0], ts[1]].every(t => t && th(t) && /255, 255, 255/.test(getComputedStyle(th(t)).borderRightColor) && parseFloat(getComputedStyle(th(t)).borderRightWidth) >= 2), side: ts[1] ? Array.from(ts[1].querySelectorAll('tr')).slice(2).every(r => r.children[0].tagName === 'TH' && /^R\d+\./.test(r.children[0].innerText.trim()) && r.children.length === ts[1].querySelectorAll('tr')[1].children.length + 1) : false, arp: /Q\.4-\d|Table B3|Figure Q|\(PASA\)/.test(h.innerText) }; });
         check('8 the last step shows the three tables: the two interdependence tables carry their title in the top row, no caption above', fin.n === 3 && fin.caps.length === 1 && /^Interdependence table$/i.test(fin.t1) && /^Common Sources and Resources/i.test(fin.t2) && fin.top && /Common resource analysis for/.test(fin.caps[0]), JSON.stringify({ n: fin.n, caps: fin.caps, t1: fin.t1, t2: fin.t2, top: fin.top }));
         check('8 the title cell is closed by a white vertical divider, and the common resource table has no left-hand label column', fin.white && fin.side, JSON.stringify({ white: fin.white, side: fin.side }));
@@ -284,7 +295,7 @@ function mutate(file, body) {
             A.model.effectRows(f()).forEach(x => { const st = A.model.resState(f(), x.r); A.model.picked(f()).forEach(c => { if (st.feeds[c.colId] && !A.model.craText(f(), x.r, x.mode, c.colId)) A.act.setCra(f(), x.r.key + '|' + x.mode + '|' + c.colId, 'Function lost'); }); if (!A.model.craText(f(), x.r, x.mode, '')) A.act.setCra(f(), x.r.key + '|' + x.mode + '|', 'The failure condition happens'); });
             A.model.effectRows(f()).forEach(x => { const st = A.model.resState(f(), x.r); A.model.picked(f()).forEach(c => { if (st.feeds[c.colId] && !A.model.craState(f(), x.r, x.mode, c.colId)) A.act.setCraSt(f(), x.r.key + '|' + x.mode + '|' + c.colId, x.mode === 'Partial loss' ? 'partial' : 'total'); }); }); out.send = A.act.send(f(), 'Test Engineer'); out.sentAs = projectConfig.apx.idp[K].sent;
             const mine = () => Object.keys(projectConfig.interdep.cells).filter(k => k.indexOf(K + '§') === 0 && projectConfig.interdep.cells[k].apx).length;
-            out.before = mine(); A._ui.step = 6; A.kit.draw();
+            out.before = mine(); A._ui.step = 5; A.kit.draw();
             const b1 = document.querySelector('#interdep-host [data-apx-take$="|ask"]'); out.btn = !!b1; b1.click(); await wait(200);
             out.asks = !!document.querySelector('#interdep-host [data-apx-takeask]'); out.still = mine();
             document.querySelector('#interdep-host [data-apx-take$="|yes"]').click(); await wait(300);
@@ -294,7 +305,7 @@ function mutate(file, body) {
         check('12 the resource status is sent with the Autopilot', tk.send.ok && tk.sentAs.resStatus === 'backed', JSON.stringify(tk.sentAs));
         check('12 once sent, the page offers to take it back out, and asks before doing it', tk.btn && tk.asks && tk.still === tk.before && tk.before > 0, JSON.stringify(tk));
         check('12 taking it out removes what was sent from today\'s table; the answers here stay', tk.after === 0 && tk.status === 'started' && tk.kept > 0 && tk.tookOut, JSON.stringify(tk));
-        await pg.evaluate(() => { window.SLApxAuto._ui.step = 6; window.SLApxAuto.kit.draw(); });
+        await pg.evaluate(() => { window.SLApxAuto._ui.step = 5; window.SLApxAuto.kit.draw(); });
         const old = await pg.evaluate(() => { const v = document.getElementById('view-interdep'), h = document.querySelector('#interdep-host'); return { cls: v.classList.contains('apx-on'), sw: document.querySelectorAll('[data-apx-view],[data-apx-back]').length, words: /Today's page|our team|preview/i.test(h.innerText), head: (v.querySelector('h3') || {}).textContent }; });
         check('10 no switch back to the earlier page and no "preview" or "our team" words; the page is named for the three Autopilots', old.cls && old.sw === 0 && !old.words && old.head === 'Interdependence, MAC and CoFFE Autopilots', JSON.stringify(old));
         check('11 no page errors', errs.length === 0, errs.join(' | '));

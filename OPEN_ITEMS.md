@@ -938,8 +938,14 @@ are the gaps. All are engineering-only, none touch customer data paths.
   171. One post each: the common-cause analysis that would have caught it and the Safety Lab page that runs it.
   **PROGRESS: part 1 (TWA 800) is written, illustrated and scheduled from Waqas's personal profile for Mon 28 Sep 08:00 Mountain, with the NTSB reconstruction photograph as the cover. Four remain.** Standing rules for the rest are in the memory note `linkedin-accident-series`.
 
+### Create with AI and the Autopilot layout (16 Dec 2026; see HANDOFF, same date)
+- **Release:** built and tested on the web build, waiting for Waqas to ship and test live. Not committed. No desktop release until he has tested the Autopilots.
+- **Step cut, done 16 Dec:** CoFFE is five screens and Interdependence six. MAC is still nine; nobody asked for it to change.
+- **Pages with no AI behind them:** event trees, bow ties, common resource analysis, routing, assumptions, items, physical hazards, HF results, FMES beyond similar effects, R&M beyond the FRACAS narrative and the MSG-3 rationale. Each needs a skill through the eval before it gets a Create with AI button. Needs Waqas to order them.
+- **Section buttons:** "Draft with AI" beside "Write it myself" in the plans and the CMA kept their words (they draft one section). Waqas to say if those change too.
+
 ### Petrel BW-250 demo (14 Dec 2026; see HANDOFF, both entries of that date)
-- **Release:** rebuilt on honest numbers and set public (PETREL_PUBLIC true), with the Golden Thread target flag. Shipped 14 Dec and checked live. Not committed.
+- **Release:** rebuilt on honest numbers and set public (PETREL_PUBLIC true), with the Golden Thread target flag. Shipped 14 Dec and checked live. Committed 15 Dec (19d17f0).
 - **Three Major system trees with very small targets** (latent fault not reported, loss of anti skid, loss of one main bus): they trace to Catastrophic or Hazardous aircraft conditions. Follow up offered: an aircraft level partial loss row for each. Not started; needs Waqas.
 - **Thread map, circular flag:** _GTV_FLAGM in bindings_modules.js has no marker for "circular", so support_modules.js would start that label with "undefined". Small fix, not done.
 - **Other demos now show the flag:** HL-1 4 trees, Vayu 7. Their own numbers. Waqas to say whether those demos are reworked.

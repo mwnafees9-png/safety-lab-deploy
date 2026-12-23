@@ -37,7 +37,11 @@ function _apportionWeight(child, siblingCount, strategy) {
 // the engineer gave it there (apxBudget, a probability per flight, the same unit as a node's probability here). It is held
 // like any other constraint: verbatim, its free siblings taking the rest, never looser than a stricter share from elsewhere
 // (shared strictest). Inputs that all carry budgets tighter than their gate needs leave spare, flagged as everywhere else.
-function slApxCap(node) { const v = node ? Number(node.apxBudget) : NaN; return (isFinite(v) && v > 0 && v <= 1) ? v : null; }
+// 17 Dec 2026 (Waqas: "the budgets come from the fault trees period"; "fault trees is where independence and budgets are
+// decided and converted to requirements"): a number typed in the CoFFE no longer holds a fault tree input. The tree's own
+// split decides every budget; only a stricter share of the same node in another tree holds it lower (slSharedStrictestPass).
+// apxBudget left on nodes from earlier builds is ignored, not deleted.
+function slApxCap(node) { return null; }
 try { if (typeof window !== 'undefined') window.slApxCap = slApxCap; } catch (_) {}
 function slIsSetEvent(n) { return !!n && (n.type === 'house' || n.type === 'conditioning'); }
 try { if (typeof window !== 'undefined') window.slIsSetEvent = slIsSetEvent; } catch (_) {}
@@ -63,7 +67,19 @@ function slExtCap(node) {
     if (typeof _getExternalSourceTarget !== 'function' || !node || !node.externalSource) return null;
     const v = _getExternalSourceTarget(node);
     if (v === null || !isFinite(v)) return null;
-    if (!_slExtIsFhaCeiling(node)) return v;   // a link to another tree's node: that node's own probability over the flight
+    if (!_slExtIsFhaCeiling(node)) {
+        // 17 Dec 2026: a link DOWN to a node of a lower level tree (an aircraft tree to a system tree) is no hold. That tree
+        // gets its budget from this one (fc_auto_trees.js effectiveTarget), so holding this node at that tree's number fed
+        // the number back into itself: the Petrel's MF&MS tree held the electrical node at 7.8e-12 because the electrical
+        // tree's target had been set from that same 7.8e-12. Budgets only flow down. A link across or up still holds.
+        try {
+            const LV = { aircraft: 0, system: 1, item: 2 }, src = node.externalSource;
+            const tp = (typeof ftaPages !== 'undefined' && Array.isArray(ftaPages) && src && src.targetPageId != null) ? ftaPages.find(function (p) { return p && String(p.id) === String(src.targetPageId); }) : null;
+            const mp = slNodePage(node);
+            if (tp && mp && LV[tp.treeLevel] != null && LV[mp.treeLevel] != null && LV[tp.treeLevel] > LV[mp.treeLevel]) return null;
+        } catch (_) {}
+        return v;   // a link to another tree's node: that node's own probability over the flight
+    }
     try { if (typeof SLTopBasis !== 'undefined' && SLTopBasis && SLTopBasis.perFlightBudget) { const b = SLTopBasis.perFlightBudget(v, slNodePage(node)); if (b && b.pFlight > 0) return b.pFlight; } } catch (_) {}
     return v;
 }
@@ -85,6 +101,59 @@ function _slNaturalShare(gate, kids, child, target, strategy) {
         const t = isAnd ? Math.pow(Math.max(0, Math.min(1, target)), ratio) : 1 - Math.pow(Math.max(0, Math.min(1, 1 - target)), ratio);
         return (isFinite(t) && t >= 0 && t <= 1) ? t : null;
     } catch (_) { return null; }
+}
+// 17 Dec 2026 (Waqas: "there should be no spare in allocations"): the most a gate's branch can take, given what is
+// already held under it (a stricter share from another tree, a prescribed value, a link, a paste) and with every free event
+// able to take anything. A branch whose inputs are all held can only ever deliver what they add up to; the gate above has
+// to know that BEFORE it splits, or the branch's unused share is lost to its siblings (the uncommanded slat extension tree
+// of the Petrel: two held control computers under an OR, beside a free inhibit event, left 99% of its budget unused).
+function _slLeafHold(c) {
+    if (slIsSetEvent(c)) { const v = Number(c.probability); return (isFinite(v) && v >= 0 && v <= 1) ? v : 0; }
+    const caps = [];
+    try {
+        if (typeof _getPrescribedTarget === 'function') { const pr = _getPrescribedTarget(c); if (pr !== null && isFinite(pr)) return pr; }
+        if (typeof _getExternalSourceTarget === 'function' && c.externalSource) { const ep = slExtCap(c); if (ep !== null && isFinite(ep)) caps.push(ep); }
+        if (typeof _getPasteOriginTarget === 'function' && c._pasteOrigin) { const pp = _getPasteOriginTarget(c); if (pp !== null && isFinite(pp)) caps.push(pp); }
+        if (typeof slSharedStrictestTarget === 'function' && c._sharedStrictest) { const sp = slSharedStrictestTarget(c); if (sp !== null && isFinite(sp)) caps.push(sp); }
+        if (typeof slLinkCeiling === 'function') { const lc = slLinkCeiling(c); if (lc !== null && isFinite(lc)) caps.push(lc); }
+    } catch (_) {}
+    return caps.length ? Math.min.apply(null, caps) : null;
+}
+// 17 Dec 2026: the number the strictest pass reads for one instance of a shared node: what its tree would give it if no
+// shared hold were on it (its free share), never looser than its own limits (a link, its class); the held number otherwise.
+// 19 Dec 2026: the free share is the tree's whole answer with the node's group let go (_slAllocateTreesFree), not a split
+// worked out at the node's own gate with everything above it left as the hold had made it.
+function slFreeValue(n) {
+    if (!n) return null;
+    if (typeof n._slTreeFree !== 'number' || !isFinite(n._slTreeFree)) return n.probability;
+    let v = n._slTreeFree;
+    try {
+        if (typeof slLinkCeiling === 'function') { const lc = slLinkCeiling(n); if (lc !== null && isFinite(lc)) v = Math.min(v, lc); }
+        if (n.externalSource) { const ep = slExtCap(n); if (ep !== null && isFinite(ep)) v = Math.min(v, ep); }
+        if (typeof _getPrescribedTarget === 'function') { const pr = _getPrescribedTarget(n); if (pr !== null && isFinite(pr)) v = pr; }
+    } catch (_) {}
+    return v;
+}
+try { if (typeof window !== 'undefined') window.slFreeValue = slFreeValue; } catch (_) {}
+function _slBranchCapacity(n, depth) {
+    if (!n || (depth || 0) > 60) return 1;
+    if (n.type !== 'gate') { const h = _slLeafHold(n); return h === null ? 1 : h; }
+    if (n.gateType === 'TRANSFER' || n.transferOutTo) { const h = _slLeafHold(n); return h === null ? 1 : h; }   // another tree takes what it is handed
+    const kids = n.children || n._children || [];
+    if (!kids.length) return 1;
+    const ps = kids.map(function (k) { return _slBranchCapacity(k, (depth || 0) + 1); });
+    let p = 1;
+    const gt = n.gateType;
+    if (gt === 'AND' || gt === 'INHIBIT' || gt === 'PAND' || gt === 'SPARE' || gt === 'SEQ') p = ps.reduce(function (a, b) { return a * b; }, 1);
+    else if (gt === 'OR') p = 1 - ps.reduce(function (a, b) { return a * (1 - b); }, 1);
+    else if (gt === 'VOTING' || gt === 'XOR') {
+        const dp = new Array(ps.length + 1).fill(0); dp[0] = 1;
+        ps.forEach(function (q) { for (let i = ps.length; i >= 1; i--) dp[i] = dp[i] * (1 - q) + dp[i - 1] * q; dp[0] = dp[0] * (1 - q); });
+        if (gt === 'XOR') p = 1; else { const k = Math.min(n.votingK || 2, ps.length); p = 0; for (let i = k; i <= ps.length; i++) p += dp[i]; }
+    } else return 1;   // NOT, FDEP and the rest: no limit worked out here
+    const own = _slLeafHold(n);
+    if (own !== null) p = Math.min(p, own);
+    return (isFinite(p) && p >= 0) ? Math.min(1, p) : 1;
 }
 function allocateTopDown(node, target, strategy, visited) {
     if (slIsSetEvent(node)) return;   // its value is the engineer's, never a budget
@@ -239,6 +308,12 @@ function allocateTopDown(node, target, strategy, visited) {
                 const sp = slSharedStrictestTarget(c);
                 if (sp !== null && isFinite(sp)) shared = sp;
             }
+            // 17 Dec 2026 (Waqas: "shouldn't it be 1.5 E-09 unless its inheriting their allocations from a more conservative
+            // tree"): a shared node is held at the strictest of what its trees give it. 19 Dec 2026: that is now true of the
+            // hold itself, so it needs no second test here. The round asks each tree what it would give the node with nothing
+            // holding it (_slAllocateTreesFree) and settles on the smallest, so a hold can never be looser than a tree's own
+            // share once the round is done. The old test here (a hold looser than this tree's even split is no hold) switched a
+            // hold on and off as it crossed that split, and the round could swing across it for ever.
             if (prescr !== null) return prescr;  // verbatim — overrides min
             // 11 Nov 2026 (Waqas: "this math is incorrect"): a CEILING is a limit, not the answer. The class objective of
             // the failure condition an event is linked to (an FHA link, a system failure condition's node, a transfer to a
@@ -256,9 +331,55 @@ function allocateTopDown(node, target, strategy, visited) {
                 if (nat !== null && ceil < nat * 0.9999) return hard === null ? ceil : Math.min(hard, ceil);
             }
             if (hard !== null) return hard;
+            // a branch whose held inputs cannot take its share is held at what they can take (no spare left unused)
+            if (c.type === 'gate' && !(c.gateType === 'TRANSFER' || c.transferOutTo)) {
+                const capB = _slBranchCapacity(c, 0), natB = _slNaturalShare(node, actualChildren, c, target, strategy);
+                if (natB !== null && capB < natB * 0.9999) return ceil !== null ? Math.min(capB, ceil) : capB;
+            }
         } catch (e) { /* fall through */ }
         return null;
     });
+    // 17 Dec 2026 (Waqas: "there should be no spare in allocations"): fill the free children up to what each can take. A
+    // free child is given its share of what the held ones leave; if a limit of its own (its strictest share from another
+    // tree, its class, a link, or what its held branch can take) is below that, it is held at that limit and the rest go
+    // round again. Without this a child took a share it could not use and the gate was left short of its budget.
+    const _fillGate = (node.gateType === 'AND' || node.gateType === 'OR' || node.gateType === 'INHIBIT' || node.gateType === 'PAND' || node.gateType === 'SPARE' || node.gateType === 'SEQ');
+    const _andF = node.gateType !== 'OR';
+    const _limitOf = (c) => {
+        if (slIsSetEvent(c)) return null;
+        const ls = [];
+        try {
+            if (typeof slSharedStrictestTarget === 'function' && c._sharedStrictest) { const sp = slSharedStrictestTarget(c); if (sp !== null && isFinite(sp)) ls.push(sp); }
+            if (typeof slLinkCeiling === 'function') { const lc = slLinkCeiling(c); if (lc !== null && isFinite(lc)) ls.push(lc); }
+            if (c.externalSource) { const ep = slExtCap(c); if (ep !== null && isFinite(ep)) ls.push(ep); }
+            if (c.type === 'gate' && !(c.gateType === 'TRANSFER' || c.transferOutTo)) ls.push(_slBranchCapacity(c, 0));
+        } catch (_) {}
+        return ls.length ? Math.min.apply(null, ls) : null;
+    };
+    const _runFill = (ext) => {
+        for (let pass = 0; pass < actualChildren.length; pass++) {
+            let fixedF = 1; const freeIdx0 = [];
+            actualChildren.forEach((c, i) => { if (ext[i] !== null) fixedF *= _andF ? Math.max(1e-18, ext[i]) : Math.max(1e-18, 1 - ext[i]); else freeIdx0.push(i); });
+            if (!freeIdx0.length) break;
+            let rem = _andF ? target / fixedF : (1 - target) / fixedF; rem = Math.max(0, Math.min(1, rem));
+            let wS = 0; freeIdx0.forEach(i => { wS += _apportionWeight(actualChildren[i], freeIdx0.length, strategy); });
+            let moved = false;
+            freeIdx0.forEach(i => {
+                const ratio = wS > 0 ? _apportionWeight(actualChildren[i], freeIdx0.length, strategy) / wS : 0;
+                let t = ratio > 0 ? (_andF ? Math.pow(rem, ratio) : 1 - Math.pow(rem, ratio)) : 0;
+                if (!isFinite(t) || t < 0) t = 0; if (t > 1) t = 1;
+                const lim = _limitOf(actualChildren[i]);
+                if (lim !== null && lim < t * 0.9999) { ext[i] = lim; moved = true; }
+            });
+            if (!moved) break;
+        }
+        return ext;
+    };
+    // 17 Dec 2026 (Waqas: "there should be no spare in allocations"): fill the free children up to what each can take. A
+    // free child is given its share of what the held ones leave; if a limit of its own (its strictest share from another
+    // tree, its class, a link, or what its held branch can take) is below that, it is held at that limit and the rest go
+    // round again. Without this a child took a share it could not use and the gate was left short of its budget.
+    if (_fillGate) _runFill(childExt);
     const hasExtChild = childExt.some(e => e !== null);
 
     if (hasExtChild && (node.gateType === 'AND' || node.gateType === 'OR' || node.gateType === 'INHIBIT' || node.gateType === 'PAND' || node.gateType === 'SPARE' || node.gateType === 'SEQ')) {
@@ -877,6 +998,92 @@ function _slAllocateRootPages(pages) {
         } catch (_) {} finally { try { if (typeof window !== 'undefined') window._slAllocPage = null; } catch (_) {} }
     });
 }
+// 19 Dec 2026: every allocation tree, each on its own: the root trees from their targets, and each tree a transfer reaches
+// from the budget its transfer is handed (a tree reached from several holds the strictest, which is one number once the
+// round has held it). Parents come before the trees they reach. A transfer is not followed from inside a tree here: the tree
+// it reaches is allocated in its own turn, from what the transfer was given.
+function _slAllocationOrder(roots) {
+    const byId = new Map();
+    (ftaPages || []).forEach(function (p) { if (p && p.root) byId.set(String(p.id), p); });
+    const kidsOf = function (p) {
+        const out = [];
+        (function walk(n, d) {
+            if (!n || d > 400) return;
+            const t = n.transferOutTo || (n.gateType === 'TRANSFER' ? n.linkedPageId : null);
+            if (t != null) out.push(String(t));
+            (n.children || n._children || []).forEach(function (c) { walk(c, d + 1); });
+        })(p.root, 0);
+        return out;
+    };
+    const order = [], seen = new Set();
+    (function visit(list) {
+        list.forEach(function (p) {
+            const id = String(p.id);
+            if (seen.has(id)) return;
+            seen.add(id);
+            visit(kidsOf(p).map(function (k) { return byId.get(k); }).filter(function (q) { return q && !q.verifies; }));
+            order.push(p);
+        });
+    })(roots);
+    return order.reverse();   // a tree after every tree that reaches it (a loop is cut where it closes: SLFtaLoops flags it)
+}
+function _slAllocateTrees(roots, order, memo) {
+    const all = new Set((ftaPages || []).map(function (p) { return p && p.id; }));
+    const rootIds = new Set(roots.map(function (p) { return p.id; }));
+    const handed = new Map();   // page id -> the strictest budget a transfer to it was given
+    const nodesOf = function (p) { const a = []; (function w(n, d) { if (!n || d > 400) return; a.push(n); (n.children || n._children || []).forEach(function (c) { w(c, d + 1); }); })(p.root, 0); return a; };
+    const one = function (p, b) {
+        try {
+            if (typeof window !== 'undefined') window._slAllocPage = p;
+            allocateTopDown(p.root, b, ftaConfig.apportion, new Set(all));
+        } catch (_) {} finally { try { if (typeof window !== 'undefined') window._slAllocPage = null; } catch (_) {} }
+    };
+    order.forEach(function (p) {
+        // 11 Nov 2026: a tree's target is per flight hour; what is split down the tree is its budget over the flight
+        // (SLTopBasis.perFlightBudget, the same call the open tree makes).
+        const t = parseFloat(p.targetP);
+        const bb = (isFinite(t) && t > 0 && typeof SLTopBasis !== 'undefined' && SLTopBasis && SLTopBasis.perFlightBudget) ? SLTopBasis.perFlightBudget(t, p) : null;
+        const own = (bb && bb.pFlight > 0) ? bb.pFlight : ((isFinite(t) && t > 0) ? t : null);
+        let b;
+        if (rootIds.has(p.id)) b = own;
+        else {
+            // a tree a transfer reaches: what it is handed (the transfer is held at the strictest of what every tree hands it),
+            // the same number the open aircraft tree hands it when it follows the transfer down
+            const h = handed.has(String(p.id)) ? handed.get(String(p.id)) : null;
+            b = h !== null ? h : own;
+        }
+        if (!(typeof b === 'number' && isFinite(b) && b >= 0)) return;
+        const nodes = nodesOf(p);
+        // a tree handed the same budget under the same holds as last time gives the same answers: within one round (memo)
+        // it is not worked out again
+        let key = null;
+        if (memo) {
+            const parts = [String(b)];
+            nodes.forEach(function (n) { const m = n._sharedStrictest; if (m) parts.push(String(n.id) + ':' + m.prob + (m.own ? 'o' : '')); });
+            key = parts.join('|');
+        }
+        if (!(memo && memo.get(p.id) === key)) {
+        // what this tree would give each shared node with nothing holding it: its group is let go and the tree allocated
+        // again (slSharedStrictestTarget returns nothing for a let-go group). Every other hold stays where it is.
+        const lids = new Set();
+        nodes.forEach(function (n) { delete n._slTreeFree; if (n._sharedStrictest && n._sharedStrictest.lid != null) lids.add(n._sharedStrictest.lid); });
+        lids.forEach(function (lid) {
+            try { if (typeof window !== 'undefined') window._slSuspendLid = lid; } catch (_) {}
+            one(p, b);
+            nodes.forEach(function (n) { if (n._sharedStrictest && n._sharedStrictest.lid === lid) n._slTreeFree = n.probability; });
+        });
+        try { if (typeof window !== 'undefined') window._slSuspendLid = null; } catch (_) {}
+        one(p, b);   // and under every hold: what it shows
+        if (memo) memo.set(p.id, key);
+        }
+        nodes.forEach(function (n) {
+            const t = n.transferOutTo || (n.gateType === 'TRANSFER' ? n.linkedPageId : null);
+            if (t == null || !(n.probability >= 0)) return;
+            const k = String(t);
+            handed.set(k, handed.has(k) ? Math.min(handed.get(k), n.probability) : n.probability);
+        });
+    });
+}
 function _slSharedStrictestRound() {
     if (_slStrictestBusy) return null;
     if (typeof slSharedStrictestPass !== 'function' || typeof slClearSharedStrictest !== 'function') return null;
@@ -884,15 +1091,63 @@ function _slSharedStrictestRound() {
     if (pages.length < 2) return null;                        // nothing to share between
     _slStrictestBusy = true;
     try {
+        const order = _slAllocationOrder(pages);
         slClearSharedStrictest();
-        _slAllocateRootPages(pages);                          // natural apportionment
-        const res = slSharedStrictestPass();
-        if (res && (res.capped || res.shared)) _slAllocateRootPages(pages);   // re-allocate under the caps (11 Nov 2026: and with every shared node held at its strictest, so a rebalance cannot move one instance alone)
+        const memo = new Map();
+        _slAllocateTrees(pages, order, memo);                 // natural apportionment
+        let res = slSharedStrictestPass();
+        // 17 Dec 2026: one pass was not enough. Holding a node at its strictest changes what its tree hands the nodes under
+        // it, so a node shared further down could be held at a number read before that change (the emergency bus at 1e-6
+        // while its own tree could give it 2.5e-9). The round repeats: allocate under the holds, read every instance again,
+        // hold each shared node at the strictest of what its trees now give it.
+        // 19 Dec 2026: and it repeats until the numbers have SETTLED, not for a fixed count. Holding one node tighter gives its
+        // siblings more, so the strictest tree for another node can swap back and forth and the numbers swing around the
+        // answer (the Petrel's two powerplant transfers were still moving by about 0.1% a pass when twelve passes ran out, and
+        // the last pass's number was kept). A group that overshot (turned round since the last pass) is held halfway, in log terms,
+        // between its last hold and the strictest now (event_reuse.js), which lands on the same answer, and the round stops only when no shared number
+        // moves by more than one part in ten million; the last pass then holds the exact strictest. The guard below is a
+        // guard: a round that hits it reports unsettled (res.settled false, window._slStrictestUnsettled) rather than passing.
+        const TOL = 1e-7, GUARD = 80;
+        let used = res ? res.used : null, k = 0;
+        while (res && (res.capped || res.shared) && k < GUARD) {
+            k++;
+            _slAllocateTrees(pages, order, memo);             // re-allocate under the holds, and ask each tree what it would give each shared node free
+            const held = new Set();
+            ftaPages.forEach(function (pg) { if (!pg || !pg.root) return; (function w(n) { if (!n) return; if (n._sharedStrictest && !n._sharedStrictest.own) held.add(n); (n.children || n._children || []).forEach(w); })(pg.root); });
+            slClearSharedStrictest();
+            res = slSharedStrictestPass(held, { prev: used, tol: TOL, dir: res.dir, byLid: res.byLid });
+            if (!res) break;
+            used = res.used;
+            if (res.settled) break;
+        }
+        if (res) { res.passes = k + 1; if (!res.settled && k >= GUARD) res.settled = false; }
+        try { if (typeof window !== 'undefined') window._slStrictestUnsettled = !!(res && res.settled === false); } catch (_) {}
+        _slRoundMemo = { key: _slRoundKey(), res: res };
         return res;
     } catch (_) { return null; }
     finally { _slStrictestBusy = false; }
 }
 try { window._slSharedStrictestRound = _slSharedStrictestRound; } catch (_) {}
+// 19 Dec 2026: the round only needs to run when something it reads has changed. It reads the trees, their targets and the
+// budget decisions, all of which reach SLDataChange (every edit is saved, and a load replaces the stores), and the split
+// rule. A recalculation with none of those changed (opening a tree, selecting a node, redrawing) keeps the holds it has, so
+// the round's cost (about 0.4 s on the Petrel's 334 trees, which have to settle together) is paid once per edit, not on
+// every redraw. A direct call (a budget decision signed, a test) always runs it.
+let _slRoundMemo = { key: null, res: null };
+function _slRoundKey() {
+    try {
+        const dc = (typeof window !== 'undefined') ? window.SLDataChange : null;
+        if (!dc || typeof dc.gen !== 'function') return null;
+        const roots = _slRootAllocationPages();
+        return dc.gen() + '|' + ((typeof ftaConfig !== 'undefined' && ftaConfig && ftaConfig.apportion) || '') + '|' + roots.map(function (p) { return p.id + ':' + p.targetP; }).join(',');
+    } catch (_) { return null; }
+}
+function _slSharedStrictestRoundIfChanged() {
+    const k = _slRoundKey();
+    if (k !== null && k === _slRoundMemo.key) return _slRoundMemo.res;
+    return _slSharedStrictestRound();
+}
+try { window._slSharedStrictestRoundIfChanged = _slSharedStrictestRoundIfChanged; } catch (_) {}
 
 // 13 Oct 2026 (math audit F1): see the note inside calculateAllProbabilities.
 function _slAllocationRolePageIds() {
@@ -1100,7 +1355,7 @@ function calculateAllProbabilities() {
     if (ftaConfig.mode === 'top-down') {
         // Phase 66.19 — resolve shared events across every tree BEFORE this page is
         // apportioned, so the active tree already sees any cap its events carry.
-        try { _slSharedStrictestRound(); } catch (_) {}
+        try { _slSharedStrictestRoundIfChanged(); } catch (_) {}
         // Phase 53.43 — apportion from the TRUE ROOT of the transfer chain so subtree roots
         // inherit their seed from the parent stub. allocateTopDown follows transferOutTo.
         const rootPage = (typeof getRootAncestorPageOfActive === 'function')
@@ -1114,6 +1369,11 @@ function calculateAllProbabilities() {
             allocateTopDown(rootPage.root, tc.topProbAtExposure, ftaConfig.apportion, new Set());
             // Phase 56.18c — recompute gate effective probabilities with caps.
             _recomputeEffectiveWithExternalCaps(rootPage.root);
+            // 19 Dec 2026: and in every tree this one hands a budget to. The pass stops at a transfer (17 Dec), and the trees
+            // below were allocated just now from what the transfers hold, so their over-budget flags are worked out again
+            // here too. Before, a tree reached only through transfers kept the flags of whatever calculation last ran on it as
+            // the open tree, so a gate showed over its budget long after the numbers under it had moved.
+            try { _slAllocationOrder([rootPage]).forEach(function (lp) { if (lp !== rootPage && lp && lp.root) _recomputeEffectiveWithExternalCaps(lp.root); }); } catch (_) {}
             // Phase 56.43 — MCS-aware rebalance when shared events present.
             // Bisects a uniform scale factor on the unique-variable rates so
             // BDD-exact reconstructs to the engineer's target. Replaces the

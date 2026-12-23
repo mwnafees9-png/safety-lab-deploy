@@ -285,7 +285,7 @@ function load(src, file, extra) {
     check('the worker compiles our build once and hands the compiled module to its part readers', /WebAssembly\.compile\(b\)/.test(W) && /type: 'pool-init', fast: _fastModule/.test(W));
     check('the import keeps the exact session and the page adopts it', /keepSession: true/.test(PG) && /SLCadExact\.attach\(r\.worker, r\.entry\)/.test(PG));
     check('the STEP file is kept in this browser (IndexedDB steps store), never sent', /putStep: stepPut/.test(S('cad_import.js')) && I.DB_STEPS === 'steps');
-    check('the viewer only draws through SLCadRender (no per-part meshes)', /new R\.Scene\(T, \{\}\)/.test(V) && !/new T\.Mesh\(g, mat\)/.test(V));
+    check('the viewer only draws through SLCadRender (no per-part meshes)', /new R\.Scene\(T, /.test(V) && !/new T\.Mesh\(g, mat\)/.test(V));
     check('measurements say approximate when they are not exact', /\(approximate\)/.test(V) && /scv-approx/.test(V));
     check('panels extend the viewer and load after it', /var P = V\.Viewer\.prototype/.test(VP) && IDX.indexOf('cad_viewer_panels.js') > IDX.indexOf('cad_viewer.js'));
     check('saved views and notes write through SLCadReview only (the one guard)', /_R\(\)\.addMarkup\(/.test(VP) && /R\.saveView\(/.test(VP) && !/cadViews\s*(=|\.push)|cadMarkups\s*(=|\.push)/.test(VP + V + PG));

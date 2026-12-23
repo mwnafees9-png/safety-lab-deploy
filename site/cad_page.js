@@ -525,7 +525,7 @@
         ms.forEach(function (m) {
             if (cache[m.sha256]) return; cache[m.sha256] = 1;
             I.cacheHas(m.sha256).catch(function () { return false; }).then(function (yes) {
-                Array.prototype.forEach.call(host.querySelectorAll('[data-cad-cached="' + m.sha256 + '"]'), function (td) { td.textContent = yes ? 'Yes' : 'No, re-open the file to view'; });
+                Array.prototype.forEach.call(host.querySelectorAll('[data-cad-cached="' + m.sha256 + '"]'), function (td) { td.textContent = yes ? 'Yes' : (window.SLCadBundled && window.SLCadBundled[m.sha256]) ? 'Yes, it comes with the demo' : 'No, re-open the file to view'; });
             });
         });
     }

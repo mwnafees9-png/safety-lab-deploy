@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+/* What a demo aircraft's CAD model adds to its demo project, made by Safety Lab's own code (23 Dec 2026).
+     node tools/demo/cad_common/build.js <demo> [<file.step>]        demo: hl1, petrel, kestrel, halcyon, vayu, barracuda
+   With a STEP file (make_step.js wrote it): reads it with Safety Lab's STEP reader and writes site/demo/<demo>_cad_mesh.bin
+   and <demo>_cad_step.bin. Without one it reads the STEP file inside <demo>_cad_step.bin, so the data can be made again
+   from what ships. Then, on the demo's own project, runs the CAD page's engine (cad_zonal.js, zonal_model.js): the model
+   added, the zones imported with their boxes, each installed unit linked to its system, every part placed in its zone and
+   the particular risk volumes added. Writes site/demo/<demo>_cad_data.js. The same input gives the same files.
+   SL_DEMO_CAD_OUT: another folder to write to (the tests). */
+'use strict';
+const fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
+const { sandbox, run, read, write, SITE } = require('./bundle'), DEMOS = require('./demos');
+async function build(key, step) {
+  const D = DEMOS[key]; if (!D) throw new Error('No demo named ' + key + '.');
+  const OUT = process.env.SL_DEMO_CAD_OUT || path.join(SITE, 'demo'), t0 = Date.now(); let tmp = null;
+  if (!step) { tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'slcad-')), D.file); fs.writeFileSync(tmp, zlib.gunzipSync(fs.readFileSync(path.join(SITE, 'demo', key + '_cad_step.bin')))); }
+  const R = await read(step || tmp); let sizes = null; if (step || process.env.SL_DEMO_CAD_OUT) sizes = write(R, path.join(OUT, key));
+  if (tmp) fs.rmSync(path.dirname(tmp), { recursive: true });
+  const sl = D.project(), by = {};
+  const sb = sandbox({ scheduleAutosave: () => {}, projectName: sl.projectName, projectConfig: sl.projectConfig, systemsData: sl.systemsData, itemsData: sl.itemsData, acFhaData: sl.acFhaData, ftaPages: sl.ftaPages, zsaData: sl.zsaData, praData: sl.praData,
+    SLChangeAck: { batch: (l, fn) => Promise.resolve({ acknowledged: true, result: fn() }), describe: () => {} } });
+  for (const f of ['zonal_model.js', 'fta_engine.js', 'cad_zonal.js']) run(sb, f);
+  const C = sb.SLCadZonal, pc = sb.projectConfig, M = 1000;
+  const zr = C.importZoneList(D.zones().map(([code, name, b, parentCode]) => ({ code, name, parentCode, xMin: b[0] * M, xMax: b[1] * M, yMin: b[2] * M, yMax: b[3] * M, zMin: b[4] * M, zMax: b[5] * M })));
+  if (zr.issues && zr.issues.length) throw new Error('Zone list: ' + zr.issues.join('; '));
+  const added = C.addCadModel({ fileName: D.file, sha256: R.sha256, revision: 'A', importedAt: D.at, units: 'mm', parts: R.parts });
+  if (!added.ok || added.issues.length) throw new Error('addCadModel: ' + JSON.stringify(added.issues));
+  const m = added.model, P = C.partsOf(m), has = new Set(sl.systemsData.map((s) => s.id));
+  C.applyExactLinks(m.id, 'exact identifier match', { at: D.at });
+  let linked = 0; const none = [];
+  for (const p of P) { const eq = (p.path || []).some((q) => q === 'EQUIPMENT'); if (!eq || !p.designator) continue; const s = D.system(p.designator, p.name); by[p.designator] = p;
+    if (!s) { none.push(p.designator); continue; } if (!has.has(s) && D.optional) { none.push(p.designator); continue; } if (!has.has(s)) throw new Error(p.designator + ' belongs to ' + s + ', which the project does not have.'); const r = C.confirmLink(m.id, p.pid, s, D.by, { on: 'system', at: D.at }); if (!r.ok) throw new Error(p.designator + ': ' + r.err); linked++; }
+  const ct = C.applyContainment(m.id, { apply: true, by: D.by });
+  const mid = (list) => { if (!list.length) throw new Error('A part a risk volume needs is not in the model.'); return [0, 1, 2].map((i) => (Math.min(...list.map((p) => p.bbox.min[i])) + Math.max(...list.map((p) => p.bbox.max[i]))) / 2 / M); };
+  for (const v of D.risks((id) => mid(by[id] ? [by[id]] : []))) {
+    if (v.rotor) { v.shape = { kind: 'disk-sector', center: mid(P.filter((p) => p.name === 'Lift rotor hub ' + v.rotor)).map((x) => x * M), axis: [0, 0, 1], range: 4000, spreadDeg: 15 }; delete v.rotor; }
+    if (v.wheel) { v.shape = { kind: 'disk-sector', center: mid(P.filter((p) => new RegExp('^Main gear, ' + (v.wheel === 'L' ? 'left' : 'right') + ' tires').test(p.name))).map((x) => x * M), axis: [0, 1, 0], range: 3000, spreadDeg: 15 }; delete v.wheel; }
+    if (v.at) { const rx = v.at; delete v.at; v.shape.center = mid(P.filter((p) => rx.test(p.name))).map((x) => x * M); }   // centered on the parts named
+    const r = C.addRiskVolume(Object.assign({ source: 'manual' }, v)); if (!r.ok) throw new Error(v.label + ': ' + r.err); }
+  const add = {}; for (const k of ['cadModels', 'cadLinks', 'cadSeq', 'zones', 'zonesSchema', 'zoneSeq', 'zoneBarriers', 'praVolumes', 'praVolumeSeq']) if (pc[k] !== undefined) add[k] = pc[k];
+  fs.writeFileSync(path.join(OUT, key + '_cad_data.js'), '// Generated by tools/demo/cad_common/build.js from ' + D.file + ' (sha256 ' + R.sha256 + '). Do not edit by hand.\nwindow.' + D.glob + ' = ' + JSON.stringify({ v: 2, fileName: D.file, sha256: R.sha256, projectConfig: add }) + ';\n');
+  const risk = (pc.praVolumes || []).map((v) => v.label + ' ' + C.partsInVolume(v.id, m.id).length);
+  return { demo: key, parts: P.length, sha256: R.sha256.slice(0, 12), zones: pc.zones.length, linked, unlinked: none, links: Object.keys(pc.cadLinks).length, placed: pc.zones.reduce((n, z) => n + (z.equipment || []).length, 0), partsInZones: C.containment(m.id).parts.filter((r) => r.zoneId).length, unitsNoZone: C.containment(m.id).parts.filter((r) => !r.zoneId && Object.values(by).some((p) => p.pid === r.pid)).map((r) => P.find((p) => p.pid === r.pid).designator), conflicts: ct.conflicts.length, risk, sizes, ms: Date.now() - t0 };
+}
+module.exports = { build };
+if (require.main === module) build(process.argv[2], process.argv[3]).then((r) => console.log(JSON.stringify(r))).catch((e) => { console.error(e.stack || e); process.exit(1); });

@@ -304,8 +304,8 @@ mut('zones with no exact body left unanswered (the page would run forever)', 'ts
 // ---------------------------------------------------------------- I  wiring
 {
     const iZ = IDX.indexOf('cad_zonal.js?v='), iI = IDX.indexOf('cad_import.js?v='), iS = IDX.indexOf('cad_shots.js?v='), iT = IDX.indexOf('cad_trueshape.js?v=');
-    check('I: cad_trueshape.js 1.0 loads once, right after cad_shots.js (after every CAD file it reads, leaving their own order alone)', iT > iZ && iT > iI && iT > iS && IDX.slice(iS, iT).split('<script').length === 2 && (IDX.match(/cad_trueshape\.js\?v=/g) || []).length === 1 && /cad_trueshape\.js\?v=1\.0" defer/.test(IDX));
-    check('I: version keys bumped: cad_zonal.js 1.10, cad_import.js 2.7, cad_viewer.js 2.10, cad_page.js 2.1', ['cad_zonal.js?v=1.10"', 'cad_import.js?v=2.7"', 'cad_viewer.js?v=2.10"', 'cad_page.js?v=2.1"'].every(k => IDX.indexOf(k) > 0));
+    check('I: cad_trueshape.js 1.1 loads once, right after cad_shots.js (after every CAD file it reads, leaving their own order alone)', iT > iZ && iT > iI && iT > iS && IDX.slice(iS, iT).split('<script').length === 2 && (IDX.match(/cad_trueshape\.js\?v=/g) || []).length === 1 && /cad_trueshape\.js\?v=1\.1" defer/.test(IDX));
+    check('I: version keys bumped: cad_zonal.js 1.10, cad_import.js 2.8, cad_viewer.js 2.11, cad_page.js 2.2', ['cad_zonal.js?v=1.10"', 'cad_import.js?v=2.8"', 'cad_viewer.js?v=2.11"', 'cad_page.js?v=2.2"'].every(k => IDX.indexOf(k) > 0));
     check('I: the import marks simplified meshes and its cache says so (ts: 1), and asks for a run after storing', /\.decimated = true/.test(IMP) && /ts: 1/.test(IMP) && (IMP.match(/SLCadTrueShape\.schedule\(/g) || []).length >= 2);
     check('I: the viewer asks for a run once a model is loaded', /SLCadTrueShape\.schedule\(/.test(VIEW));
     check('I: the zonal engine asks for a run on every save', /function _save\(\)[\s\S]{0,600}SLCadTrueShape\.schedule\(/.test(CZ));

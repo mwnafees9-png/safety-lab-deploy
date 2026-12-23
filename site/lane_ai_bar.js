@@ -1,6 +1,11 @@
 // 13 Sep 2026 (R19 step 3): native alert/confirm/prompt replaced by the app's own dialogs (slAlert/slConfirm/slPrompt) and typed toasts; see tests/regression_native_dialogs.test.js
 // ============================================================================
-// lane_ai_bar.js — v1.5 — THE AI ACTION BAR, IN THE LANE ITSELF.
+// lane_ai_bar.js — v1.6 — THE AI ACTION BAR, IN THE LANE ITSELF.
+//
+// v1.6, 16 Dec 2026 (Waqas: "we want an create with AI button on every analysis"; "Radia had it for some
+// assessments not for the AFHA"): the bar is drawn with the page for every account that has AI, before the AI
+// module is loaded (stand-in buttons that load it and then run), and the action that creates a page's analysis
+// reads "Create with AI" on every page. See the block above _actionsFor.
 //
 // v1.5, 30 Oct 2026: a page SECTION can carry the bar too (SECTION_ACTION_WRITES, mountSection): the combined
 // failure conditions panel under the aircraft and each system's FHA, whose one action proposes combinations.
@@ -134,7 +139,11 @@
         var out = {};
         try {
             var API = (typeof window !== 'undefined') ? window.SafetyLabAI : null;
-            if (!API || typeof API.launcherActions !== 'function') return out;
+            if (!API || typeof API.launcherActions !== 'function') {
+                // 16 Dec 2026: before the AI module is in, the nine lanes are known by name (the same two entries each)
+                if (_pending()) Object.keys(_HF_TAB_BY_NAME).forEach(function (n) { out['HF — ' + n + ' · draft from documents'] = _HF_TAB_BY_NAME[n]; out['HF — ' + n] = _HF_TAB_BY_NAME[n]; });
+                return out;
+            }
             // EACH HF LANE NOW HAS TWO LAUNCHER ENTRIES — a drafter, labelled
             // '… · draft from documents', and a recommender. The suffix is stripped to
             // find the lane; both labels are kept as separate keys, so both render, in
@@ -166,6 +175,45 @@
         return byLane;
     }
 
+    // ---- 16 Dec 2026: THE BUTTON IS THERE FROM THE FIRST PAGE, AND IT HAS ONE NAME ---------------------------------
+    // Waqas: "where did the AFHA synthesis with AI go, we want an create with AI button on every analysis"; "Radia had
+    // it for some assessments not for the AFHA". The bar used to be drawn only once the AI module was in the page, and
+    // nothing loaded the module for a licensed account, so the bar never showed. Now: an account that has AI
+    // (slAiEntitled, ai_loader.js) gets the bar with the page. Until the module is in, each button is a stand-in that
+    // loads it, redraws the bar and presses the real button; the module is also fetched in the background the first
+    // time such a page is opened. An account without AI gets no bar, as before (the student tier has no AI at all).
+    // THE NAME: the first action of a page, the one that creates the analysis, reads "Create with AI" on every page.
+    // A second action that does something else (review the trees, propose common cause groups, the human factors
+    // recommender) keeps its own words, because it does not create the analysis.
+    var CREATE = 'Create with AI';
+    function _loaded() { var A = (typeof window !== 'undefined') ? window.SafetyLabAI : null; return !!(A && typeof A.launcherActions === 'function'); }
+    function _entitled() { try { return typeof window !== 'undefined' && typeof window.slAiEntitled === 'function' && !!window.slAiEntitled(); } catch (_) { return false; } }
+    function _pending() { return !_loaded() && _entitled(); }
+    function _fetch() { try { if (typeof window.slLoadAI === 'function') { window._slAiIdleLoad = true; return Promise.resolve(window.slLoadAI()).then(function () { window._slAiIdleLoad = false; }, function () { window._slAiIdleLoad = false; }); } } catch (_) {} return Promise.resolve(); }
+    // the words on a button: the page's first action is "Create with AI"; any other keeps its own
+    function _words(label, i) { return i === 0 ? CREATE : label; }
+    // a stand-in button: loads the module, lets the caller redraw, then presses the real button with the same label
+    function _standIn(bar, label, text, redraw, attr) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn-cyan slab-ai-btn';
+        b.textContent = '✨ ' + text;
+        b.setAttribute('data-lane-ai', label); b.setAttribute('data-ai-standin', '1');
+        if (attr) b.setAttribute(attr[0], attr[1]);
+        b.title = text + ' — advisory; every result lands in a review gate you accept or dismiss.';
+        b.onclick = function () {
+            b.disabled = true; b.textContent = '✨ ' + text + ' …';
+            _fetch().then(function () {
+                var host = bar.parentNode; try { redraw(); } catch (_) {}
+                if (!_loaded()) { try { if (typeof showToast === 'function') showToast('The AI could not be loaded. Check the connection and try again.', 'warning', 5000); } catch (_) {} b.disabled = false; b.textContent = '✨ ' + text; return; }
+                var real = null;
+                try { Array.prototype.forEach.call((host || document).querySelectorAll('.slab-ai-btn[data-lane-ai]'), function (x) { if (!real && x.getAttribute('data-lane-ai') === label && !x.getAttribute('data-ai-standin')) real = x; }); } catch (_) {}
+                if (real && !real.disabled) real.click();
+                else if (real && real.title) { try { if (typeof showToast === 'function') showToast(real.title, 'warning', 6000); } catch (_) {} }
+            }).catch(function () { try { b.disabled = false; b.textContent = '\u2728 ' + text; } catch (_) {} });
+        };
+        bar.appendChild(b);
+        return b;
+    }
     function _actionsFor(tabId) {
         var labels = _lanesFromWrites()[tabId];
         if (!labels || !labels.length) return [];
@@ -219,17 +267,20 @@
         if (!view) return false;
         _mountSections(view);
         var existing = view.querySelector(':scope > .slab-ai-bar');
-        if (!acts.length) { if (existing) existing.remove(); return false; }
+        var waiting = !acts.length && _pending() ? (_lanesFromWrites()[tabId] || []) : [];
+        if (!acts.length && !waiting.length) { if (existing) existing.remove(); return false; }
         _ensureStyles();
 
         var bar = existing || document.createElement('div');
         bar.className = 'slab-ai-bar';
         bar.innerHTML = '';
+        if (waiting.length) { waiting.forEach(function (label, i) { _standIn(bar, label, _words(label, i), function () { mount(tabId); }); }); _fetch(); }
         acts.forEach(function (a, i) {
             var b = document.createElement('button');
             b.type = 'button';
             b.className = 'btn-cyan slab-ai-btn';
-            b.textContent = '✨ ' + a.label;
+            var words = _words(a.label, i);
+            b.textContent = '✨ ' + words;
             b.setAttribute('data-lane-ai', a.label);
             // Show the gate rather than only enforcing it. SafetyLabAI gates the action
             // itself, so a click on an unready analysis is refused with the reason either
@@ -243,10 +294,10 @@
             if (rd && !rd.ready) {
                 b.disabled = true;
                 b.classList.add('slab-ai-blocked');
-                b.textContent = '✨ ' + a.label + ' — needs ' + rd.need;
-                b.title = a.label + ' cannot run yet: it needs ' + rd.need + '. ' + (a.sub || '');
+                b.textContent = '✨ ' + words + ' — needs ' + rd.need;
+                b.title = words + ' cannot run yet: it needs ' + rd.need + '. ' + (a.sub || '');
             } else {
-                b.title = (a.sub || '') + ' — advisory; every result lands in a review gate you accept or dismiss.';
+                b.title = (i === 0 ? a.label + '. ' : '') + (a.sub || '') + ' — advisory; every result lands in a review gate you accept or dismiss.';
             }
             b.onclick = function () {
                 // 30 Oct 2026: an aircraft page drafts the aircraft (the AI Assistant page asks for the scope)
@@ -314,29 +365,31 @@
         var existing = view.querySelector(':scope > .slab-ai-bar');
         var sy = _activeSystem();
         var acts = sy ? _sysActionsFor(page) : [];
-        if (!acts.length) { if (existing) existing.remove(); return false; }
+        var waiting = (sy && !acts.length && _pending()) ? Object.keys(SYS_ACTION_WRITES).filter(function (l) { return SYS_ACTION_WRITES[l].page === page; }) : [];
+        if (!acts.length && !waiting.length) { if (existing) existing.remove(); return false; }
         _ensureStyles();
         var bar = existing || document.createElement('div');
         bar.className = 'slab-ai-bar';
         bar.setAttribute('data-sys-lane', String(sy.id));
         bar.innerHTML = '';
         var sysName = String(sy.name || sy.id);
+        if (waiting.length) { waiting.forEach(function (label) { _standIn(bar, label, CREATE, function () { mountSys(page); }, ['data-sys-lane-ai', SYS_ACTION_WRITES[label].text]); }); _fetch(); }
         acts.forEach(function (x) {
             var a = x.a;
             var b = document.createElement('button');
             b.type = 'button';
             b.className = 'btn-cyan slab-ai-btn';
-            b.textContent = '✨ ' + x.text;
+            b.textContent = '✨ ' + CREATE;
             b.setAttribute('data-lane-ai', a.label);
             b.setAttribute('data-sys-lane-ai', x.text);
             var need = _sysGate(a, sy);
             if (need) {
                 b.disabled = true;
                 b.classList.add('slab-ai-blocked');
-                b.textContent = '✨ ' + x.text + ' — needs ' + need;
-                b.title = x.text + ' cannot run yet: it needs ' + need + '.';
+                b.textContent = '✨ ' + CREATE + ' — needs ' + need;
+                b.title = CREATE + ' (' + x.text + ') cannot run yet: it needs ' + need + '.';
             } else {
-                b.title = (a.sub || '') + ' — for ' + sysName + ' only. Advisory; every result lands in a review gate you accept or dismiss.';
+                b.title = x.text + '. ' + (a.sub || '') + ' — for ' + sysName + ' only. Advisory; every result lands in a review gate you accept or dismiss.';
             }
             b.onclick = function () {
                 var cur = _activeSystem();
@@ -393,12 +446,15 @@
     function mountSection(slot, section, scope) {
         if (typeof document === 'undefined' || !slot) return false;
         var acts = _sectionActionsFor(section);
-        if (!acts.length) { slot.innerHTML = ''; return false; }
+        var waiting = (!acts.length && _pending()) ? Object.keys(SECTION_ACTION_WRITES).filter(function (l) { return SECTION_ACTION_WRITES[l].section === section; }) : [];
+        if (!acts.length && !waiting.length) { slot.innerHTML = ''; return false; }
         _ensureStyles();
         var bar = slot.querySelector ? slot.querySelector('.slab-ai-bar') : null;
         if (!bar) { bar = document.createElement('div'); bar.className = 'slab-ai-bar'; bar.style.margin = '0'; slot.innerHTML = ''; slot.appendChild(bar); }
         bar.innerHTML = '';
         bar.setAttribute('data-ai-section', section);
+        // 16 Dec 2026: a section's button is there before the AI module is; it keeps its own words (it proposes, it does not create the page)
+        if (waiting.length) { waiting.forEach(function (label) { _standIn(bar, label, SECTION_ACTION_WRITES[label].text, function () { mountSection(slot, section, scope); }, ['data-section-ai', section]); }); return true; }
         var where = (scope && scope.systemId) ? String(scope.systemName || scope.systemId) + ' only' : 'aircraft level';
         acts.forEach(function (x) {
             var a = x.a;
@@ -523,6 +579,15 @@
             (document.head || document.documentElement).appendChild(st);
         } catch (_) {}
     }
+    // 16 Dec 2026: when the AI module arrives, the page on screen swaps its stand-in buttons for the real ones
+    function _remountShown() {
+        try {
+            Array.prototype.forEach.call(document.querySelectorAll('[id^="view-"]'), function (v) { if (v.offsetParent !== null || v.style.display === 'block') { try { mount(v.id.replace(/^view-/, '')); } catch (_) {} } });
+            Array.prototype.forEach.call(document.querySelectorAll('[id^="ws-view-"]'), function (v) { if (v.offsetParent !== null) { try { mountSys(v.id.replace(/^ws-view-/, '')); } catch (_) {} } });
+        } catch (_) {}
+    }
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('slab-ai-loaded', function () { setTimeout(_remountShown, 0); });
+    API.CREATE = CREATE; API.pending = _pending; API.remountShown = _remountShown;
     if (typeof window !== 'undefined') window.LANE_AI_BAR = API;
     if (typeof module !== 'undefined') module.exports = API;
 })();

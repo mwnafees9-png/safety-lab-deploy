@@ -1,0 +1,63 @@
+{
+"kestrel": [
+  ["Z-NOSE", "Nose avionics bay", [0.3, 2.3, -0.75, 0.75, 1.12, 2.3]],
+  ["Z-NLGB", "Nose landing gear bay", [1.3, 2.4, -0.3, 0.3, 0.6, 1.12]],
+  ["Z-FDCK", "Flight deck and instrument panel", [2.3, 3.9, -0.84, 0.84, 1.32, 2.85]],
+  ["Z-CABIN", "Passenger cabin and pressure vessel", [3.9, 10.25, -0.84, 0.84, 1.32, 2.88]],
+  ["Z-CWG", "Center wing / fuel gallery", [5.0, 7.5, -0.95, 0.95, 0.9, 1.32]],
+  ["Z-BATT", "Battery and hot-battery bus bay", [7.5, 8.6, -0.7, 0.7, 0.9, 1.32]],
+  ["Z-AFTE", "Aft fuselage equipment bay", [10.25, 11.9, -0.75, 0.75, 1.05, 2.85]],
+  ["Z-TCONE", "Tail cone and empennage runs", [11.9, 14.3, -2.9, 2.9, 1.5, 4.7]],
+  ["Z-NACL", "Left nacelle", [3.4, 8.1, -3.1, -2.2, 1.24, 2.25]],
+  ["Z-MLGW", "Left main landing gear wheel well", [5.5, 6.8, -2.9, -2.4, 0, 1.24]],
+  ["Z-WBXL", "Left wing box and fuel bay", [5.0, 7.5, -8.9, -3.1, 1.0, 2.3]],
+  ["Z-NACR", "Right nacelle", [3.4, 8.1, 2.2, 3.1, 1.24, 2.25]],
+  ["Z-MLGR", "Right main landing gear wheel well", [5.5, 6.8, 2.4, 2.9, 0, 1.24]],
+  ["Z-WBXR", "Right wing box and fuel bay", [5.0, 7.5, 3.1, 8.9, 1.0, 2.3]]
+],
+"halcyon": [
+  ["Z-60", "Forward avionics bay", [0.2, 1.18, -0.72, 0.72, 1.1, 2.3]],
+  ["Z-10", "Forward flight-deck bay, left", [1.18, 2.6, -0.9, 0, 1.02, 2.4]],
+  ["Z-20", "Left wing root equipment bay", [5.2, 7.2, -0.95, 0, 2.92, 3.5]],
+  ["Z-11", "Forward flight-deck bay, right", [1.18, 2.6, 0, 0.9, 1.02, 2.4]],
+  ["Z-21", "Right wing root equipment bay", [5.2, 7.2, 0, 0.95, 2.92, 3.5]],
+  ["Z-30", "Energy store compartment", [4.15, 6.85, -0.9, 0.9, 0.59, 1.17]],
+  ["Z-40", "Turbogenerator bay", [7.5, 10.7, -0.8, 0.8, 2.3, 3.7]],
+  ["Z-45", "Left nacelle", [3.9, 7.8, -3.3, -2.6, 2.9, 3.6]],
+  ["Z-63", "Left wing box and float strut", [5.0, 7.9, -9.1, -0.95, 0.95, 3.6]],
+  ["Z-46", "Right nacelle", [3.9, 7.8, 2.6, 3.3, 2.9, 3.6]],
+  ["Z-64", "Right wing box and float strut", [5.0, 7.9, 0.95, 9.1, 0.95, 3.6]],
+  ["Z-50", "Hull compartment, forward", [0.4, 4.15, -0.95, 0.95, 0.55, 1.17]],
+  ["Z-51", "Hull compartment, aft", [6.85, 13.4, -0.95, 0.95, 0.75, 1.9]],
+  ["Z-61", "Cabin and occupant volume", [2.6, 8.8, -0.9, 0.9, 1.17, 2.92]],
+  ["Z-62", "Empennage and control runs", [10.7, 14.1, -2.9, 2.9, 1.9, 5.5]],
+  ["Z-65", "Energy-store vent path and overboard duct", [6.3, 6.85, 0.5, 0.95, 1.0, 2.95]]
+],
+"vayu": [
+  ["Z-NOSE", "Nose bay", [0, 1.0, -0.65, 0.65, 0.6, 1.75]],
+  ["Z-FCC", "Avionics bay", [4.14, 5.17, -0.72, 0.72, 1.5, 2.13]],
+  ["Z-CAB", "Cabin and flight deck", [1.0, 4.13, -0.8, 0.8, 0.9, 2.0]],
+  ["Z-PACK-F", "Forward battery bay, packs 1 to 3", [1.05, 4.13, -0.72, 0.72, 0.55, 0.885]],
+  ["Z-PACK-A", "Aft battery bay, packs 4 to 6", [4.14, 5.17, -0.72, 0.72, 0.62, 1.5]],
+  ["Z-THM", "Thermal management bay", [5.19, 6.4, -0.6, 0.6, 0.9, 2.05]],
+  ["Z-LDG", "Landing gear", [0.6, 5.0, -1.3, 1.3, 0, 0.75]],
+  ["Z-EWIS", "High-voltage and signal routing spine", [1.4, 6.0, -0.5, 0.5, 2.0, 2.3]],
+  ["Z-BOOM-FL", "Forward-left rotor boom", [-0.8, 2.95, -3.5, -1.6, 1.95, 2.8]],
+  ["Z-BOOM-AL", "Aft-left rotor boom", [4.9, 8.8, -3.5, -1.6, 1.95, 2.8]],
+  ["Z-WING-L", "Left wing", [3.0, 5.5, -6.3, -0.8, 1.8, 3.3]],
+  ["Z-BOOM-FR", "Forward-right rotor boom", [-0.8, 2.95, 1.6, 3.5, 1.95, 2.8]],
+  ["Z-BOOM-AR", "Aft-right rotor boom", [4.9, 8.8, 1.6, 3.5, 1.95, 2.8]],
+  ["Z-WING-R", "Right wing", [3.0, 5.5, 0.8, 6.3, 1.8, 3.3]]
+],
+"barracuda": [
+  ["Z-U-FWD", "Forward avionics bay", [0.0, 0.7, -0.22, 0.22, 0.8, 1.23]],
+  ["Z-U-ANT", "Antenna group and mast", [0.7, 1.03, -0.2, 0.2, 1.13, 1.45]],
+  ["Z-U-PAY", "Payload bay", [0.7, 1.03, -0.24, 0.24, 0.66, 1.13]],
+  ["Z-U-BATT", "Main energy bay", [1.03, 1.64, -0.24, 0.24, 0.78, 1.26]],
+  ["Z-U-AFT", "Aft termination and energy bay", [1.64, 2.24, -0.24, 0.24, 0.78, 1.12]],
+  ["Z-U-PROP", "Propulsion bay and motor mount", [2.24, 3.15, -0.22, 0.22, 0.8, 1.18]],
+  ["Z-U-TAIL", "Tail boom and empennage", [2.1, 3.1, -0.72, 0.72, 1.12, 1.8]],
+  ["Z-U-WINGL", "Left wing", [1.1, 2.05, -1.52, -0.24, 0.88, 1.05]],
+  ["Z-U-WINGR", "Right wing", [1.1, 2.05, 0.24, 1.52, 0.88, 1.05]]
+]
+}

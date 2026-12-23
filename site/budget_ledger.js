@@ -363,8 +363,8 @@
         const host = document.getElementById('view-budget');
         if (!host) return;
         // A9 — margins are allocation artifacts: refresh them before reading
-        // (only pages with a declared target allocate; that is the honest scope).
-        try { if (typeof window._slSharedStrictestRound === 'function') window._slSharedStrictestRound(); } catch (_) {}
+        // (only pages with a declared target allocate; that is the honest scope). 19 Dec 2026: only when something changed.
+        try { if (typeof window._slSharedStrictestRoundIfChanged === 'function') window._slSharedStrictestRoundIfChanged(); else if (typeof window._slSharedStrictestRound === 'function') window._slSharedStrictestRound(); } catch (_) {}
         const rows = budgetLedgerRows();
         const st = budgetLedgerStats(rows);
         let html = '<h3>Budget Ledger <span style="font-size:13px; font-weight:500; color:var(--color-text-tertiary); margin-left:8px;">— every published allocation vs its verified result, one table (ARP 4761A G.13 / B.4.1 / D.4.2)</span></h3>';

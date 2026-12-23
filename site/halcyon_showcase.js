@@ -70,6 +70,7 @@
         var data;
         try { data = window.SL_SHOWCASE_HALCYON.build(); }
         catch (err) { try { showToast('Could not build the demo: ' + ((err && err.message) || err), 'error', 4500); } catch (_) {} return; }
+        try { if (window.SLDemoCad) await SLDemoCad.add('halcyon', data); } catch (_) {}   // the CAD model, zones, links and risk volumes (demo_cad.js)
         try {
             if (typeof _applyProjectData === 'function') _applyProjectData(data);
             else if (typeof window._applyProjectData === 'function') window._applyProjectData(data);

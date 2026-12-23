@@ -25,7 +25,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '1.0';
+    var VERSION = '1.1';
     var MAX_DEPTH = 8;           // a triangle is split at most 8 times (4^8 pieces) before it is called edge (cones, rotor
                                  // sectors and zone bodies; boxes and spheres are answered exactly, with no splitting)
 
@@ -442,7 +442,7 @@
         if (!m || !m.sha256) return Promise.resolve({ ok: false, why: 'no model' });
         var need = E.trueShapeNeeds(cadId); if (!need.zones.length && !need.risks.length) return Promise.resolve({ ok: true, nothing: true });
         _emit({ cadId: cadId, phase: 'reading', frac: 0 });
-        return Promise.resolve(I.cacheGet(m.sha256)).catch(function () { return null; }).then(function (payload) {
+        return Promise.resolve(I.cacheGet(m.sha256)).catch(function () { return null; }).then(function (p0) { var B = !p0 && root.SLCadBundle ? root.SLCadBundle.of(m) : null; return B && B.ready ? B.ready().catch(function () { return null; }) : p0; }).then(function (payload) {
             if (!payload) { _emit({ cadId: cadId, phase: 'no-shapes', why: 'The shapes of ' + (m.fileName || 'this model') + ' are not on this computer. Open the model once here to read them.' }); return { ok: false, why: 'no cache' }; }
             var geom = I.normalizeGeometry(payload); geom.ts = payload.ts || geom.ts || 0;
             var input = E.trueShapeInput(cadId, need);

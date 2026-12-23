@@ -19,7 +19,7 @@
  *   a1        { case: 0 | 1 }       does this mix cause the failure condition
  *   a2        { case: level }       for the mixes that do not: which lesser outcome (0 = the best)
  *   hist      [[ 'a1' | 'a2', [cases] ]]   what each answer wrote (for undo)
- *   budgets   { '<column>|<state>': probability }     indep: { key: false } an independence principle turned down
+ *   budgets, indep   left by builds before v2.1; read by nothing (v2.1 below)
  *   sent      { by, at }
  *
  * v1.5, 23 Nov 2026 (Waqas, after the book's CoFFE was read through: "yes lets get this done now"):
@@ -32,26 +32,21 @@
  *      is left out and the CoFFE cannot be sent until it is answered. The gate drawing shows each event's ways.
  *   2. ONE TABLE, SEVERAL FAILURE CONDITIONS. Each lesser outcome is said to be a failure condition of its own in the AFHA,
  *      or not (the book: case 27, wheel brakes alone, low-speed overrun, Hazardous, which sets FF1.1 below 1.0E-07). A linked
- *      outcome gets its own gate ("this outcome or worse") and its own math check against its failure condition, on the
- *      same budgets, so every event must meet the strictest use. That failure condition's CoFFE is this table: its CoFFE
+ *      outcome gets its own gate ("this outcome or worse"), which goes into its own fault tree. That failure condition's
+ *      CoFFE is this table: its CoFFE
  *      Autopilot points here, and its PASA appendix shows its part.
  *   3. EACH OUTCOME SAYS WHAT IT MEANS (the book's PASA-ASMP-01: high speed is above 30 knots); it goes to the PASA as an
  *      assumption with the MAC's state definitions and the Interdependence "no effect" reasons (apx_bridge.js).
  *   4. THE CMA LIST (Table Q.4-12): every combination that does not rest on one resource, with the independence
  *      principles it represents; kept on send in projectConfig.apx.cma[<failure condition>] for the CMA.
- *   5. BUDGETS PER FLIGHT. The gate is a product of probabilities of failures in the same flight, so each budget is a
- *      probability per flight (the book: "for a landing"), and the result is turned into a rate per flight hour by the one
- *      rule the rest of the tool uses (SLTopBasis.meets, over the failure condition's own tree) before it is compared with
- *      the objective. Before this the per-flight product was compared with the per-flight-hour objective directly.
+ *   5. (retired in v2.1: the CoFFE no longer takes budgets)
  *   rec.outFc { i: fcKey | 'none' } (1 <= i < last), rec.outDef { i: text } (0 <= i < last)
  * v1.6, 23 Nov 2026 (Waqas, on a failure condition claimed by two tables, or claimed while it has its own table: "is there a
  * world where we show it with a note and claim that there is a more conservative use of this"; agreed: combine, name the
  * driver, check the two against each other; "ok lets get it done"):
  *   SOURCES. A failure condition's CoFFE sources are its own table (when it has one) and every other table that names it as
- *   an outcome. Each is shown with its gate and its number. Both routes cause it, so taking the bigger one alone would leave
- *   the other out: the figure checked against its objective is the SUM of the sources' probabilities per flight, never lower
- *   than the true one (exact when the routes never happen in the same flight; a combination two tables both hold is counted
- *   twice, which overstates, and the note says so). The source with the larger share is named as the driver.
+ *   an outcome. Each is shown with its gate; both are routes to it. (v2.1: the numbers and their sum are gone with the
+ *   budgets; the fault tree holds every number.)
  *   DISAGREEMENT. Where two sources share assembly groups, the simple cases (one failure alone, or two together, everything
  *   else working) are compared: one says it causes the failure condition, the other says it does not, that is a finding.
  *   Its own table is never shelved: a failure condition with its own answers keeps its table live; one with none is pointed
@@ -59,11 +54,19 @@
  *
  * v1.9, 26 Nov 2026: a comment button on every case of the CoFFE table (comment_kinds.js kind 'coffe').
  *
+ * v2.1, 17 Dec 2026 (Waqas: "the budgets and independence page makes no sense the budgets come from the fault trees period";
+ * "fault trees is where independence and budgets are decided and converted to requirements"): the "Budgets and
+ * independence" screen is gone; four screens. The CoFFE works out the logic only: which mixes cause the failure condition,
+ * the gate, the combinations and the common resource pairs. It takes no budget and asks no independence question. The
+ * independence principles of Table Q.4-12 are still written out (they say what the gate relies on, worked out from the
+ * table), every one of them, with nothing to turn down: whether independence is claimed, and what it buys, is decided on the
+ * fault tree's AND gates and by the CMA. Budgets and turn-downs stored by earlier builds are left in place and read by nothing.
+ *
  * API (window.SLApxCof): model, act. Tests: tests/regression_apx_coffe_20261115.test.js.
  * ==========================================================================*/
 (function (root) {
     'use strict';
-    var VERSION = '1.9';   // 1.8 24 Nov 2026: on for everyone (wording: the earlier CoFFE questions)   // 1.7 23 Nov 2026: the shortest route counts failures by the units that have to be lost (both of a pair = 2), a resource failure that does it alone = 1   // 1.6 23 Nov 2026: every CoFFE source of a failure condition shown, added together for the check, the driver named, the sources checked against each other   // 1.5 23 Nov 2026: resource failures by what they do; one table for several failure conditions; outcome definitions; the CMA list; budgets per flight   // 1.4 23 Nov 2026: a backup whose change-over can fail on its own is drawn under its loss as its two ways   // 1.3 17 Nov 2026: no ARP table or figure numbers on the captions   // 1.1 17 Nov 2026: the functional failures are the lines the tool added to each system's FHA; each line's effect on its own is written from the CoFFE table
+    var VERSION = '2.1';   // 2.1 17 Dec 2026: no budgets and no independence question in the CoFFE; four screens   // 2.0 16 Dec 2026: five screens, down from eight (see render)   // 1.8 24 Nov 2026: on for everyone (wording: the earlier CoFFE questions)   // 1.7 23 Nov 2026: the shortest route counts failures by the units that have to be lost (both of a pair = 2), a resource failure that does it alone = 1   // 1.6 23 Nov 2026: every CoFFE source of a failure condition shown, added together for the check, the driver named, the sources checked against each other   // 1.5 23 Nov 2026: resource failures by what they do; one table for several failure conditions; outcome definitions; the CMA list; budgets per flight   // 1.4 23 Nov 2026: a backup whose change-over can fail on its own is drawn under its loss as its two ways   // 1.3 17 Nov 2026: no ARP table or figure numbers on the captions   // 1.1 17 Nov 2026: the functional failures are the lines the tool added to each system's FHA; each line's effect on its own is written from the CoFFE table
     var A = root.SLApxAuto, X = root.SLApx, M = root.SLApxMac;
     if (!A || !A.kit || !X || !M || !M.model) { if (typeof module !== 'undefined' && module.exports) module.exports = { VERSION: VERSION, missing: true }; return; }
     var K = A.kit, E = K.E, S = K.S, T = K.T, arr = K.arr, safe = K.safe, lc = K.lc, MM = M.model, note = M.note, joinAnd = MM.joinAnd;
@@ -73,7 +76,7 @@
     function rec(fcKey) {
         var s = apx(); if (!s.cof || typeof s.cof !== 'object') s.cof = {};
         var r = s.cof[fcKey]; if (!r || typeof r !== 'object') r = s.cof[fcKey] = {};
-        ['a1', 'a2', 'budgets', 'indep', 'outFc', 'outDef'].forEach(function (k) { if (!r[k] || typeof r[k] !== 'object') r[k] = {}; });
+        ['a1', 'a2', 'outFc', 'outDef'].forEach(function (k) { if (!r[k] || typeof r[k] !== 'object') r[k] = {}; });
         if (!Array.isArray(r.hist)) r.hist = [];
         if (!Array.isArray(r.outcomes) || r.outcomes.length < 2) r.outcomes = ['', ''];
         return r;
@@ -114,29 +117,20 @@
     }
     function ownStarted(fc) { var r = peek(fc.key); return !!(r && (r.ownToo || r.sent || r.wasSent || (r.a1 && Object.keys(r.a1).length))); }
     // The CoFFE sources of a failure condition: its own table, then each table that claims it. Each: { label, owner, i, sol,
-    // g, mc, causes(case) }. onlySent: the PASA counts only what was sent.
+    // g, causes(case) }. onlySent: the PASA counts only what was sent.
     function sourcesFor(fc2, onlySent) {
         var out = [];
         if (ownStarted(fc2) && (!onlySent || (peek(fc2.key) || {}).sent) && named(fc2) && ready(fc2)) {
             var s0 = solved(fc2);
-            if (s0 && !s0.error && s0.done) { var g0 = gate(fc2, s0); out.push({ own: true, owner: fc2, label: 'its own CoFFE table', sol: s0, g: g0, mc: g0 ? checkGate(g0, (peek(fc2.key) || {}).budgets || {}, fc2) : null, causes: function (c) { return s0.lvl[c] == null ? null : s0.lvl[c] === s0.FL; } }); }
+            if (s0 && !s0.error && s0.done) { var g0 = gate(fc2, s0); out.push({ own: true, owner: fc2, label: 'its own CoFFE table', sol: s0, g: g0, causes: function (c) { return s0.lvl[c] == null ? null : s0.lvl[c] === s0.FL; } }); }
         }
         coveredByAll(fc2).forEach(function (cb) {
             if (onlySent && !(peek(cb.fc.key) || {}).sent) return;
             var s1 = named(cb.fc) && ready(cb.fc) ? solved(cb.fc) : null; if (!s1 || s1.error || !s1.done) return;
             var g1 = linkedGate(cb.fc, s1, cb.i), L = s1.FL - cb.i;
-            out.push({ own: false, owner: cb.fc, i: cb.i, name: cb.name, label: 'the outcome "' + cb.name + '" of the CoFFE table for ' + cb.fc.fcId, sol: s1, g: g1, mc: g1 ? checkGate(g1, (peek(cb.fc.key) || {}).budgets || {}, fc2) : null, causes: function (c) { return s1.lvl[c] == null ? null : s1.lvl[c] >= L; } });
+            out.push({ own: false, owner: cb.fc, i: cb.i, name: cb.name, label: 'the outcome "' + cb.name + '" of the CoFFE table for ' + cb.fc.fcId, sol: s1, g: g1, causes: function (c) { return s1.lvl[c] == null ? null : s1.lvl[c] >= L; } });
         });
         return out;
-    }
-    // The sources added together (probabilities per flight), turned into a rate per flight hour over fc2's own tree, and the driver.
-    function combined(fc2, onlySent) {
-        var src = sourcesFor(fc2, onlySent); if (src.length < 2) return { sources: src, n: src.length };
-        var withGate = src.filter(function (x) { return x.g; }), open = withGate.filter(function (x) { return !x.mc || x.mc.missing || x.mc.error || x.mc.p == null; });
-        if (open.length) return { sources: src, n: src.length, open: open };
-        var p = Math.min(1, withGate.reduce(function (a, x) { return a + x.mc.p; }, 0)), drv = withGate.slice().sort(function (a, b) { return b.mc.p - a.mc.p; })[0];
-        var tg = target(fc2), TB = root.SLTopBasis, page = safe(function () { return MM.acTree(fc2); }, null), m = tg != null && TB && TB.meets ? safe(function () { return TB.meets(p, tg, page); }, null) : null;
-        return { sources: src, n: src.length, p: p, driver: drv || null, share: drv && p > 0 ? drv.mc.p / p : null, target: tg, rate: m ? m.rate : null, hours: m ? m.hours : null, ok: tg == null || !m ? null : m.pass };
     }
     // Where two sources share assembly groups: the cases with one or two failures and everything else working, compared.
     function disagreements2(fc2, onlySent) {
@@ -156,11 +150,10 @@
     }
     function sourcesHtml(fc2) {
         var src = sourcesFor(fc2, false); if (!src.length) return '';
-        var cmb = combined(fc2, false), dis = disagreements2(fc2, false), h = '';
-        h += '<div class="apx-cap">The CoFFE sources of ' + E(fc2.fcId) + '</div><div class="apx-tw"><table data-sl-worksheet="1" class="apx-arp"><tr><th>Source</th><th>Probability per flight</th><th>Share</th></tr>'
-            + src.map(function (x) { var p = x.mc && x.mc.p != null ? x.mc.p : null; return '<tr><td class="l">' + E(x.label.charAt(0).toUpperCase() + x.label.slice(1)) + '</td><td>' + (!x.g ? 'No mix causes it' : p == null ? 'Budgets not all given' : E(fmt(p))) + '</td><td>' + (cmb.p && p != null ? Math.round(100 * p / cmb.p) + '%' : '') + '</td></tr>'; }).join('') + '</table></div>';
-        if (src.length > 1) h += note(cmb.ok === false ? 'bad' : cmb.ok ? 'good' : '', cmb.open ? E(fc2.fcId) + ' has ' + src.length + ' CoFFE sources. They are added together once each has all its budgets (' + E(joinAnd(cmb.open.map(function (x) { return x.label; }))) + ' still to give).'
-            : '<b>' + E(fc2.fcId) + ' has ' + src.length + ' CoFFE sources, added together: ' + E(fmt(cmb.p)) + ' per flight' + (cmb.rate != null ? ' = ' + E(fmt(cmb.rate)) + ' per flight hour over a ' + Number(cmb.hours).toFixed(2) + ' h flight, ' + (cmb.ok ? 'within' : 'over') + ' the ' + E(fmt(cmb.target)) + ' objective' : '') + '.</b> Each source is a different route to it, so the figure is their sum: never lower than the true one, exact when the routes never happen in the same flight, and higher than the truth where two sources hold the same combination. ' + (cmb.driver ? 'The driver is ' + E(cmb.driver.label) + ' (' + Math.round(100 * cmb.share) + '%).' : ''));
+        var dis = disagreements2(fc2, false), h = '';
+        h += '<div class="apx-cap">The CoFFE sources of ' + E(fc2.fcId) + '</div><div class="apx-tw"><table data-sl-worksheet="1" class="apx-arp"><tr><th>Source</th><th>Causes it</th></tr>'
+            + src.map(function (x) { return '<tr><td class="l">' + E(x.label.charAt(0).toUpperCase() + x.label.slice(1)) + '</td><td>' + (x.g ? 'Yes: its gate goes into the fault tree' : 'No mix causes it') + '</td></tr>'; }).join('') + '</table></div>';
+        if (src.length > 1) h += note('', E(fc2.fcId) + ' has ' + src.length + ' CoFFE sources. Each is a different route to it, so its fault tree takes every one of them.');
         if (dis.length) h += note('bad', '<b>Finding: the sources disagree on ' + dis.length + ' case' + (dis.length > 1 ? 's' : '') + '.</b> The same failures with everything else working are answered two ways. Either the answers or the performance data need a second look.') + '<div class="apx-tw"><table data-sl-worksheet="1" class="apx-arp"><tr><th>With everything else working</th><th>Says it causes ' + E(fc2.fcId) + '</th><th>Says it does not</th></tr>' + dis.map(function (x) { return '<tr><td class="l">' + E(x.what.charAt(0).toUpperCase() + x.what.slice(1)) + '</td><td class="l">' + E(x.aSays ? x.a : x.b) + '</td><td class="l">' + E(x.aSays ? x.b : x.a) + '</td></tr>'; }).join('') + '</table></div>';
         return h;
     }
@@ -282,36 +275,10 @@
     }
     function gate(fc, sol) { var rows = fcRows(fc, sol); return rows.length ? X.gate(rows.map(function (r) { return r.c; }), sol.cols) : null; }
     function gateEvents(g) { if (!g) return []; var out = [], seen = {}; (g.shape === 'core-any' ? g.core.concat(g.any) : [].concat.apply([], g.sets)).forEach(function (e) { var k = e.col + '|' + e.st; if (!seen[k]) { seen[k] = 1; out.push(e); } }); return out; }
-    function target(fc) { var f = K.fn('getSafetyTarget'), t = f ? safe(function () { return f(fc.sev); }, null) : null; return t && typeof t.prob === 'number' ? t.prob : null; }
-    // The gate's probability per flight from the budgets (each a probability per flight), turned into a rate per flight hour
-    // over the failure condition's own tree (SLTopBasis: the flight time, then -ln(1 - P) / t) and compared with the objective.
-    function checkGate(g, b, fc2) {
-        var evs = gateEvents(g), missing = evs.filter(function (e) { var v = b[e.col + '|' + e.st]; return !(v > 0 && v <= 1); });
-        if (missing.length) return { g: g, missing: missing.length, of: evs.length };
-        var p; try { p = X.gateProbability(g, b); } catch (e) { return { g: g, error: e && e.message ? e.message : String(e) }; }
-        var tg = target(fc2), TB = root.SLTopBasis, page = safe(function () { return MM.acTree(fc2); }, null), m = tg != null && TB && TB.meets ? safe(function () { return TB.meets(p.p, tg, page); }, null) : null;
-        return { g: g, p: p.p, core: p.core, any: p.any, target: tg, rate: m ? m.rate : null, hours: m ? m.hours : null, source: m ? m.source : null, ok: tg == null || !m ? null : m.pass };
-    }
-    function mathCheck(fc, sol) { var g = gate(fc, sol); if (!g) return null; return checkGate(g, (peek(fc.key) || {}).budgets || {}, fc); }
-    // each lesser outcome that is a failure condition of its own: its gate is "this outcome or worse", on the same budgets
+    // each lesser outcome that is a failure condition of its own: its gate is "this outcome or worse"
     function linkedGate(fc, sol, i) { var L = sol.FL - i, rows = X.minimal(sol.cases.filter(function (c) { return sol.lvl[c] != null && sol.lvl[c] >= L; }), sol.cols); return rows.length ? X.gate(rows, sol.cols) : null; }
     function linkedChecks(fc, sol) {
-        var b = (peek(fc.key) || {}).budgets || {};
-        return linkedOutcomes(fc).map(function (o) { var g = linkedGate(fc, sol, o.i); return { i: o.i, name: o.name, fc: o.fc, g: g, mc: g ? checkGate(g, b, o.fc) : null }; });
-    }
-    // every event that needs a budget: the failure condition's gate, then each linked outcome's; with the failure conditions it serves
-    function budgetEvents(fc, sol) {
-        var out = [], add = function (e, f) { var k = e.col + '|' + e.st, x = out.filter(function (y) { return y.k === k; })[0]; if (!x) out.push(x = { k: k, e: e, fcs: [] }); if (x.fcs.indexOf(f) === -1) x.fcs.push(f); };
-        gateEvents(gate(fc, sol)).forEach(function (e) { add(e, fc.fcId); });
-        linkedChecks(fc, sol).forEach(function (l) { gateEvents(l.g).forEach(function (e) { add(e, l.fc.fcId); }); });
-        return out;
-    }
-    function mathWords(mc, g, b, sev) {
-        if (!mc) return '';
-        var sum = (g.shape === 'core-any' ? g.core.map(function (e) { return fmt(b[e.col + '|' + e.st]); }).join(' x ') + ' x (1 - ' + g.any.map(function (e) { return '(1 - ' + fmt(b[e.col + '|' + e.st]) + ')'; }).join(' x ') + ') = ' + fmt(mc.core) + ' x ' + fmt(mc.any) + ' = ' : 'the exact sum over the ' + g.sets.length + ' combination' + (g.sets.length > 1 ? 's' : '') + ' = ') + fmt(mc.p) + ' per flight';
-        if (mc.target == null) return sum + '. No objective is set for this severity.';
-        if (mc.rate == null) return sum + '. The flight time is not known here, so it is not compared with the ' + fmt(mc.target) + ' per flight hour objective.';
-        return sum + '. Over a ' + Number(mc.hours).toFixed(2) + ' h flight that is ' + fmt(mc.rate) + ' per flight hour, ' + (mc.ok ? 'within' : 'over') + ' the ' + fmt(mc.target) + ' per flight hour objective for ' + sev + '.';
+        return linkedOutcomes(fc).map(function (o) { return { i: o.i, name: o.name, fc: o.fc, g: linkedGate(fc, sol, o.i) }; });
     }
     function fmt(p) { if (!(p > 0) || !isFinite(p)) return '0'; var t = p.toExponential(3).split('e'), m = t[0].replace(/0+$/, ''), e = Number(t[1]); if (m.slice(-1) === '.') m += '0'; return m + 'E' + (e < 0 ? '-' : '+') + String(Math.abs(e)).padStart(2, '0'); }
     function colById(sol, id) { return sol.ds.filter(function (d) { return d.id === id; })[0] || null; }
@@ -378,13 +345,13 @@
         return { rows: P.rows.filter(function (r) { return !r.same && !r.single; }), principles: indepList(fc, sol).filter(function (x) { return x.on && !x.single; }) };
     }
     function indepList(fc, sol) {
-        var r = peek(fc.key) || {}, off = r.indep || {};
+        // v2.1: every principle the gate relies on, with nothing to turn down (independence is decided on the fault tree)
         return fcRows(fc, sol).map(function (row, k) {
             var key = 'INDEP-' + String(k + 1).padStart(2, '0'), parts = [];
             var n = 0;
             for (var i = 0; i < row.c.length; i++) { var s = row.c[i], d = sol.ds[i]; if (s === 'O') continue; n += unitsFor(d, s); parts.push(s === 'M' ? 'the malfunction of ' + d.sysName : (s === 'F' ? 'the complete loss of ' : 'the partial loss of ') + d.name + ' function'); }
             var t = parts.join(' and ') + (parts.length > 1 ? ' do' : ' does') + ' not result from a single failure or event';
-            return { key: key, text: t.charAt(0).toUpperCase() + t.slice(1), on: off[key] !== false, single: n < 2 };
+            return { key: key, text: t.charAt(0).toUpperCase() + t.slice(1), on: true, single: n < 2 };
         });
     }
     // v1.1: what each line does ON ITS OWN, from the table the engineer answered: the case with that one failure and
@@ -441,8 +408,6 @@
     }
     function undo(fc) { var r = rec(fc.key), h = r.hist.pop(); if (h) { h[1].forEach(function (c) { delete r[h[0]][c]; }); if (h[0] === 'a1') { r.a2 = {}; r.hist = r.hist.filter(function (x) { return x[0] !== 'a2'; }); } } touched(fc.key); }
     function clearAnswers(fc) { var r = rec(fc.key); if (Object.keys(r.a1).length) r.stale = { sig: r.sig, a1: r.a1, a2: r.a2, at: K.now(), cleared: true }; r.a1 = {}; r.a2 = {}; r.hist = []; touched(fc.key); }
-    function setBudget(fc, k, v) { var n = Number(v), r = rec(fc.key); if (v === '' || v == null) delete r.budgets[k]; else if (n > 0 && n <= 1) r.budgets[k] = n; else return false; touched(fc.key); return true; }
-    function setIndep(fc, key, on) { var r = rec(fc.key); if (on) delete r.indep[key]; else r.indep[key] = false; touched(fc.key); }
     function send(fc, name) {
         name = T(name); if (!name) return { ok: false, why: 'Type your name to sign before sending.' };
         var l = left(fc); if (l.length) return { ok: false, why: l[0] };
@@ -516,7 +481,7 @@
             + (con.length ? '<p style="margin:12px 0 0">Through the CoFFE analysis it can be concluded that: ' + con.map(function (x) { return '"' + E(x.t.charAt(0).toLowerCase() + x.t.slice(1)) + '"'; }).join('; ') + '.</p>' : '');
     }
     // 23 Nov 2026: a group built as one unit backing up the other, whose change-over can fail on its own, is not working two
-    // ways; both are drawn under its loss. The budget stays on the loss event: it covers both ways.
+    // ways; both are drawn under its loss. In the fault tree its one budget sits on the loss event and covers both ways.
     function evInside(d, st) {
         var w = st === 'F' && MM.coWays ? MM.coWays(d) : null; if (!w) return '';
         var li = function (x) { return '<div class="apx-tli">' + x + '</div>'; };
@@ -562,7 +527,7 @@
     function card(q, help, body) { return K.card(q, help, body); }
     function need(fc, title) {
         var cbs = coveredByAll(fc);
-        if (cbs.length && !ownStarted(fc)) return card(title, E(fc.fcId) + ' is ' + E(joinAnd(cbs.map(function (cb) { return 'the outcome "' + cb.name + '" of the CoFFE table for ' + cb.fc.fcId; }))) + '. ' + (cbs.length > 1 ? 'Those tables cover it, so there is no table of its own here. Its figure is theirs added together.' : 'One table covers both, so there is no second table here. Its own math check and its PASA part come from that table.'),
+        if (cbs.length && !ownStarted(fc)) return card(title, E(fc.fcId) + ' is ' + E(joinAnd(cbs.map(function (cb) { return 'the outcome "' + cb.name + '" of the CoFFE table for ' + cb.fc.fcId; }))) + '. ' + (cbs.length > 1 ? 'Those tables cover it, so there is no table of its own here. Each is a route to it, and its fault tree takes them all.' : 'One table covers both, so there is no second table here. Its gate and its PASA part come from that table.'),
             cbs.map(function (cb) { return '<button class="apx-btn p" style="margin:0 8px 8px 0" data-apx-x="gofc|' + E(cb.fc.key) + '">Open the CoFFE for ' + E(cb.fc.fcId) + '</button>'; }).join('') + '<button class="apx-btn" style="margin:0 0 8px" data-apx-x="owntoo">Give ' + E(fc.fcId) + ' a table of its own as well</button>' + sourcesHtml(fc));
         if (!MM.macCols(fc).length) return card(title, 'No system is checked for this failure condition yet. Do the Interdependence Autopilot first.', '<button class="apx-btn p" data-apx-ap="idp">Open the Interdependence Autopilot</button>');
         if (!ready(fc)) return card(title, 'The CoFFE table needs to know how each system is built: that is what "partly working" means. Set the builds in the MAC Autopilot first.', '<button class="apx-btn p" data-apx-ap="mac">Open the MAC Autopilot</button>');
@@ -587,7 +552,7 @@
                 + (i > 0 ? '<select data-apx-xc="outfc|' + i + '" aria-label="Is ' + E(nm) + ' a failure condition of its own"><option value="">Is it a failure condition of its own in the AFHA?</option><option value="none"' + (lk === 'none' ? ' selected' : '') + '>No, it is not a failure condition of its own</option>' + cands.map(function (f) { return '<option value="' + E(f.key) + '"' + (lk === f.key ? ' selected' : '') + '>' + E(f.fcId) + ' ' + E(f.desc) + (f.sev ? ' (' + E(f.sev) + ')' : '') + '</option>'; }).join('') + '</select>' : '<span style="font-size:12.5px">This is the failure condition the table is for.</span>')
                 + '</div>';
         }
-        return h + '<p style="font-size:12.5px;margin:6px 0 0">What each outcome means goes to the PASA as an assumption. An outcome that is a failure condition of its own gets its own math check from this table (in the book, wheel brakes alone give a low-speed overrun, which is Hazardous and sets the wheel brake budget), and its CoFFE is this table: no second one.</p>';
+        return h + '<p style="font-size:12.5px;margin:6px 0 0">What each outcome means goes to the PASA as an assumption. An outcome that is a failure condition of its own gets its own gate from this table (in the book, wheel brakes alone give a low-speed overrun, which is Hazardous), and its CoFFE is this table: no second one.</p>';
     }
     function stepOutcomes(fc) {
         var n = need(fc, 'What can happen? List the outcomes, worst first.'); if (n) return n;
@@ -600,7 +565,7 @@
     }
     function stepQuestions(fc) {
         var n = need(fc, 'Answer the quick questions'); if (n) return n;
-        if (!named(fc)) return card('Answer the quick questions', 'Name every outcome first (the step before this one).', '');
+        if (!named(fc)) return card('Answer the quick questions', 'Name every outcome first (the screen before this one).', '');
         var sol = solved(fc); if (sol.error) return card('Answer the quick questions', '', note('bad', E(sol.error)));
         var r = peek(fc.key) || {}, N = sol.cases.length, asked = arr(r.hist).length, filled = sol.cases.filter(function (c) { return sol.lvl[c] != null; }).length, logic = sol.cases.filter(function (c) { return sol.lvl[c] != null && sol.src[c] === 'logic'; }).length, nq = next(sol);
         var body = '<div class="apx-prog4"><div><b>' + N + '</b>cases in the table</div><div><b>' + asked + '</b>questions you answered</div><div><b>' + logic + '</b>cases filled by logic</div><div><b>' + (N - filled) + '</b>left</div></div>';
@@ -641,31 +606,32 @@
         body += note('', 'The tool works these out by math from your answers. The worse outcomes show the smallest mixes that cause them. The best outcome shows the most you can lose and still be fine.');
         return card('Summary and result', '', body) + K.preview('', tableQ47(fc, sol)) + K.preview('', tableQ48(fc, sol));
     }
-    function stepFeeds(fc) {
-        var n = need(fc, 'Fault tree, budgets and independence'); if (n) return n;
-        var sol = named(fc) ? solved(fc) : null; if (!sol || sol.error || !sol.done) return card('Fault tree, budgets and independence', 'Finish the questions first.', '');
-        var g = gate(fc, sol), r = peek(fc.key) || {}, b = r.budgets || {}, mc = mathCheck(fc, sol), evs = budgetEvents(fc, sol), lk = linkedChecks(fc, sol);
-        var bud = evs.map(function (x) { var e = x.e, d = colById(sol, e.col), k = x.k; return '<div class="apx-math"><b>' + E(ffId(fc, d.isM ? d.colId : d.id, e.st)) + '</b><span>' + E(evWords(d, e.st).replace(/^./, function (y) { return y.toUpperCase(); })) + (lk.length ? '<span style="display:block;font-size:12px">Used by ' + E(joinAnd(x.fcs)) + '</span>' : '') + '</span><input type="text" data-apx-xc="bud|' + E(k) + '" value="' + (b[k] ? E(fmt(b[k])) : '') + '" placeholder="For example 1E-07" aria-label="Budget"><span>per flight</span></div>'; }).join('');
-        var check = !mc ? '' : mc.error ? note('bad', E(mc.error)) : mc.missing ? note('', 'Give every event a budget, as a probability per flight, and the tool checks the math against the objective' + (target(fc) != null ? ' (' + fmt(target(fc)) + ' per flight hour for ' + E(fc.sev) + ')' : '') + '. ' + mc.missing + ' of ' + mc.of + ' still to give.')
-            : note(mc.ok === false ? 'bad' : mc.ok ? 'good' : '', '<b>Math check, ' + E(fc.fcId) + ':</b> ' + E(mathWords(mc, g, b, fc.sev)) + (mc.ok === false ? ' Lower one of the budgets.' : mc.ok ? ' The budgets fit.' : '') + ' The events are taken as independent, which the independence principles below must make true.');
-        check += lk.map(function (l) { var oth = sourcesFor(l.fc, false).length > 1 ? note('', E(l.fc.fcId) + ' has other CoFFE sources too; its figure is all of them added together: see the CoFFE for ' + E(l.fc.fcId) + '.') : ''; return oth + (function () { var m2 = l.mc; if (!l.g) return note('', '"' + E(l.name) + '" (' + E(l.fc.fcId) + '): no mix in this table causes it.'); return !m2 || m2.missing ? note('', '<b>' + E(l.fc.fcId) + '</b> is the outcome "' + E(l.name) + '". Give its events a budget too and the tool checks it against ' + E(l.fc.fcId) + '\'s objective.') : m2.error ? note('bad', E(m2.error)) : note(m2.ok === false ? 'bad' : m2.ok ? 'good' : '', '<b>Math check, ' + E(l.fc.fcId) + ' (the outcome "' + E(l.name) + '" or worse, ' + E(l.fc.sev) + '):</b> ' + E(mathWords(m2, l.g, b, l.fc.sev)) + (m2.ok === false ? ' Lower one of its budgets: an event used by more than one failure condition must meet the strictest.' : '')); })(); }).join('');
-        var ip = indepList(fc, sol).map(function (x) { return '<div class="apx-tick' + (x.on ? ' on' : '') + '" style="grid-template-columns:26px minmax(0,1fr)"><button type="button" class="apx-box" data-apx-x="ip|' + x.key + '" aria-pressed="' + x.on + '" aria-label="' + E(x.key) + '"></button><span>' + E(x.text) + ' <b>[PASA-' + x.key + ']</b></span></div>'; }).join('');
-        return card('What the CoFFE feeds', 'All worked out by the tool from your answers. You give the budgets and confirm the principles.', gateHtml(fc, sol) + '<h4 style="margin:20px 0 8px">Probability budgets</h4>' + (bud || '<p>Nothing to budget: no mix causes the failure condition.</p>') + check + '<h4 style="margin:20px 0 8px">Independence principles</h4><div class="apx-ticks">' + (ip || '<p>None: no combination causes the failure condition.</p>') + '</div>');
-    }
     function stepCommon(fc) {
         var n = need(fc, 'Common resource pairs, then send'); if (n) return n;
         var sol = named(fc) ? solved(fc) : null, l = left(fc), st = status(fc);
         var T9 = sol && !sol.error && sol.done ? tablePairs(fc, sol) : { main: '', same: '' };
         var body = note('', 'The tool takes the gate, adds the shared resources from your Interdependence answers, and lists every combination of failures that causes the failure condition. The ones where every failure comes from the same resource are pulled out below. Nothing to type here.') + (l.length ? note('warn', l.map(E).join('<br>')) : '');
-        if (st.k === 'sent') body += '<div class="apx-sent"><b>Sent to the PASA.</b> Signed by <b>' + E(st.by) + '</b> on ' + E(S(st.at).slice(0, 10)) + '. The PASA now shows the CoFFE tables for ' + E(fc.fcId) + ', the gate, the budgets and the independence principles.</div>' + K.takeOut(fc, 'cof');
+        if (st.k === 'sent') body += '<div class="apx-sent"><b>Sent to the PASA.</b> Signed by <b>' + E(st.by) + '</b> on ' + E(S(st.at).slice(0, 10)) + '. The PASA now shows the CoFFE tables for ' + E(fc.fcId) + ', the gate and the independence principles it relies on.</div>' + K.takeOut(fc, 'cof');
         else body += (st.k === 'changed' ? note('warn', 'Something changed since this was sent. Send it again to bring the PASA up to date.') : '')
             + '<div class="apx-eff" style="margin-top:14px"><div><b>Sign with your name</b></div><div><input type="text" data-apx-sign="1" value="' + E(K.ui.sign != null ? K.ui.sign : K.who()) + '" placeholder="One signature covers this CoFFE" aria-label="Sign with your name"></div></div>' + (K.ui.signMiss ? note('bad', E(K.ui.signMiss)) : '')
             + '<button class="apx-btn p big" style="margin-top:12px" data-apx-x="send"' + (l.length ? ' disabled' : '') + '>Send to the PASA</button>';
         if (T9.singles && T9.singles.length) body = note('bad', '<b>Finding: a single failure causes ' + E(fc.fcId) + '.</b> ' + E(joinAnd(T9.singles.map(function (r) { return r.parts[0]; }))) + (T9.singles.length > 1 ? ' each cause' : ' causes') + ' it on ' + (T9.singles.length > 1 ? 'their' : 'its') + ' own. ' + (/catastrophic|hazardous/i.test(fc.sev) ? 'That is not allowed for a ' + E(fc.sev) + ' failure condition; the design has to change.' : '')) + body;
         return card('Common resource pairs, then send', '', body) + (T9.main ? K.preview('', T9.main) : '') + (T9.same ? K.preview('', T9.same) : '') + (T9.cma ? K.preview('', T9.cma) : '');
     }
+    // 16 Dec 2026 (Waqas: the Autopilots are "more confusing than the traditional layouts"; "ok lets get both done"): five
+    // screens, down from eight; 17 Dec 2026 (v2.1): four, the budgets and independence screen gone.
+    //   1 Name what can happen: the outcomes; the system FHA lines the tool keeps are a fold under them (they are made by the
+    //     tool, and repointing one is the exception, not the job).
+    //   2 Answer the quick questions.
+    //   3 Check and send: the summary, the gate, the common resource pairs and the signature, with every table on the right.
+    function fold(key, title, inner) { var open = !!(K.ui.open && K.ui.open[key]); return '<details class="apx-fold" data-apx-sys="' + key + '"' + (open ? ' open' : '') + ' style="margin:0 0 16px"><summary><span>' + E(title) + '</span></summary><div>' + inner + '</div></details>'; }
+    function screenNames(fc) { return stepOutcomes(fc) + fold('cof-links', 'The system failures and their lines in each system FHA (kept by the tool)', stepLinks(fc)); }
+    function screenSend(fc) {
+        var sol = named(fc) ? solved(fc) : null, ok = !!(sol && !sol.error);
+        return stepSummary(fc) + stepCommon(fc) + (ok ? K.preview('', gateHtml(fc, sol)) + K.preview('', tableQ46(fc, sol)) : '');
+    }
     function render(i, fc) {
-        style(); var h = [null, stepLinks, stepOutcomes, stepQuestions, stepFull, stepSummary, stepFeeds, stepCommon][i](fc);
+        style(); var h = [null, screenNames, stepQuestions, screenSend][i](fc);
         var cbs = coveredByAll(fc);
         if (cbs.length && ownStarted(fc)) h = card('This failure condition has more than one CoFFE source', E(fc.fcId) + ' has a table of its own and is also ' + E(joinAnd(cbs.map(function (cb) { return 'the outcome "' + cb.name + '" of the CoFFE table for ' + cb.fc.fcId; }))) + '. Both are kept and shown; the figure checked against its objective is their sum.', sourcesHtml(fc)) + h;
         return h;
@@ -684,7 +650,6 @@
         if (action === 'convert') { var cr = convert(fc); if (!cr.ok) K.toast(cr.why, 'warning'); return true; }
         if (action === 'page') { ui.page += Number(arg); return true; }
         if (action === 'ppage') { ui.ppage = (ui.ppage || 0) + Number(arg); return true; }
-        if (action === 'ip') { var x = indepList(fc, solved(fc)).filter(function (y) { return y.key === arg; })[0]; if (x) setIndep(fc, arg, !x.on); return true; }
         if (action === 'send') { var name = K.val('[data-apx-sign]'), res = send(fc, name); K.ui.sign = name; K.ui.signMiss = res.ok ? false : res.why; return true; }
         return false;
     }
@@ -695,15 +660,14 @@
         if (action === 'outdef') { setOutDef(fc, Number(arg), el.value); return true; }
         if (action === 'outfc') { setOutFc(fc, Number(arg), el.value); return true; }
         if (action === 'how') { ui.how = !!el.checked; return true; }
-        if (action === 'bud') { if (!setBudget(fc, arg, el.value)) K.toast('A budget is a probability: more than 0, at most 1 (for example 1E-07).', 'warning'); return true; }
         return false;
     }
 
     var api = { VERSION: VERSION,
-        model: { aloneWords: aloneWords, failuresIn: failuresIn, unitsFor: unitsFor, coveredByAll: coveredByAll, ownStarted: ownStarted, sourcesFor: sourcesFor, combined: combined, disagreements2: disagreements2, sourcesHtml: sourcesHtml, resEvents: resEvents, craOpen: craOpen, finishRows: finishRows, cmaList: cmaList, outFc: outFc, outDef: outDef, linkedOutcomes: linkedOutcomes, coveredBy: coveredBy, linkedGate: linkedGate, linkedChecks: linkedChecks, budgetEvents: budgetEvents, checkGate: checkGate, mathWords: mathWords, ways: ways, colById: colById, evInside: evInside, cofCols: cofCols, ready: ready, solved: solved, next: next, outcomes: outcomes, outcomeName: outcomeName, named: named, macSays: macSays, disagreements: disagreements, caseText: caseText, codeOf: codeOf, ffId: ffId, ffRows: ffRows, summary: summaryRows, conclusions: conclusions, fcRows: fcRows, shortest: shortest, gate: gate, gateEvents: gateEvents, mathCheck: mathCheck, target: target, pairs: pairs, indepList: indepList, status: status, ownEffects: ownEffects, left: left, peek: peek, oldVerdicts: oldVerdicts, resName: resName, levelName: levelName, fmt: fmt, evWords: evWords, colById: colById },
-        act: { setOutFc: setOutFc, setOutDef: setOutDef, setOutcome: setOutcome, addOutcome: addOutcome, removeOutcome: removeOutcome, setResultName: setResultName, answer: answer, undo: undo, clearAnswers: clearAnswers, setBudget: setBudget, setIndep: setIndep, send: send, convert: convert },
+        model: { aloneWords: aloneWords, failuresIn: failuresIn, unitsFor: unitsFor, coveredByAll: coveredByAll, ownStarted: ownStarted, sourcesFor: sourcesFor, disagreements2: disagreements2, sourcesHtml: sourcesHtml, resEvents: resEvents, craOpen: craOpen, finishRows: finishRows, cmaList: cmaList, outFc: outFc, outDef: outDef, linkedOutcomes: linkedOutcomes, coveredBy: coveredBy, linkedGate: linkedGate, linkedChecks: linkedChecks, ways: ways, colById: colById, evInside: evInside, cofCols: cofCols, ready: ready, solved: solved, next: next, outcomes: outcomes, outcomeName: outcomeName, named: named, macSays: macSays, disagreements: disagreements, caseText: caseText, codeOf: codeOf, ffId: ffId, ffRows: ffRows, summary: summaryRows, conclusions: conclusions, fcRows: fcRows, shortest: shortest, gate: gate, gateEvents: gateEvents, pairs: pairs, indepList: indepList, status: status, ownEffects: ownEffects, left: left, peek: peek, oldVerdicts: oldVerdicts, resName: resName, levelName: levelName, fmt: fmt, evWords: evWords, colById: colById },
+        act: { setOutFc: setOutFc, setOutDef: setOutDef, setOutcome: setOutcome, addOutcome: addOutcome, removeOutcome: removeOutcome, setResultName: setResultName, answer: answer, undo: undo, clearAnswers: clearAnswers, send: send, convert: convert },
         tables: { q43: tableQ43, q46: tableQ46, q47: tableQ47, q48: tableQ48, gate: gateHtml, pairs: tablePairs }, _ui: ui };
-    A.register('cof', { name: 'CoFFE', steps: ['Failure condition', 'The system failures and their FHA lines', 'Name the outcomes', 'Answer the quick questions', 'The full CoFFE table', 'Summary and result', 'Fault tree, budgets and independence', 'Common resource pairs and send'], render: render, click: click, change: change, status: status });
+    A.register('cof', { name: 'CoFFE', steps: ['Failure condition', 'Name what can happen', 'Answer the quick questions', 'Check and send'], render: render, click: click, change: change, status: status });
     try { root.SLApxCof = api; } catch (_) {}
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

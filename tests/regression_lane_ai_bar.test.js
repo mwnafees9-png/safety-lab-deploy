@@ -55,7 +55,8 @@ ok('why nine hand-placed divs were replaced is recorded', /Nine copies of\s*\n\s
 // ------------------------------------------------------- mounting
 ok('mounts after the shared header-with-export anchor', /:scope > \.header-with-export/.test(bar));
 ok('mount is idempotent — it refreshes rather than stacking', /var bar = existing \|\| document\.createElement\('div'\)/.test(bar));
-ok('a lane with no action has any stale bar removed', /if \(!acts\.length\) \{ if \(existing\) existing\.remove\(\); return false; \}/.test(bar));
+// 16 Dec 2026: a page with nothing to offer and nothing waiting on the AI module (regression_ai_create_button_20261216)
+ok('a lane with no action has any stale bar removed', /if \(!acts\.length && !waiting\.length\) \{ if \(existing\) existing\.remove\(\); return false; \}/.test(bar));
 ok('re-mounts after the lazy AI loader window', /setTimeout\(function \(\) \{ mount\(tabId\); \}, 900\)/.test(bar));
 ok('the switchTab wrapper preserves earlier wrappers\' properties', /Object\.keys\(orig\)\.forEach/.test(bar));
 ok('it does not double-wrap switchTab', /!window\.switchTab\._laneAiWrapped/.test(bar));
