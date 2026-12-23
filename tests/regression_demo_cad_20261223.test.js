@@ -4,7 +4,7 @@
  *   [S]  the files of each demo (hl1, petrel, kestrel, halcyon, vayu, barracuda): data, drawn shapes and STEP file carry one
  *        fingerprint; under Cloudflare's 25 MiB; every part has a mesh; zones, links and risk volumes point at rows the
  *        project has; every installed unit sits in the zone its aircraft data names; the smallest demo made again by
- *        tools/demo/cad_common/build.js from what ships gives the same bytes.
+ *        tools/demo/cad_common/build.js from what ships gives the same content.
  *   [B]  the real app: each demo opens with its model on the CAD page, no file to pick, in under 30 s, drawn from the bundled
  *        shapes (the STEP file not read); solid outside view first; the four views draw; no page errors.
  *   [O]  saved copies: one without a model gets it (as the app's own change); an Aeolus copy with the November model keeps it and
@@ -53,7 +53,9 @@ const cad = require(path.join(REPO, 'tools', 'demo', 'cad_common', 'demos.js'));
   }
   if (KEYS.includes('barracuda') && !MUT) {
     const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'sl-dc-')); execFileSync(process.execPath, [path.join(REPO, 'tools', 'demo', 'cad_common', 'build.js'), 'barracuda'], { env: Object.assign({}, process.env, { SL_DEMO_CAD_OUT: OUT }), maxBuffer: 1e8 });
-    check('barracuda made again from what ships: the same data, shapes and STEP bytes', ['_cad_data.js', '_cad_mesh.bin', '_cad_step.bin'].every((x) => fs.readFileSync(path.join(OUT, 'barracuda' + x)).equals(fs.readFileSync(path.join(SITE, 'demo', 'barracuda' + x)))));
+    // The two .bin files are gzip: macOS and Linux builds of Node compress the same bytes differently, so compare what is inside.
+    const inside = (dir, x) => { const b = fs.readFileSync(path.join(dir, 'barracuda' + x)); return x.endsWith('.bin') ? zlib.gunzipSync(b) : b; };
+    for (const x of ['_cad_data.js', '_cad_mesh.bin', '_cad_step.bin']) check('barracuda' + x + ' made again from what ships: the same content, byte for byte', inside(OUT, x).equals(inside(path.join(SITE, 'demo'), x)));
     fs.rmSync(OUT, { recursive: true, force: true });
   }
 
