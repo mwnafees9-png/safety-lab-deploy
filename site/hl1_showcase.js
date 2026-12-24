@@ -108,7 +108,7 @@
     function _esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function offerUpdate(force) {
         if (_loading || typeof document === 'undefined' || !document.body) return false;
-        var st = updateState(); if (!st.add.length && !st.kept.length && !st.model) return false;
+        var st = updateState(); if (!st.add.length && !st.kept.length) return false;   // a new 3D model alone is offered by demo_cad.js
         var sig = _copySig(); if (!force && _notNow(sig)) return false;
         var old = document.getElementById('sl-hl1-update'); if (old) old.remove();
         var B = 'font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid var(--color-border-strong,#c7cbd1);background:var(--color-surface-1,#fff);color:inherit';
@@ -120,7 +120,7 @@
             (st.add.length ? '<p style="margin:0 0 10px">Added to the demo since this copy was saved: ' + _esc(st.add.map(function (f) { return f.label; }).join(st.add.length === 2 ? ' and ' : '; ')) + '.</p>' +
                 '<p style="margin:0 0 10px;color:var(--color-text-secondary,#5b6270)">They can be added to this copy now. Nothing you have typed in it is changed.</p>' : '') +
             (st.kept.length ? '<p style="margin:0 0 10px;color:var(--color-text-secondary,#5b6270)">' + st.kept.map(function (f) { return _esc(f.label.charAt(0).toUpperCase() + f.label.slice(1)); }).join('; ') + (st.kept.length === 1 ? ' was' : ' were') + ' started in this copy, so ' + (st.kept.length === 1 ? 'it is' : 'they are') + ' left exactly as ' + (st.kept.length === 1 ? 'it is' : 'they are') + '. To see the full set, open the current demo as a new copy; this copy stays as it is.</p>' : '') +
-            (st.model ? '<p style="margin:0 0 10px">The current demo has a new, detailed 3D model of the aircraft. This copy keeps the model it was saved with, so its zones and links stay as they are.</p>' : '') +
+            (st.model ? '<p style="margin:0 0 10px">The current demo has a new, detailed 3D model of the aircraft. You can put it in this copy too: you are asked when this closes.</p>' : '') +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
             (st.add.length ? '<button type="button" data-u="add" style="' + P + '">Add ' + (st.add.length === 1 ? 'it' : 'them') + ' to this copy</button>' : '') +
             '<button type="button" data-u="fresh" style="' + (st.add.length ? B : P) + '">Open the current demo as a new copy</button>' +

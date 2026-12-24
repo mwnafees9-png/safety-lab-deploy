@@ -13,7 +13,7 @@
  *          that covers two risks (both engines) gives one set of views for both.
  *       B2 every CAD zone gets the zone from outside, from above (and its equipment close up when it has any).
  *       B3 captures: a rotor burst, a tire burst and a zone each give a PNG that is not blank (pixel spread), with the
- *          highlight blue of the lit parts and the danger red (or the zone green) in it, on a light background.
+ *          highlight blue of the lit parts and the danger red (or the zone navy, 24 Dec 2026) in it, on a light background.
  *       B4 the cache: the same capture again is not drawn again; another size, or a new model revision, is.
  *       B5 the person's visible viewer keeps its camera, and stays the viewer the page knows.
  *       B6 dark mode: the screenshot keeps its light background (not inverted).
@@ -31,7 +31,7 @@ const MUT = process.env.SL_SHOTS_MUTATE || '';
 const MUTS = {
   blank:   ['cad_shots.js', '        v._render(performance.now());\n', '\n'],
   hijack:  ['cad_shots.js', 'return ensureLoaded(e); }).then(function (v) {', 'return visibleViewer() || ensureLoaded(e); }).then(function (v) {'],
-  nohi:    ['cad_shots.js', '        v.select(_arr(view.lit.parts), false);\n', '        v.select([], false);\n'],
+  nohi:    ['cad_shots.js', 'paint: pids.length ? [', 'paint: false ? ['],
   nocache: ['cad_shots.js', '        if (_cache[key]) { _stats.hits++; return _cache[key]; }', '        if (false) { _stats.hits++; return _cache[key]; }']
 };
 if (MUT && !MUTS[MUT]) { console.error('unknown mutation ' + MUT); process.exit(3); }
@@ -126,7 +126,7 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms));
       check('B3 a rotor burst capture is a real picture (not blank) with the lit parts solid charcoal (v1.1) and the burst bands in the engine\'s color (red for the first)', nb(O.rotorSide) && O.rotorSide.dark > 0.002 && O.rotorSide.red > 0.002 && O.rotorSide.label === 'Danger area, from the side' && O.rotorSide.thumb && O.rotorSide.at, JSON.stringify(O.rotorSide));
       check('B3b the close-up of the parts a rotor burst hits shows them solid charcoal', nb(O.rotorClose) && O.rotorClose.dark > 0.01, JSON.stringify(O.rotorClose));
       check('B3c a tire burst capture shows the bogie volumes in their colors and the parts they hit solid charcoal', nb(O.tireSide) && O.tireSide.colored > 0.002 && O.tireSide.dark > 0.0005, JSON.stringify(O.tireSide));
-      check('B3d a zone capture shows the zone box in green and its equipment in blue', nb(O.zoneEq) && O.zoneEq.blue > 0.01 && nb(O.zoneOut) && O.zoneOut.green > 0.002, JSON.stringify({ eq: O.zoneEq, out: O.zoneOut }));
+      check('B3d a zone capture shows the zone box in navy (24 Dec: green is Aeolus\'s own tail) and its equipment in blue', nb(O.zoneEq) && O.zoneEq.blue > 0.01 && nb(O.zoneOut) && O.zoneOut.blue > 0.002, JSON.stringify({ eq: O.zoneEq, out: O.zoneOut }));
       check('B3e light background: an opaque picture with a white corner', O.rotorSide.opaque === 1 && O.rotorSide.corner.slice(0, 3).every((x) => x >= 245), JSON.stringify(O.rotorSide.corner));
 
       const B4 = await pg.evaluate(async (rk) => {

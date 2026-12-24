@@ -1,4 +1,4 @@
-/* zsa_type_hazards.js (SLZsaTypeHazards v1.0, 10 Nov 2026): what each kind of equipment and material in a zone brings.
+/* zsa_type_hazards.js (SLZsaTypeHazards v1.1, 24 Dec 2026: what each kind can reach, item by item; v1.0, 10 Nov 2026): what each kind of equipment and material in a zone brings.
  *
  * Waqas, 10 Nov 2026: "for the ZSA, we identify equipment in each zone their material type etc and we should be writing
  * up what each type of material/equipment brings forward hazard and what all that type of hazard can do to the safety of
@@ -29,7 +29,7 @@
  */
 (function (root) {
   'use strict';
-  var VERSION = '1.0';
+  var VERSION = '1.1';   // 1.1 24 Dec 2026: what each kind of equipment can reach, item by item
   function _g(n) { try { if (root.SLEnv && root.SLEnv.get) { var v = root.SLEnv.get(n); if (v !== undefined) return v; } } catch (_) {} try { return root[n]; } catch (_) { return undefined; } }
   function _arr(a) { return Array.isArray(a) ? a : []; }
   function _pc() { return _g('projectConfig') || {}; }
@@ -290,22 +290,29 @@
     P('Each kind of equipment in ' + title + ' brings hazards of its own, whether it is working or has failed. Below, for each kind: the hazards it brings, what each can do to the equipment around it in the zone (and in the zones next to it, where nothing credited stands between), and what losing that equipment does to the aircraft, through the fault trees. The wording is the same library for every project; the equipment named and the outcome are this project\'s.');
     tkeys.forEach(function (t) {
       var src = byType[t], names = _uniq(src.map(function (x) { return x.name; })).sort(_nat), srcKeys = {}; src.forEach(function (x) { srcKeys[x.key] = 1; });
-      var hz = typeHazards(t), rows = [];
+      var hz = typeHazards(t), rows = [], hit = {}, hitOrder = [];
       hz.forEach(function (h) {
         var m = h.mechanism;
         var reached = items.filter(function (x) { return !srcKeys[x.key] && susceptible(x.sysId, m); });
         var rnames = _uniq(reached.map(function (x) { return x.name; })).sort(_nat);
+        reached.forEach(function (x) { if (!hit[x.key]) { hit[x.key] = { x: x, by: [] }; hitOrder.push(x.key); } if (hit[x.key].by.indexOf(h.name) < 0) hit[x.key].by.push(h.name); });
         var sysIds = _uniq([].concat.apply([], reached.map(function (x) { return x.sysIds || (x.sysId ? [x.sysId] : []); })));
         var into = CARRIES[m] ? cz.into.map(function (z) { return z.label; }) : [];
         if (CARRIES[m] && Z) cz.into.forEach(function (z) { _arr(Z.subtree ? Z.subtree(z.id) : [Z.get(z.id)]).forEach(function (zz) { _arr(zz && zz.equipment).forEach(function (sid) { if (susceptible(sid, m)) sysIds.push(sid); }); }); });
         sysIds = _uniq(sysIds);
-        var around = (AROUND[m] || h.threat || '') + ' ' + (rnames.length ? 'Here it can reach ' + _join(rnames) + '.' : 'Nothing else in the zone is in its reach.') +
+        var around = (AROUND[m] || h.threat || '') + ' ' + (rnames.length ? 'Here it can reach ' + (rnames.length === 1 ? 'one item' : rnames.length + ' items') + ', named in the list below.' : 'Nothing else in the zone is in its reach.') +
                      (into.length ? ' It can carry into ' + _join(into) + ': nothing credited stands between.' : '') + (CARRIES[m] && cz.held.length ? ' A credited barrier holds it out of ' + _join(cz.held) + '.' : '');
         rows.push([h.name, STATE_WORD[h.state] || '', around.trim(), aircraftText(sysIds, into)]);
       });
       out.types.push({ type: t, label: typeLabel(t), units: names, hazards: rows.length });
       P(typeLabel(t) + ': ' + _join(names) + '. Known as this kind from ' + _join(_uniq(src.map(function (x) { return x.t.from; }))) + '.');
       if (rows.length) out.blocks.push({ type: 'table', id: tid('kind-' + t), title: 'What it brings: ' + typeLabel(t) + ', in ' + title, columns: ['Hazard', 'When', 'What it can do to the equipment around it', 'What it can do to the aircraft'], rows: rows });
+      // 24 Dec 2026 (Waqas: "an itemized list of equipment being impacted by each hazard"): one row per item, with the hazards that reach it
+      if (hitOrder.length) out.blocks.push({ type: 'table', id: tid('items-' + t), title: 'Equipment the hazards of ' + typeLabel(t).toLowerCase() + ' can reach in ' + title + ', item by item', columns: ['#', 'Equipment', 'System', 'Hazards that reach it', 'Worst outcome if its system is lost'],
+        rows: hitOrder.map(function (k) { return hit[k]; }).sort(function (a, b) { return _nat(a.x.name, b.x.name); }).map(function (e, i) {
+          var ids = e.x.sysIds && e.x.sysIds.length ? e.x.sysIds : (e.x.sysId ? [e.x.sysId] : []), w = ids.length && root.SLZsaAuto && root.SLZsaAuto.worstOf ? root.SLZsaAuto.worstOf(ids) : null;
+          return [String(i + 1), e.x.name, ids.map(_sysName).join(', ') || 'Not linked to a system', e.by.join('; '), w ? w.fc + ' (' + w.severity + ')' : 'No failure condition traced to it'];
+        }) });
     });
     var untyped = items.filter(function (x) { return !x.t; }).map(function (x) { return x.name; }).sort(_nat);
     if (untyped.length) { P('Not known what kind of equipment these are, so the hazards they bring are not written here: ' + _join(untyped) + '. Set what each one is in this zone\'s Edit to have them included.'); out.gaps.push('untyped'); }

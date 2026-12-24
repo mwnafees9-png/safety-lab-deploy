@@ -1,4 +1,4 @@
-// cca_report.js (SLCcaReport v2.3, 4 Dec 2026: the report preview runs the full length of the screen (SLAutopilotUI.fitPreview); v2.2, 11 Nov 2026: an answer takes the report to the text it wrote and the question stays put; v2.1, 10 Nov 2026: a third heading level, the front drawn on its own; v2.0 10 Nov 2026: reports with a front and appendices, the dropdown picks the front or one appendix, parts written once per report (the PASA and PSSA Autopilots); v1.9 10 Nov 2026: the AI drafts only once the questions are answered; live comments in the margin; images and captions centered; v1.8 10 Nov 2026; v1.7 9 Nov 2026; v1.6 9 Nov 2026; v1.5 9 Nov 2026; v1.4 9 Nov 2026; v1.3 9 Nov 2026; v1.2 8 Nov 2026): the shared report frame of the PRA, ZSA and CMA Autopilots.
+// cca_report.js (SLCcaReport v2.4, 24 Dec 2026: every 3D picture faint, with the skin on, or both; v2.3, 4 Dec 2026: the report preview runs the full length of the screen (SLAutopilotUI.fitPreview); v2.2, 11 Nov 2026: an answer takes the report to the text it wrote and the question stays put; v2.1, 10 Nov 2026: a third heading level, the front drawn on its own; v2.0 10 Nov 2026: reports with a front and appendices, the dropdown picks the front or one appendix, parts written once per report (the PASA and PSSA Autopilots); v1.9 10 Nov 2026: the AI drafts only once the questions are answered; live comments in the margin; images and captions centered; v1.8 10 Nov 2026; v1.7 9 Nov 2026; v1.6 9 Nov 2026; v1.5 9 Nov 2026; v1.4 9 Nov 2026; v1.3 9 Nov 2026; v1.2 8 Nov 2026): the shared report frame of the PRA, ZSA and CMA Autopilots.
 // v1.8 (10 Nov 2026): Waqas: "we also need to fix how we are not using the full width of the page for the text", for all the
 // reports. Paragraphs, leads, lists, captions and the written parts now run the full width of the document column, the
 // same width as the tables (the 78ch and 980px caps are gone). A section may carry { k:'html', html } (preview only, never in
@@ -124,7 +124,7 @@
 // text (live counts appear only in the panel when asked), plain words, no em dashes.
 (function (root) {
     'use strict';
-    var VERSION = '2.3';   // 2.3 4 Dec 2026: the report preview runs the full length of the screen (SLAutopilotUI.fitPreview), like the plans   // 2.2 11 Nov 2026: after an answer the report goes to the text it wrote (the nearest text of the same subject when the answer's own id is not on a block) and the question answered stays where it was on screen.   // 2.1 10 Nov 2026: a third heading level (A.1.1); with appendices the front on screen draws the front only, each appendix when picked (a section's blocks may be a getter, worked out only when drawn);   // 2.0 10 Nov 2026: reports with a front and appendices (spec.appendices), the dropdown picks the front or one appendix (tabs.parts), parts written once per report (spec.reportAuthored, { k:'rauth' });   // 1.9 10 Nov 2026: the AI drafts a part only once its questions are answered (spec.aiReady);   // 1.8 10 Nov 2026: text the full width of the document column; { k:'html' } preview-only blocks;   // 1.7 9 Nov 2026: column diagrams with squared connectors in their own lanes, never through a box, lit on hover (flow);   // 1.6 9 Nov 2026: the parts the engineer writes (spec.authored): write it or draft it with the AI, accepted by a person;   // 1.5 9 Nov 2026: every subject its own report, picked from one dropdown, with a register (spec.reports)   // 1.4 9 Nov 2026: pictures placed in the story (shotslot), per-source pictures ticked by default; 1.3: 3D model pictures (spec.shots)
+    var VERSION = '2.4';   // 2.4 24 Dec 2026: every 3D picture faint (the default) or with the skin on, or both   // 2.3 4 Dec 2026: the report preview runs the full length of the screen (SLAutopilotUI.fitPreview), like the plans   // 2.2 11 Nov 2026: after an answer the report goes to the text it wrote (the nearest text of the same subject when the answer's own id is not on a block) and the question answered stays where it was on screen.   // 2.1 10 Nov 2026: a third heading level (A.1.1); with appendices the front on screen draws the front only, each appendix when picked (a section's blocks may be a getter, worked out only when drawn);   // 2.0 10 Nov 2026: reports with a front and appendices (spec.appendices), the dropdown picks the front or one appendix (tabs.parts), parts written once per report (spec.reportAuthored, { k:'rauth' });   // 1.9 10 Nov 2026: the AI drafts a part only once its questions are answered (spec.aiReady);   // 1.8 10 Nov 2026: text the full width of the document column; { k:'html' } preview-only blocks;   // 1.7 9 Nov 2026: column diagrams with squared connectors in their own lanes, never through a box, lit on hover (flow);   // 1.6 9 Nov 2026: the parts the engineer writes (spec.authored): write it or draft it with the AI, accepted by a person;   // 1.5 9 Nov 2026: every subject its own report, picked from one dropdown, with a register (spec.reports)   // 1.4 9 Nov 2026: pictures placed in the story (shotslot), per-source pictures ticked by default; 1.3: 3D model pictures (spec.shots)
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function J(v) { return E(JSON.stringify(v)); }
     function g(name) { try { if (root.SLEnv && root.SLEnv.get) { var v = root.SLEnv.get(name); if (v !== undefined) return v; } } catch (_) {} try { return root[name]; } catch (_) { return undefined; } }
@@ -258,10 +258,10 @@
         // ---- v1.3: 3D model pictures ---------------------------------------------------------------------------------
         // The engineer picks the views; the pictures are drawn by SLCadShots in its own hidden viewer and kept here by
         // subject + view (the service caches by model revision too, so a changed model draws them again).
-        var shotCache = {}, shotBusy = {}, shotQueue = Promise.resolve();
+        var shotWay = {}, shotCache = {}, shotBusy = {}, shotQueue = Promise.resolve();
         function S() { return root.SLCadShots || null; }
         function shotSubject(id) { if (!id || typeof spec.shots !== 'function') return null; return safe(function () { return spec.shots(id); }, null); }
-        function shotViews(id) { var sub = shotSubject(id), Sx = S(); if (!sub || !Sx || !safe(function () { return Sx.ready(); }, false)) return []; return safe(function () { return Sx.views(sub) || []; }, []) || []; }
+        function shotViews(id) { var sub = shotSubject(id), Sx = S(); if (!sub || !Sx || !safe(function () { return Sx.ready(); }, false)) return []; return safe(function () { var o = []; (Sx.views(sub) || []).forEach(function (v) { o.push(v); if (Sx.skinOn) o.push(Sx.skinOn(v)); }); return o; }, []) || []; }
         // v1.4: never chosen yet: the views flagged default are ticked, and kept (they ride the next save, like the open tab)
         function shotPicks(id) {
             var s = store(), a = s.shots[id]; if (Array.isArray(a)) return a.slice();
@@ -281,7 +281,7 @@
                 try {
                     var h0 = host(), im = h0 && h0.querySelector('[data-ccshot-thumb="' + cssq(id + '|' + vid) + '"]');
                     if (im && r) { im.src = r.thumb; im.removeAttribute('data-pending'); var w = im.parentNode && im.parentNode.querySelector('.ccr-shotwait'); if (w) w.remove(); }
-                    if ((shotPicks(id) || []).indexOf(vid) >= 0) { clearTimeout(ui0.shotT); ui0.shotT = setTimeout(function () { render(); relight(); }, 60); }
+                    if ((shotPicks(id) || []).indexOf(vid) >= 0) { clearTimeout(ui0.shotT); ui0.shotT = setTimeout(function () { renderKeep(); relight(); }, 60); }
                 } catch (_) {}
                 return r;
             }, function (e) { delete shotBusy[k]; shotCache[k] = { err: (e && e.message) || String(e) }; return null; });
@@ -315,6 +315,7 @@
                 if (!v) { if (x.fallback) out.push(Object.assign({ sec: s.id }, x.fallback)); return; }
                 slotted[v.id] = 1;
                 if (picks.indexOf(v.id) >= 0) shotOne(s.id, v, forExport, x.fallback || null).forEach(function (y) { out.push(Object.assign({ sec: s.id }, y)); });
+                views.filter(function (w) { return w.skin === 'on' && w.skinOf === v.id; }).forEach(function (w) { slotted[w.id] = 1; if (picks.indexOf(w.id) >= 0) shotOne(s.id, w, forExport, null).forEach(function (y) { out.push(Object.assign({ sec: s.id }, y)); }); });   // the same view with the skin on stands right after it
             });
             shotBlocks(s.id, forExport, slotted).forEach(function (x) { out.push(Object.assign({ sec: s.id }, x)); });
             if (spec.authoredAt !== 'report') authBlocks(s.id, forExport).forEach(function (x) { out.push(Object.assign({ sec: s.id }, x)); });
@@ -426,8 +427,11 @@
             var views = shotViews(id), picks = shotPicks(id);
             if (!views.length) return '';
             var h = '<div class="ccr-q ccr-shotq' + (picks ? '' : ' gap') + '" data-ccshots="' + E(id) + '"><div class="ccr-qt">Pictures for the report</div>'
-                + '<div class="ccr-qx">Tick the views of the 3D model you want in this part of the report. Each one is drawn from the live model: each danger source has its own color (named in the caption) and the parts it reaches are drawn solid in charcoal; a zone is green with its equipment in blue; the rest of the aircraft is gray. The picture of each danger source is ticked to start with. Ticked pictures go into the report, its print and its Word file as numbered figures.</div><div class="ccr-shots">';
-            views.forEach(function (v) {
+                + '<div class="ccr-qx">Tick the views of the 3D model you want in this part of the report. Each one is drawn from the live model: each danger source has its own color (named in the caption) and the parts it reaches are drawn solid in charcoal; a zone is navy with its equipment in blue. The aircraft is drawn faint, so what is inside it shows. Every view can also be had with the skin on, instead of the faint one or beside it. The faint picture of each danger source is ticked to start with. Ticked pictures go into the report, its print and its Word file as numbered figures.</div>';
+            var way = shotWay[id] || 'faint', on2 = views.some(function (v) { return v.skin === 'on'; }), nOf = function (w) { return views.filter(function (v) { return (v.skin === 'on') === (w === 'on') && (picks || []).indexOf(v.id) >= 0; }).length; };
+            if (on2) h += '<div class="ccr-way" role="group" aria-label="How the aircraft is drawn">' + [['faint', 'Faint'], ['on', 'Skin on']].map(function (o) { return '<button type="button" data-ccshot-way="' + o[0] + '" aria-pressed="' + (way === o[0]) + '" class="' + (way === o[0] ? 'on' : '') + '" onclick="SLCcaReport.act(' + J(key) + ',\'shotway\',' + J(id) + ',' + J(o[0]) + ')">' + o[1] + ' (' + nOf(o[0]) + ' ticked)</button>'; }).join('') + '</div>';
+            h += '<div class="ccr-shots">';
+            views.filter(function (v) { return (v.skin === 'on') === (way === 'on'); }).forEach(function (v) {
                 var on = !!picks && picks.indexOf(v.id) >= 0, r = shotGet(id, v.id);
                 if (!r) shotEnsure(id, v.id);
                 h += '<button type="button" class="ccr-shot' + (on ? ' on' : '') + '" role="checkbox" aria-checked="' + on + '" data-ccshot="' + E(id + '|' + v.id) + '" onclick="SLCcaReport.act(' + J(key) + ',\'shot\',' + J(id) + ',' + J(v.id) + ')">'
@@ -726,6 +730,7 @@
             var st = document.createElement('style'); st.id = 'ccr-style';
             st.textContent = '.ccr-pick{display:flex;align-items:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}.ccr-pick label{font-weight:700;font-size:13.5px}.ccr-pick select{font:inherit;font-size:14px;padding:7px 34px 7px 10px;min-width:min(520px,100%);max-width:100%;border:1px solid var(--color-border-strong,#c7cbd1);border-radius:8px;background-color:var(--color-surface-1,#fff);color:var(--color-text-primary,#101216)}'
                 + '.ccr-ct2{font-size:17px;font-weight:600;margin:2px 0 6px}.ccr-reg td{vertical-align:top}.ccr-reg td:first-child{white-space:nowrap}.ccr-reg p{margin:6px 0 10px}'
+                + '.ccr-way{display:inline-flex;margin-top:10px;border:1px solid var(--color-border-strong,#c7cbd1);border-radius:8px;overflow:hidden}.ccr-way button{border:0;background:transparent;color:var(--color-text-primary,#101216);font:inherit;font-size:12.5px;padding:6px 12px;cursor:pointer}.ccr-way button.on{background:#1A6EF2;color:#fff}'
                 + '.ccr-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:8px}'
                 + '.ccr-shot{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;padding:6px;border:1px solid var(--color-border-strong,#c7cbd1);border-radius:8px;background:var(--color-surface-1,#fff);color:var(--color-text-primary,#101216);cursor:pointer;font:inherit}'
                 + '.ccr-shot.on{border:2px solid #1A6EF2;padding:5px}.ccr-shotimg{position:relative;display:block;background:#fff;border-radius:5px;overflow:hidden;aspect-ratio:8/5}.ccr-shotimg img{width:100%;height:100%;object-fit:contain;display:block}.ccr-shotimg img[data-pending]{visibility:hidden}'
@@ -944,8 +949,21 @@
                 + rows.map(function (x) { return '<tr data-cc-regrow="' + E(x.r.id) + '"><td>' + E(x.no) + '</td><td>' + E(x.rev) + '</td><td>' + E(x.st) + '</td><td><b>' + E(x.r.label) + '</b></td><td>' + E(x.c) + '</td><td><button type="button" class="slap-btn" data-cc-open="' + E(x.r.id) + '" onclick="SLCcaReport.act(' + J(key) + ',\'tab\',' + J(x.r.id) + ')">Open</button></td></tr>'; }).join('')
                 + '</tbody></table></div>';
         }
+        // 24 Dec 2026: a picture that lands redraws the report. What the person is typing at that moment stays: every field whose
+        // text is not saved yet, and the cursor where it was. Before, the redraw put the saved text back and the typing was lost.
+        function renderKeep() {
+            var h = host(); if (!h) return render();
+            var sig = function (el) { return el.tagName + '|' + Array.prototype.filter.call(el.attributes, function (a) { return /^(data-|name$|id$|type$|placeholder$|onchange$)/.test(a.name); }).map(function (a) { return a.name + '=' + a.value; }).join('|'); };
+            var fields = function () { return Array.prototype.slice.call(host().querySelectorAll('textarea,input[type="text"]')); }, act = document.activeElement;
+            var kept = fields().filter(function (el) { return el === act || el.value !== el.defaultValue; }).map(function (el) { return { sig: sig(el), v: el.value, dirty: el.value !== el.defaultValue, on: el === act, a: el.selectionStart, b: el.selectionEnd, top: el.scrollTop }; });
+            var out = render(); if (!kept.length) return out;
+            var now2 = fields(); kept.forEach(function (k) { var el = now2.filter(function (x) { return sig(x) === k.sig; })[0]; if (!el) return; if (k.dirty) el.value = k.v; if (k.on) { try { el.focus({ preventScroll: true }); el.setSelectionRange(k.a, k.b); el.scrollTop = k.top; } catch (_) {} } });
+            return out;
+        }
         function render() {
             var h = host(); if (!h) return false;
+            // the part being written keeps its unsaved text whatever redraws the report
+            var ta0 = ui0.authEdit && h.querySelector('[data-cc-authtext="' + cssq(ui0.authEdit) + '"]'); if (ta0) ui0.authSeed = ta0.value;
             if (U()) U().style(); style();
             var pv0 = h.querySelector('[data-ccdoc]'), scroll = pv0 ? pv0.scrollTop : 0;
             var dark = isDark(), html, list = [], cur = null;
@@ -1162,6 +1180,7 @@
                     return;
                 }
                 else if (verb === 'shotnone') { shotNone(a); }
+                else if (verb === 'shotway') { shotWay[a] = b === 'on' ? 'on' : 'faint'; }
             } catch (e) { ui0.msg = { text: (e && e.message) || String(e), err: true }; } finally { REP = rep0; }
             render();
             if (verb === 'node') { try { var np = document.querySelector('#ccr-host-' + key + ' [data-cc-node]'); if (np && np.scrollIntoView) np.scrollIntoView({ block: 'nearest' }); } catch (_) {} }

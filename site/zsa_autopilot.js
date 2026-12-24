@@ -1,4 +1,4 @@
-// zsa_autopilot.js (SLZsaAuto v1.12, 3 Dec 2026: from a zone list when the safety program plan says so, not from CAD. v1.11 23 Nov 2026: a broken MAC rule is listed once. 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js (a member may be a system function or an item; a MAC Autopilot rule is its named combinations); v1.9, 10 Nov 2026: what each kind of equipment and material in a zone brings, and what that does to the equipment around it and the aircraft; v1.8 9 Nov 2026; v1.7 v1.6 v1.5 9 Nov 2026; v1.4 8 Nov 2026; v1.0 4 Nov 2026): the ZSA Autopilot on the ZSA page.
+// zsa_autopilot.js (SLZsaAuto v1.13, 24 Dec 2026: question pictures on the real 3D model. v1.12 3 Dec 2026: from a zone list when the safety program plan says so, not from CAD. v1.11 23 Nov 2026: a broken MAC rule is listed once. 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js (a member may be a system function or an item; a MAC Autopilot rule is its named combinations); v1.9, 10 Nov 2026: what each kind of equipment and material in a zone brings, and what that does to the equipment around it and the aircraft; v1.8 9 Nov 2026; v1.7 v1.6 v1.5 9 Nov 2026; v1.4 8 Nov 2026; v1.0 4 Nov 2026): the ZSA Autopilot on the ZSA page.
 //
 // Waqas: "Put PRAs in the PRA, ZSAs in the ZSA, with same interface as Sys Lab but make the inputs more intuitive like
 // CMAs in safety lab"; "think about it similarly to how we built the planning auto pilot"; "the interface should be so
@@ -44,7 +44,7 @@
 //     over), and keeps a severity an engineer set in the report's Edit (row.severityBy === 'engineer').
 (function (root) {
     'use strict';
-    var VERSION = '1.12';   // 1.12 3 Dec 2026: from a zone list when the safety program plan says so   // 1.11 23 Nov 2026: a broken MAC rule is listed once, however many of its named combinations the event breaks   // 1.10 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js;   // 1.9 10 Nov 2026: each zone says what its kinds of equipment and its materials bring (zsa_type_hazards.js);   // 1.8 9 Nov 2026: the loss figure drawn with squared connectors in their own lanes (SLCcaReport.flow);   // 1.7 9 Nov 2026: proposed mitigations, path to compliance and conclusion per zone, written or AI drafted and accepted;   // 1.6 9 Nov 2026: every zone its own report, picked from a dropdown, with a register   // 1.5 9 Nov 2026: 3D model pictures per zone, picked beside its questions (spec.shots)
+    var VERSION = '1.13';   // 1.13 24 Dec 2026: the pictures beside the questions are the real 3D model, every part asked about in its own color   // 1.12 3 Dec 2026: from a zone list when the safety program plan says so   // 1.11 23 Nov 2026: a broken MAC rule is listed once, however many of its named combinations the event breaks   // 1.10 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js;   // 1.9 10 Nov 2026: each zone says what its kinds of equipment and its materials bring (zsa_type_hazards.js);   // 1.8 9 Nov 2026: the loss figure drawn with squared connectors in their own lanes (SLCcaReport.flow);   // 1.7 9 Nov 2026: proposed mitigations, path to compliance and conclusion per zone, written or AI drafted and accepted;   // 1.6 9 Nov 2026: every zone its own report, picked from a dropdown, with a register   // 1.5 9 Nov 2026: 3D model pictures per zone, picked beside its questions (spec.shots)
     // PHASE 2 SWITCH (8 Nov 2026): true hides the ZSA table, its entry form and the "Zone models" panel, because the
     // ZSA report (cca_report.js) holds every field with its own Edit and "Add a zone". Flip it when the report frame is wired.
     var TABLE_RETIRED = true;   // 8 Nov 2026 (v1.4): the report frame is wired, the table is retired
@@ -167,7 +167,7 @@
         // LEAK: a fluid unit or line above an electronic unit whose system's loss matters (one question per unit)
         z.units.filter(function (v) { return v.k.electronic && v.sysId && _mattersSys(v.sysId); }).forEach(function (v) {
             var src = [];
-            fluidUnits.forEach(function (s) { if (s.pid !== v.pid && s.bbox.min[2] >= v.bbox.max[2] - 50 && s.bbox.min[2] - v.bbox.max[2] < 2000 && _xyOverlap(s.bbox, v.bbox, 300)) src.push({ name: s.name, bbox: s.bbox, fluid: s.k.fluid }); });
+            fluidUnits.forEach(function (s) { if (s.pid !== v.pid && s.bbox.min[2] >= v.bbox.max[2] - 50 && s.bbox.min[2] - v.bbox.max[2] < 2000 && _xyOverlap(s.bbox, v.bbox, 300)) src.push({ name: s.name, pids: [s.pid], bbox: s.bbox, fluid: s.k.fluid }); });
             fluidRuns.forEach(function (r) { r.parts.forEach(function (s) { if (s.bbox.min[2] >= v.bbox.max[2] - 50 && s.bbox.min[2] - v.bbox.max[2] < 2000 && _xyOverlap(s.bbox, v.bbox, 300) && !src.some(function (x) { return x.run === r.run; })) src.push({ name: (r.fluid === 'fuel' ? 'fuel line ' : 'hydraulic line ') + r.run, bbox: s.bbox, fluid: r.fluid, run: r.run }); }); });
             if (!src.length) return;
             var w = _mattersSys(v.sysId), fl = src[0].fluid, names = src.slice(0, 3).map(function (s) { return s.name; });
@@ -178,7 +178,7 @@
                 why: 'The ' + fl + ' ' + (src.length === 1 ? 'source sits' : 'sources sit') + ' above ' + U().E(v.name) + ' (' + U().E(v.sysName) + '). If it stops working, the worst outcome is <b>' + U().E(w.fc) + '</b> (' + U().E(w.severity) + ').',
                 whyText: 'The ' + fl + ' ' + (src.length === 1 ? 'source sits' : 'sources sit') + ' above ' + v.name + ' (' + v.sysName + '). If it stops working, the worst outcome is ' + w.fc + ' (' + w.severity + ').',
                 subject: { pids: [v.pid], sources: names, fluid: fl },
-                marks: [{ min: v.bbox.min, max: v.bbox.max, color: '#2563EB', label: v.name }].concat(src.slice(0, 3).map(function (s) { return { min: s.bbox.min, max: s.bbox.max, color: '#DC2626', label: s.name }; })),
+                marks: [{ min: v.bbox.min, max: v.bbox.max, pids: [v.pid], color: '#2563EB', label: v.name }].concat(src.map(function (s) { return { min: s.bbox.min, max: s.bbox.max, pids: s.pids, color: '#DC2626', label: s.name }; })),
                 legend: [['#2563EB', v.name], ['#DC2626', 'the ' + fl + ' above it']],
                 options: [
                     { id: 'shield', label: 'Yes, so a drip shield goes over it', status: 'mitigated', mitigation: 'Drip shield over ' + v.name + ' against ' + fl + ' from ' + names.join(', '), means: 'A shield over the unit catches anything that drips, so a leak never reaches it.', impact: 'Adds the drip shield as a mitigation in this zone\'s ZSA row. This finding closes.' },
@@ -210,15 +210,15 @@
             opts.push({ id: 'wall', label: 'Yes, a wall (barrier) is between them', status: 'mitigated', mitigation: 'Barrier between ' + names.join(', '), means: 'A barrier between them stops one event reaching them all.', impact: 'Adds the barrier as a mitigation. The barrier then has to be shown in the design (its substantiation is listed as needed evidence).' });
             opts.push({ id: 'move', label: 'No, one of them moves to another zone', status: 'open', mitigation: 'Design change: move ' + label(pb) + ' out of ' + z.code, means: 'One of them goes to a different zone, so one event here can only take one.', impact: 'Records a design change. The finding stays open until the CAD model shows them in different zones.' });
             if (!far) opts.push({ id: 'accept', label: 'Losing ' + (g.length === 2 ? 'both' : 'all of them') + ' is acceptable here', status: sevRank(w.severity) >= 3 ? 'open' : 'accepted', mitigation: 'Loss of ' + (g.length === 2 ? 'both' : 'all') + ' accepted: ' + w.fc + ' (' + w.severity + ')', means: 'Losing ' + (g.length === 2 ? 'both' : 'all of them') + ' together is judged acceptable for this zone.', impact: sevRank(w.severity) >= 3 ? 'Losing them leads to ' + w.fc + ' (' + w.severity + '), so this cannot simply be accepted: the finding stays open for a common mode review (CMA).' : 'Accepts losing them, which leads to ' + w.fc + ' (' + w.severity + ').' });
-            var colors = ['#2563EB', '#7C3AED', '#0D9488', '#DB2777'];
+            var colors = ['#2563EB', '#7C3AED', '#0D9488', '#DB2777', '#CA8A04', '#0EA5E9', '#65A30D', '#9A3412'];
             Q.push({ id: id, rule: 'TOGETHER', zone: z.code, intro: INTRO.TOGETHER,
                 text: 'One fire, leak or burst here could stop ' + all + '. Are they kept apart?',
                 reportText: 'One fire, leak or burst here could stop ' + (g.length === 2 ? all : 'all of ' + names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]) + '. Are they kept apart?',
                 why: 'They do the same job in ' + U().E(z.code) + '; the closest two are ' + _m(d) + ' apart. Losing them: <b>' + U().E(w.fc) + '</b> (' + U().E(w.severity) + ').',
                 whyText: 'They do the same job in ' + z.code + '; the closest two are ' + _m(d) + ' apart. Losing them: ' + w.fc + ' (' + w.severity + ').',
                 subject: { pids: g.map(function (u) { return u.pid; }), names: names, gap: d },
-                marks: g.slice(0, 4).map(function (u, i) { return { min: u.bbox.min, max: u.bbox.max, color: colors[i], label: label(u) }; }),
-                legend: g.slice(0, 4).map(function (u, i) { return [colors[i], label(u)]; }),
+                marks: g.map(function (u, i) { return { min: u.bbox.min, max: u.bbox.max, pids: [u.pid], color: colors[i % colors.length], label: label(u) }; }),
+                legend: g.map(function (u, i) { return [colors[i % colors.length], label(u)]; }),
                 options: opts });
         });
         // HOT: a hot duct or unit close to fuel or hydraulic fluid
@@ -253,7 +253,7 @@
                 why: gapTxt + ' Hot air or a hot surface next to ' + U().E(flTxt) + ' is how a leak becomes a fire.',
                 whyText: gapTxt + ' Hot air or a hot surface next to ' + flTxt + ' is how a leak becomes a fire.',
                 subject: { hot: h.name, near: near.map(function (n) { return n.f.name; }), fluid: flTxt, gap: near[0].d },
-                marks: [{ min: near[0].pa.min, max: near[0].pa.max, color: '#EA580C', label: h.name }].concat(near.slice(0, 3).map(function (n) { return { min: n.pb.min, max: n.pb.max, color: '#DC2626', label: n.f.name }; })),
+                marks: [{ min: near[0].pa.min, max: near[0].pa.max, pids: h.parts ? h.parts.map(function (p) { return p.pid; }) : [h.key], color: '#EA580C', label: h.name }].concat(near.map(function (n) { return { min: n.pb.min, max: n.pb.max, pids: n.f.parts ? n.f.parts.map(function (p) { return p.pid; }) : [n.f.key], color: '#DC2626', label: n.f.name }; })),
                 legend: [['#EA580C', h.name], ['#DC2626', flTxt + ' near it']],
                 options: [
                     { id: 'insulate', label: 'Insulation and a leak or overheat detector', status: 'mitigated', mitigation: 'Insulation on ' + h.name + ' and overheat (duct leak) detection next to the ' + flTxt, means: 'Insulation keeps the heat in, and a detector warns the crew if hot air leaks.', impact: 'Adds both as mitigations in the ZSA row. This finding closes.' },
@@ -277,8 +277,8 @@
                 why: 'There is ' + kinds.join(' and ') + ' in ' + U().E(z.code) + ' (' + (fluidUnits.length + fluidRuns.length) + ' units and lines). A leak that pools can reach a hot or electrical part.',
                 whyText: 'There is ' + kinds.map(_fluidWord).join(' and ') + ' in ' + z.code + '. A leak that pools can reach a hot or electrical part.',
                 subject: { fluids: kinds },
-                marks: fluidUnits.slice(0, 8).map(function (u) { return { min: u.bbox.min, max: u.bbox.max, color: '#DC2626', label: u.name }; }),
-                legend: [['#DC2626', 'fluid units in the zone']],
+                marks: fluidUnits.map(function (u) { return { min: u.bbox.min, max: u.bbox.max, pids: [u.pid], color: '#DC2626', label: u.name }; }).concat(fluidRuns.map(function (r) { return { min: r.bbox.min, max: r.bbox.max, pids: r.parts.map(function (p) { return p.pid; }), color: '#DC2626', label: r.fluid + ' line ' + r.run }; })),
+                legend: [['#DC2626', 'fluid units and lines in the zone']],
                 options: [
                     { id: 'drain', label: 'It drains overboard through a drain path', status: 'mitigated', mitigation: 'Zone drainage overboard for ' + kinds.join(' and '), means: 'A drain path takes any leak out of the aircraft before it can collect.', impact: 'Adds zone drainage as a mitigation. The drain path is listed as needed evidence (drawing or test).' },
                     { id: 'shroud', label: 'The lines have a shroud that catches it', status: 'mitigated', mitigation: 'Shrouded ' + kinds.join(' and ') + ' lines with a drain to a safe place', means: 'A sleeve around the lines catches a leak and leads it to a safe place.', impact: 'Adds the shroud as a mitigation.' },
@@ -404,7 +404,7 @@
             var bySys = {}; z.units.forEach(function (u) { var k = u.sysName || 'Not in this project'; (bySys[k] = bySys[k] || []).push(u); });
             return head + '<div class="slap-q">What is in ' + U().E(z.code) + '</div>' +
                 '<div class="slap-why">' + z.units.length + ' units and ' + z.runs.length + ' harness, tube and duct runs, from the CAD model. ' + (z.worst ? 'The worst thing that can come from losing them: <b>' + U().E(z.worst.fc) + '</b> (' + U().E(z.worst.severity) + ').' : 'None of them belongs to a system with a failure condition in this project.') + '</div>' +
-                U().picture({ outline: lit.outline, zone: z.box, marks: z.units.map(function (u) { return { min: u.bbox.min, max: u.bbox.max, color: u.k.fluid ? '#DC2626' : (u.k.hot ? '#EA580C' : '#2563EB'), label: u.name }; }) }, { legend: [['#2563EB', 'units'], ['#DC2626', 'fuel or hydraulic'], ['#EA580C', 'hot']], focus: z.box }) +
+                U().picture({ outline: lit.outline, zone: z.box, marks: z.units.map(function (u) { return { min: u.bbox.min, max: u.bbox.max, pids: [u.pid], color: u.k.fluid ? '#DC2626' : (u.k.hot ? '#EA580C' : '#2563EB'), label: u.name }; }) }, { legend: [['#2563EB', 'units'], ['#DC2626', 'fuel or hydraulic'], ['#EA580C', 'hot']], focus: z.box }) +
                 '<table class="slap-tbl"><tr><th>System</th><th>Units</th></tr>' + Object.keys(bySys).sort().map(function (k) { return '<tr><td>' + U().E(k) + '</td><td>' + bySys[k].map(function (u) { return U().E(u.name); }).join(', ') + '</td></tr>'; }).join('') + '</table>' +
                 (z.risks.length ? '<div class="slap-note">Particular risks that reach this zone are analyzed in the PRA: ' + z.risks.map(function (v) { return U().E(v.label); }).join('; ') + '.</div>' : '') +
                 '<div class="slap-nav"><button type="button" class="slap-btn p" onclick="SLZsaAuto.ui.step(1)">' + (n ? 'Looks right, ask the ' + n + ' question' + (n === 1 ? '' : 's') : 'Looks right, nothing to ask') + '</button></div>';

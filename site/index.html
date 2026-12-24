@@ -4416,8 +4416,8 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- shared showcase authoring helpers; MUST load before any showcase builder runs -->
     <script src="demo_kit.js?v=3" defer></script>
     <!-- 23 Dec 2026: every demo aircraft's CAD model, zones, part links and risk volumes (SLDemoCad). -->
-    <script src="demo_cad.js?v=1.0" defer></script>
-    <script src="hl1_showcase.js?v=17" defer></script>
+    <script src="demo_cad.js?v=1.1" defer></script>
+    <script src="hl1_showcase.js?v=18" defer></script>
     <script src="petrel_showcase.js?v=4" defer></script>
     <script src="halcyon_showcase.js?v=8" defer></script>
     <script src="vayu_showcase.js?v=3" defer></script>
@@ -4470,19 +4470,19 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- 15 Oct 2026: the exchange with Sys Lab (zones, CAD containment and risk results out; the physical architecture in). Deterministic, no AI. -->
     <script src="zonal_exchange.js?v=1.4" defer></script>
     <!-- 8 Nov 2026 (after pra_panel.js and zonal_exchange.js, which keep their places right after cad_page.js): screenshots of the 3D model for the reports (SLCadShots), drawn offscreen in a hidden viewer of its own -->
-    <script src="cad_shots.js?v=1.2" defer></script>
+    <script src="cad_shots.js?v=1.3" defer></script>
     <!-- 14 Nov 2026: zones and risk volumes on the parts' real surfaces (SLCadTrueShape), worked out in slices on this computer, after the CAD files it reads (cad_zonal.js, cad_import.js); nothing changes until an engineer accepts the list of changes. -->
-    <script src="cad_trueshape.js?v=1.1" defer></script>
+    <script src="cad_trueshape.js?v=1.2" defer></script>
     <!-- 19 Oct 2026: the zonal safety analysis, computed zone by zone from the zone model, CAD, Sys Lab routes and the fault trees. Deterministic, no AI. -->
     <script src="zsa_engine.js?v=1.1" defer></script>
     <script src="zsa_engine_ui.js?v=1.1" defer></script>
     <!-- 4 Nov 2026: the ZSA and PRA Autopilots (the shared look first) -->
     <script src="report_comments.js?v=1.1" defer></script>
-    <script src="autopilot_ui.js?v=1.8" defer></script>
-    <script src="cca_report.js?v=2.3" defer></script>
-    <script src="zsa_type_hazards.js?v=1.0" defer></script>
-    <script src="zsa_autopilot.js?v=1.12" defer></script>
-    <script src="pra_autopilot.js?v=2.12" defer></script>
+    <script src="autopilot_ui.js?v=1.9" defer></script>
+    <script src="cca_report.js?v=2.4" defer></script>
+    <script src="zsa_type_hazards.js?v=1.1" defer></script>
+    <script src="zsa_autopilot.js?v=1.13" defer></script>
+    <script src="pra_autopilot.js?v=2.13" defer></script>
     <!-- 6 Nov 2026: the HF Autopilot (SLHfAuto): the human factors work through the design cycle, one plain question at a time, written into the HF tables -->
     <script src="hf_autopilot.js?v=2.4" defer></script>
     <!-- 6 Nov 2026: the Plan Autopilot. After autopilot_ui.js (the shared look), objectives_matrix.js (the objectives) and program_plan.js (the lanes). -->

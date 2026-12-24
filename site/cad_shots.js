@@ -1,4 +1,9 @@
-// cad_shots.js, v1.2: screenshots of the 3D model for the reports (window.SLCadShots, 8 Nov 2026; v1.1 9 Nov 2026).
+// cad_shots.js, v1.3: screenshots of the 3D model for the reports (window.SLCadShots, 8 Nov 2026; v1.1 9 Nov 2026).
+//
+// v1.3, 24 Dec 2026 (Waqas, on the disc screen of the PRA Autopilot: "why are these still appearing as boxy geometry rather
+//   than actual CAD files?"): the pictures beside the Autopilots' questions are drawn here too. scene(shapes, opts) turns
+//   what a question is about (its danger areas, the parts it asks about, each in its own color, its zone) into views of the
+//   real model, and picture(view) draws one. Before, those pages drew a sketch from the zone boxes.
 //
 // v1.1, Waqas, 9 Nov 2026: "where we have multiple impact zones, we should have 1 image per cone like in the rotor burst
 // PRA 1 per engine and the cones be different distinct colors"; "yeah needs to look clean and legible".
@@ -32,7 +37,7 @@
 // sources and zone boxes in their own colors, and every other part ghosted in gray so the aircraft still reads around them.
 (function (root) {
     'use strict';
-    var VERSION = '1.2';   // 1.2 9 Nov 2026: every rotor fragment type in its own color
+    var VERSION = '1.3';   // 1.3 24 Dec 2026: the Autopilots' question pictures on the real model (scene, picture). 1.2 9 Nov 2026: every rotor fragment type in its own color
     var BG = '#FFFFFF';                // light background, every theme
     var HIGHLIGHT = '#1A6EF2';         // lit parts (ZSA pictures)
     var CHARCOAL = '#262A30';          // lit parts (PRA pictures): solid and dark, a color no danger source uses
@@ -132,6 +137,7 @@
     function shapeBox(s) {
         if (s.kind === 'sphere') return { min: s.center.map(function (v) { return v - s.radius; }), max: s.center.map(function (v) { return v + s.radius; }) };
         if (s.kind === 'box') return { min: s.min, max: s.max };
+        if (s.kind === 'disc') s = { kind: 'disk-sector', center: s.center, axis: s.axis, range: s.radius, spreadDeg: 1 };
         if (s.kind === 'disk-sector') {
             var n = s.axis, L = Math.hypot(n[0], n[1], n[2]) || 1, R = s.range, h = R * Math.sin(Math.min(89, s.spreadDeg) * Math.PI / 180);
             var ext = [0, 1, 2].map(function (i) { var c = Math.abs(n[i] / L); return R * Math.sqrt(Math.max(0, 1 - c * c)) + h * c; });
@@ -262,7 +268,7 @@
             var zl = { parts: eqPids, volumes: [{ kind: 'box', min: zb.min, max: zb.max, color: ZONE }], zones: [z.id], ghost: true };
             var nm = (z.code ? z.code + ' ' : '') + (z.name || '');
             var zo = [
-                _view('outside', 'The zone from outside', [-1, -1, 0.8], _grow(zb, 0.3), zl, 'Where zone ' + nm + ' sits on the aircraft, its box in green and its equipment in blue.'),
+                _view('outside', 'The zone from outside', [-1, -1, 0.8], _grow(zb, 0.3), zl, 'Where zone ' + nm + ' sits on the aircraft, its box in navy and its equipment in blue.'),
                 _view('above', 'The zone from above', TOP, _grow(zb, 0.3), zl, 'Zone ' + nm + ' seen from above, with the equipment inside it in blue.')
             ];
             if (eqPids.length) zo.push(_view('equipment', 'The zone\'s equipment, close up', [-1, -1, 0.8], _grow(_union([eb]), 0.08), zl, 'The ' + eqPids.length + ' parts of equipment in zone ' + nm + ', close up.'));
@@ -285,11 +291,15 @@
         _hv._resize = function () {};   // sized per capture, never by its (offscreen) box
         return _hv;
     }
+    // This viewer draws only when a picture is asked for. Left running, its own drawing loop redrew the whole aircraft up to
+    // nine times behind each picture, where nobody sees it, and a computer without a graphics card stopped answering clicks.
+    function _noLoop(v) { if (v._raf) { cancelAnimationFrame(v._raf); v._raf = 0; } }
     function _waitLoaded(v, e) {
         return new Promise(function (resolve, reject) {
             var t0 = Date.now();
             (function poll() {
                 if (v.disposed) return reject(new Error('viewer closed'));
+                _noLoop(v);
                 if (v.scene3 && v.entry && v.entry.sha256 === e.sha256 && !v.$.overlay.classList.contains('scv-open')) return resolve(v);
                 if (/is not on this computer/.test(v.$.overlay.textContent || '') && !v._bundledTried) return reject(new Error('The CAD geometry is not on this computer.'));
                 if (Date.now() - t0 > 180000) return reject(new Error('The CAD model took too long to load.'));
@@ -304,7 +314,7 @@
         if (vis && vis.geom && vis.entry && vis.entry.sha256 === e.sha256) p = v.showModel(e, Object.assign({}, vis.geom, { attrs: vis.attrs || {} }));   // the model already loaded
         else p = v.loadModel(e.id);
         _hvLoad = { sha: e.sha256, p: Promise.resolve(p).then(function () { return _waitLoaded(v, e); }).then(function () {
-            var sc = v.scene3;
+            var sc = v.scene3; _noLoop(v);
             if (sc && sc.ghostMaterial) { sc.ghostMaterial.color.set(GHOST); sc.ghostMaterial.opacity = 0.2; sc.ghostMaterial.needsUpdate = true; }
             return v;
         }) };
@@ -312,6 +322,23 @@
         return _hvLoad.p;
     }
     function _shapeMesh(T, s, style) {
+        if (s.kind === 'section') {   // v1.3: a burst band cut through the disc's axis, facing the camera: two fans either side
+            var gs = new T.Group();
+            s.fans.forEach(function (f) {
+                var P = f.map(function (p) { return new T.Vector3(p[0], p[1], p[2]); }), pos = [], i;
+                for (i = 1; i < P.length - 1; i++) [P[0], P[i], P[i + 1]].forEach(function (q) { pos.push(q.x, q.y, q.z); });
+                var fg = new T.BufferGeometry(); fg.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+                var fm = new T.Mesh(fg, new T.MeshBasicMaterial({ color: s.color || DANGER, transparent: true, opacity: s.opacity || 0.22, depthWrite: false, depthTest: false, side: T.DoubleSide })); fm.renderOrder = s.order || 8; gs.add(fm);
+                var el = new T.LineLoop(new T.BufferGeometry().setFromPoints(P), new T.LineBasicMaterial({ color: s.color || DANGER, transparent: true, opacity: 0.85, depthTest: false })); el.renderOrder = (s.order || 8) + 0.5; gs.add(el);
+            });
+            return gs;
+        }
+        if (s.kind === 'disc') {   // v1.3: a solid spinning disc, around its own axis
+            var dg = new T.CylinderGeometry(s.radius, s.radius, Math.max(s.thickness || 0, s.radius * 0.06), 48);
+            var dm = new T.Mesh(dg, new T.MeshBasicMaterial({ color: s.color || DANGER, transparent: true, opacity: 0.95, depthTest: false })); dm.renderOrder = 30;
+            dm.position.set(s.center[0], s.center[1], s.center[2]); dm.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(s.axis[0], s.axis[1], s.axis[2]).normalize());
+            return dm;
+        }
         var VS = root.SLCadViewer._pure.volumeSpec, sp = VS(s, {}); if (!sp.ok) return null;
         var g;
         if (sp.type === 'sphere') g = new T.SphereGeometry(sp.radius, 32, 16);
@@ -357,7 +384,15 @@
         var hc = view.lit.highlight || HIGHLIGHT, dark = hc === CHARCOAL;
         v.focusMat.color.set(hc); v.focusMat.emissive.set(hc); v.focusMat.emissiveIntensity = dark ? 0.08 : 0.45; v.focusMat.needsUpdate = true;
         v.select(_arr(view.lit.parts), false);
-        v.setXray(view.lit.ghost !== false);
+        // the pictures drawn over the aircraft set the skin themselves (_drawOver)
+        v.setXray(view.lit.over ? false : view.lit.ghost !== false);
+        if (view.lit.over && v.look && v.look.mode !== 'outside') v.look.setMode('outside', true);
+        // v1.3: parts drawn in their own colors (the parts one question is about), solid over the see-through aircraft
+        _arr(view.lit.paint).forEach(function (g) {
+            var pids = _arr(g.parts).filter(function (p) { return v.scene3 && v.scene3.byPid && v.scene3.byPid[p]; }); if (!pids.length) return;
+            var m = v.scene3.partsMesh(pids, new T.MeshStandardMaterial({ color: g.color, metalness: 0.05, roughness: 0.65, side: T.DoubleSide, emissive: new T.Color(g.color), emissiveIntensity: 0.3 }));
+            m.traverse(function (x) { x.layers.enable(1); }); m.userData.paint = 1; v.gShots.add(m);
+        });
         // the camera
         r.setPixelRatio(1); r.setSize(w, h, false);
         cam.aspect = w / h; cam.fov = view.camera.fov || 45;
@@ -370,6 +405,7 @@
         v.target.set(c[0], c[1], c[2]); cam.lookAt(v.target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
         // settle the level of detail for this camera, then draw once
         if (v.scene3) for (var i = 0; i < 12 && v.scene3.update(cam, h); i++) {}
+        if (view.lit.over) return _drawOver(v, view, w, h);
         v._render(performance.now());
         // onto the light background
         var out = document.createElement('canvas'); out.width = w; out.height = h;
@@ -380,24 +416,114 @@
         return { png: out.toDataURL('image/png'), thumb: th.toDataURL('image/png') };
     }
 
+    // a part asked about that comes out only a few pixels wide gets a ring in its color, so the eye finds it
+    function _rings(v, view, g, w, h) {
+        var min = w * (view.lit.ring || 0.028), q = new v.T.Vector3();
+        view.lit.paint.slice().reverse().forEach(function (gr) {
+            var at = [];   // units side by side share one ring
+            _arr(gr.marks).forEach(function (b) {
+                var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+                for (var i = 0; i < 8; i++) { q.set(i & 1 ? b.max[0] : b.min[0], i & 2 ? b.max[1] : b.min[1], i & 4 ? b.max[2] : b.min[2]).project(v.camera); var x = (q.x + 1) / 2 * w, y = (1 - q.y) / 2 * h; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+                if (Math.max(x1 - x0, y1 - y0) >= min) return;
+                var c = [(x0 + x1) / 2, (y0 + y1) / 2]; if (at.some(function (p) { return Math.hypot(p[0] - c[0], p[1] - c[1]) < min * 0.6; })) return; at.push(c);
+                [['#FFFFFF', w * 0.008], [gr.color, w * 0.004]].forEach(function (s) { g.beginPath(); g.arc(c[0], c[1], min * 0.8, 0, Math.PI * 2); g.strokeStyle = s[0]; g.lineWidth = s[1] * (view.lit.ring ? 0.6 : 1); g.stroke(); });
+            });
+        });
+    }
+    // a report view (views()) drawn the same way: the solid aircraft, the danger areas cut where the camera sees them best,
+    // the parts reached in full color over it (24 Dec 2026, Waqas: "even in the report pictures we need to show more accurate geometry")
+    function _overOf(v, view) {
+        var dir = view.camera.dir, L = Math.hypot(dir[0], dir[1], dir[2]) || 1, d = dir.map(function (x) { return x / L; }), pids = _arr(view.lit.parts), col = view.lit.highlight || HIGHLIGHT;
+        var marks = pids.map(function (p) { var m = v.metaBy && v.metaBy[p]; return m && m.bbox; }).filter(Boolean);
+        return Object.assign({}, view, { camera: Object.assign({}, view.camera, { fov: 14 }), lit: Object.assign({}, view.lit, { over: true, ring: 0.014, parts: [], paint: pids.length ? [{ color: col, parts: pids, marks: marks }] : [],
+            volumes: _arr(view.lit.volumes).map(function (s) { return s.color === ZONE ? Object.assign({}, s, { color: ZONE_Q, opacity: 0.14 }) : _cut(s, d); }) }) });
+    }
+    // v1.3: the solid aircraft first, a little faded, then the danger areas, the zone and the parts asked about drawn over it
+    // in full strength, so what sits inside the skin shows without turning the aircraft into a wire outline
+    var FADE = 0.62, INSIDE = 0.55;
+    // The aircraft itself, without what the picture is about: the slow part, and the same for every picture taken from one
+    // place, so the last BASES of them are kept. Drawn in one or two passes with a turn for the page between them.
+    var BASES = 12, _bases = {}, _baseOrder = [];
+    function _bare(v, fn) {   // the pivot mark, axes and grid are for the person's own view
+        var L = v.look, ground = L && L.ground, gp = ground && ground.parent; v.gShots.visible = false; if (gp) gp.remove(ground);
+        var aids = v.scene.children.filter(function (o) { return o.visible && !o.isLight && o !== v.gModel && o !== v.gShots && !(L && (o === L.gGlass || o === (L.sun && L.sun.target))); }); aids.forEach(function (o) { o.visible = false; });
+        try { v._render(performance.now() + 1000); fn(v.renderer.domElement); }   // past the shadows' settling time, so every picture has them
+        finally { v.gShots.visible = true; if (gp) gp.add(ground); aids.forEach(function (o) { o.visible = true; }); }
+    }
+    function _base(v, view, w, h, busy) {
+        var key = [v.entry && v.entry.sha256, JSON.stringify(view.camera), w, h, view.lit.skin === 'on', busy].join('|');
+        if (_bases[key]) return Promise.resolve(_bases[key]);
+        var L = v.look, out = document.createElement('canvas'), g = out.getContext('2d'); out.width = w; out.height = h; g.fillStyle = BG; g.fillRect(0, 0, w, h);
+        _bare(v, function (im) { g.globalAlpha = busy ? FADE : 1; g.drawImage(im, 0, 0, w, h); g.globalAlpha = 1; });
+        var keep = function () { _bases[key] = out; _baseOrder.push(key); while (_baseOrder.length > BASES) delete _bases[_baseOrder.shift()]; return out; };
+        if (view.lit.skin === 'on') return Promise.resolve(keep());
+        // faint, the way every picture starts (24 Dec 2026, Waqas: "faint is the default, not completely transparent"): what is
+        // inside the aircraft is laid over the skin at part strength, so the skin still shows and so does what it covers. A model
+        // whose parts do not say which are skin is laid over see-through as a whole
+        return _breathe(v).then(function () {
+            var gl = !!(L && L.can && L.can.glass);
+            if (gl) L.setMode('glass', true); else v.setXray(true);
+            try { _bare(v, function (im) { if (!gl) { g.globalAlpha = 0.45; g.fillStyle = BG; g.fillRect(0, 0, w, h); } g.globalAlpha = gl ? INSIDE : 1; g.drawImage(im, 0, 0, w, h); }); }
+            finally { if (gl) L.setMode('outside', true); else v.setXray(false); }
+            // the colors that mean something are the areas and the parts drawn next: the aircraft's own go nearly gray
+            g.globalCompositeOperation = 'saturation'; g.globalAlpha = 0.6; g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+            return keep();
+        }).then(_breathe);
+    }
+    function _drawOver(v, view, w, h) {
+        var busy = !!(view.lit.volumes.length || view.lit.paint.length);
+        return _base(v, view, w, h, busy).then(function (base) {
+            var r = v.renderer, cam = v.camera, out = document.createElement('canvas'), g = out.getContext('2d'); out.width = w; out.height = h; g.drawImage(base, 0, 0);
+            if (busy) {
+                var hid = v.scene.children.filter(function (o) { return o !== v.gShots && o.visible && !o.isLight; }); hid.forEach(function (o) { o.visible = false; });
+                var bg = v.scene.background; v.scene.background = null;
+                // the areas first, then each group of parts over what is already there, the one the question is about last: a
+                // small unit under a big tank still shows
+                var kids = v.gShots.children.slice(), paint = kids.filter(function (o) { return o.userData.paint; }), rest = kids.filter(function (o) { return !o.userData.paint; });
+                var layers = [rest].concat(paint.slice().reverse().map(function (o) { return [o]; })).filter(function (x) { return x.length; });
+                try { layers.forEach(function (set) { kids.forEach(function (o) { o.visible = set.indexOf(o) >= 0; }); r.setRenderTarget(null); r.clear(true, true, true); cam.layers.set(0); r.render(v.scene, cam); g.drawImage(r.domElement, 0, 0, w, h); }); }
+                finally { kids.forEach(function (o) { o.visible = true; }); v.scene.background = bg; hid.forEach(function (o) { o.visible = true; }); }
+                _rings(v, view, g, w, h);
+            }
+            var th = document.createElement('canvas'); th.width = THUMB_W; th.height = Math.max(1, Math.round(THUMB_W * h / w)); th.getContext('2d').drawImage(out, 0, 0, th.width, th.height);
+            return { png: out.toDataURL('image/png'), thumb: th.toDataURL('image/png') };
+        });
+    }
+
     // ------------------------------------------------------------------ capture and its cache
     var _cache = {}, _stats = { captures: 0, hits: 0, lastMs: 0 };
     function subjectKey(s) { return s.kind === 'pra' ? 'pra:' + (s.riskKey ? 'k:' + s.riskKey : 'id:' + s.praId) : s.kind === 'zsa' ? 'zsa:' + s.zone : JSON.stringify(s); }
     function litSig(view) { return _hash(JSON.stringify([view.lit, view.camera])); }
     function cacheKey(subject, view, w, h, e) { return [subjectKey(subject), view.id, w + 'x' + h, modelRev(e), litSig(view)].join('|'); }
+    // every view comes two ways: faint (its own id) and with the skin on (its id + '@skin')
+    var SKIN = '@skin';
+    function skinOn(view) {
+        return Object.assign({}, view, { id: view.id + SKIN, skinOf: view.id, default: false, skin: 'on', label: view.label + ', skin on', caption: view.caption ? String(view.caption).replace(/\.?$/, ', with the skin on.') : null, lead: null, lit: Object.assign({}, view.lit, { skin: 'on' }) });
+    }
+    function _viewOf(subject, id) {
+        id = String(id); var on = id.slice(-SKIN.length) === SKIN, base = on ? id.slice(0, -SKIN.length) : id, v = views(subject).find(function (x) { return x.id === base; });
+        return v ? (on ? skinOn(v) : v) : null;
+    }
+    // The page comes first: a drawing pass waits until nobody has clicked, typed or scrolled for a moment (5 s at most), so
+    // on a computer without a graphics card the pictures never hold up the person working.
+    var _busyAt = 0; if (typeof document !== 'undefined') ['pointerdown', 'keydown', 'wheel', 'input'].forEach(function (k) { document.addEventListener(k, function () { _busyAt = performance.now(); }, { capture: true, passive: true }); });
+    function _breathe(v) {
+        return new Promise(function (ok) { var t0 = performance.now(); (function look() { var n = performance.now(); if (n - t0 > 5000 || (n - _busyAt > 500 && n - t0 >= 30)) return ok(v); setTimeout(look, 40); })(); });
+    }
     function capture(subject, viewId, opts) {
         opts = opts || {};
         var w = Math.max(16, Math.min(4096, Math.round(+opts.w || 1200))), h = Math.max(16, Math.min(4096, Math.round(+opts.h || 750)));
         var e = entry();
         if (!e || !ready()) return Promise.reject(new Error('No CAD model is loaded.'));
-        var view = views(subject).find(function (x) { return x.id === viewId; });
+        var view = _viewOf(subject, viewId);
         if (!view) return Promise.reject(new Error('No view "' + viewId + '" for this subject.'));
         var key = cacheKey(subject, view, w, h, e);
         if (_cache[key]) { _stats.hits++; return _cache[key]; }
-        var p = _chain.then(function () { return ensureLoaded(e); }).then(function (v) {
+        var p = _chain.then(function () { return ensureLoaded(e); }).then(_breathe).then(function (v) {
             var t0 = performance.now();
-            var img = _draw(v, view, w, h);
-            _stats.captures++; _stats.lastMs = performance.now() - t0;
+            return Promise.resolve(_draw(v, _overOf(v, view), w, h)).then(function (img) { return [img, t0]; });
+        }).then(function (x) {
+            var img = x[0], t0 = x[1]; _stats.captures++; _stats.lastMs = performance.now() - t0;
             return { png: img.png, thumb: img.thumb, w: w, h: h, at: new Date().toISOString(), modelRev: modelRev(e), label: view.label, viewId: view.id, key: key, ms: _stats.lastMs };
         });
         _chain = p.catch(function () {});
@@ -405,12 +531,71 @@
         p.catch(function () { if (_cache[key] === p) delete _cache[key]; });
         return p;
     }
-    function clearCache() { _cache = {}; }
-    function dispose() { if (_hv) { try { _hv.dispose(); } catch (_) {} } _hv = null; _hvLoad = null; if (_hvHost && _hvHost.parentNode) _hvHost.parentNode.removeChild(_hvHost); _hvHost = null; _cache = {}; }
+    // ------------------------------------------------------------------ v1.3: the pictures beside the Autopilots' questions
+    // scene(shapes, opts) -> [{ id, title, w, h, camera, lit }]: the real model seen from above (nose to the left, the right
+    // wing at the top) and from the left side; with opts.focus (a zone) the whole aircraft small, then the zone close up.
+    //   shapes.volumes  danger areas: { kind: 'sector', center, axis, range, spreadDeg } | 'sphere' | 'box'
+    //   shapes.marks    what the question is about: { pids: [part ids], color } or { disc: { center, axis, radius, thickness }, color }
+    //   shapes.zone     the zone's box
+    // A narrow lens (12 degrees) keeps it close to a plan drawing: near and far parts keep nearly the same scale.
+    // the zone is drawn in navy: a color no aircraft paint, danger area or question uses
+    var ZONE_Q = '#16245C', LENS = 12, SIDE = [0, -1, 0];
+    function _reachTo(MB, c, ax, range) { var far = 0; for (var i = 0; i < 8; i++) { var w = [(i & 1 ? MB.max[0] : MB.min[0]) - c[0], (i & 2 ? MB.max[1] : MB.min[1]) - c[1], (i & 4 ? MB.max[2] : MB.min[2]) - c[2]], a = w[0] * ax[0] + w[1] * ax[1] + w[2] * ax[2]; far = Math.max(far, Math.sqrt(Math.max(0, w[0] * w[0] + w[1] * w[1] + w[2] * w[2] - a * a))); } return Math.min(range, far); }
+    // a burst band as the camera sees it best: cut along the disc's axis (seen along the axis, the whole disc of reach)
+    function _cut(s, dir) {
+        if (s.kind !== 'disk-sector') return s;
+        var L = Math.hypot(s.axis[0], s.axis[1], s.axis[2]) || 1, a = s.axis.map(function (x) { return x / L; }), l = [a[1] * dir[2] - a[2] * dir[1], a[2] * dir[0] - a[0] * dir[2], a[0] * dir[1] - a[1] * dir[0]], n = Math.hypot(l[0], l[1], l[2]);
+        if (n < 0.3) return s.frag ? Object.assign({}, s, { opacity: s.opacity * 0.3 }) : s; l = l.map(function (x) { return x / n; });
+        var fans = [1, -1].map(function (sg) { var P = [s.center.slice()]; for (var i = -6; i <= 6; i++) { var t = s.spreadDeg * Math.PI / 180 * i / 6, x = s.range * Math.cos(t) * sg, y = s.range * Math.sin(t); P.push([0, 1, 2].map(function (j) { return s.center[j] + l[j] * x + a[j] * y; })); } return P; });
+        return { kind: 'section', fans: fans, color: s.color, opacity: s.frag ? Math.min(0.85, s.opacity * 1.7) : s.opacity, order: s.order };   // the narrow bands lie inside the wide ones: strong enough to keep their own color
+    }
+    function scene(shapes, opts) {
+        opts = opts || {}; shapes = shapes || {};
+        var e = entry(); if (!e) return [];
+        var MB = modelBox(e); if (!MB) return [];
+        var vols = [], seen = {}, paint = {}, boxes = {}, order = [], nSec = _arr(shapes.volumes).filter(function (v) { return v.kind === 'sector'; }).length;
+        _arr(shapes.volumes).forEach(function (s) {
+            var k = JSON.stringify(s); if (seen[k]) return; seen[k] = 1;
+            if (s.kind === 'sector' && _n3(s.center)) { var ax = _n3(s.axis) ? s.axis : [1, 0, 0]; vols.push({ kind: 'disk-sector', center: s.center, axis: ax, range: _reachTo(MB, s.center, ax, s.range || 20000), spreadDeg: s.spreadDeg || 15, color: DANGER, opacity: Math.max(0.1, 0.26 / Math.sqrt(Math.max(1, nSec / 2))) }); }
+            else if (s.kind === 'sphere' && _n3(s.center) && s.radius > 0) vols.push({ kind: 'sphere', center: s.center, radius: s.radius, color: DANGER, opacity: 0.24 });
+            else if (s.kind === 'box' && _n3(s.min) && _n3(s.max)) vols.push({ kind: 'box', min: s.min, max: s.max, color: DANGER, opacity: 0.22 });
+        });
+        if (shapes.zone) vols.push({ kind: 'box', min: shapes.zone.min, max: shapes.zone.max, color: ZONE_Q, opacity: 0.12, zone: 1 });
+        _arr(shapes.marks).forEach(function (m) {
+            if (m.disc) { vols.push(Object.assign({ kind: 'disc', color: m.color || DANGER }, m.disc)); return; }
+            var c = m.color || HIGHLIGHT; if (!paint[c]) { paint[c] = []; boxes[c] = []; order.push(c); }
+            if (_n3(m.min) && _n3(m.max)) boxes[c].push({ min: m.min, max: m.max });
+            _arr(m.pids).forEach(function (p) { p = String(p); if (paint[c].indexOf(p) < 0) paint[c].push(p); });
+        });
+        var lit = { over: true, skin: opts.skin === 'on' ? 'on' : 'faint', parts: [], volumes: vols, zones: [], highlight: CHARCOAL, paint: order.map(function (c) { return { color: c, parts: paint[c], marks: boxes[c] }; }) };
+        var mk = function (id, title, side, box, w) {
+            var a = Math.max(1, box.max[0] - box.min[0]), b = Math.max(1, side ? box.max[2] - box.min[2] : box.max[1] - box.min[1]);
+            var h = Math.max(130, Math.min(460, Math.round(w * b / a * 1.02))), dir = side ? SIDE : PLAN;
+            return { id: id, title: title, w: w, h: h, label: title, camera: { dir: side ? SIDE : PLAN, up: side ? [0, 0, 1] : PLAN_UP, box: box, fov: LENS }, lit: Object.assign({}, lit, { volumes: vols.map(function (s) { return s.zone && id === 'whole' ? Object.assign({}, s, { opacity: 0.5 }) : _cut(s, dir); }) }) };
+        };
+        var all = _grow(MB, 0.02);
+        if (opts.focus) { var f = opts.focus, g = { min: f.min.map(function (v, i) { return v - Math.max(400, (f.max[i] - f.min[i]) * 0.12); }), max: f.max.map(function (v, i) { return v + Math.max(400, (f.max[i] - f.min[i]) * 0.12); }) };
+            return [mk('whole', 'Where it is', false, all, 300), mk('above', 'Close up, from above', false, g, 460), mk('side', 'Close up, from the side', true, g, 460)]; }
+        return [mk('above', 'Seen from above', false, all, 560), mk('side', 'Seen from the side', true, all, 560)];
+    }
+    // one picture of a scene, drawn at twice its size on the page; the last PICTURES drawn are kept, so going back a step is instant
+    var PICTURES = 40, _pics = {}, _picOrder = [];
+    function pictureKey(view) { var e = entry(); return modelRev(e) + '|' + view.id + '|' + view.w + 'x' + view.h + '|' + litSig(view); }
+    function drawn(view) { var p = _pics[pictureKey(view)]; return p && p.png ? p.png : null; }
+    function picture(view) {
+        var e = entry(); if (!e || !ready()) return Promise.reject(new Error('The CAD geometry is not on this computer.'));
+        var key = pictureKey(view); if (_pics[key]) return _pics[key].p;
+        var rec = _pics[key] = {}; _picOrder.push(key); while (_picOrder.length > PICTURES) delete _pics[_picOrder.shift()];
+        rec.p = _chain.then(function () { return ensureLoaded(e); }).then(_breathe).then(function (v) { return _draw(v, view, view.w * 2, view.h * 2); }).then(function (img) { rec.png = img.png; _stats.pictures = (_stats.pictures || 0) + 1; return rec.png; });
+        _chain = rec.p.catch(function () { if (_pics[key] === rec) { delete _pics[key]; _picOrder = _picOrder.filter(function (k) { return k !== key; }); } });
+        return rec.p;
+    }
+    function clearCache() { _cache = {}; _pics = {}; _picOrder = []; _bases = {}; _baseOrder = []; }
+    function dispose() { if (_hv) { try { _hv.dispose(); } catch (_) {} } _hv = null; _hvLoad = null; if (_hvHost && _hvHost.parentNode) _hvHost.parentNode.removeChild(_hvHost); _hvHost = null; _cache = {}; _pics = {}; _picOrder = []; _bases = {}; _baseOrder = []; }
 
-    var api = { VERSION: VERSION, ready: ready, views: views, capture: capture, clearCache: clearCache, dispose: dispose,
+    var api = { VERSION: VERSION, ready: ready, views: views, capture: capture, skinOn: skinOn, hasModel: function () { return !!entry(); }, scene: scene, picture: picture, drawn: drawn, clearCache: clearCache, dispose: dispose,
         stats: function () { return { captures: _stats.captures, hits: _stats.hits, lastMs: _stats.lastMs, cached: Object.keys(_cache).length }; },
-        FRAG_COLORS: FRAG_COLORS, fragColor: function (id, i) { var c = fragColor(id, i); return { hex: c[0], name: c[1] }; }, COLORS: { background: BG, highlight: HIGHLIGHT, charcoal: CHARCOAL, danger: DANGER, zone: ZONE, ghost: GHOST }, PALETTE: PALETTE.map(function (c) { return { hex: c[0], name: c[1] }; }),
+        FRAG_COLORS: FRAG_COLORS, fragColor: function (id, i) { var c = fragColor(id, i); return { hex: c[0], name: c[1] }; }, COLORS: { background: BG, highlight: HIGHLIGHT, charcoal: CHARCOAL, danger: DANGER, zone: ZONE_Q, ghost: GHOST }, PALETTE: PALETTE.map(function (c) { return { hex: c[0], name: c[1] }; }),
         _hidden: function () { return _hv; }, _pure: { riskShapes: riskShapes, sourceShapes: sourceShapes, shapeBox: shapeBox, cacheKey: cacheKey, subjectKey: subjectKey } };
     root.SLCadShots = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

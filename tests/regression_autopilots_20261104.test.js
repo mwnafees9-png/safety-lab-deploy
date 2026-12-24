@@ -112,7 +112,7 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0));
       const pageOk = await pg.evaluate(() => !!document.querySelector('#zsa-auto-host [data-zsa-auto]') && document.querySelectorAll('#zsa-auto-host [data-slap-rail]').length === 25);
       check('the ZSA page shows the Autopilot with every zone on the left', pageOk);
       await pg.click('#zsa-auto-host [data-slap-rail="Z-NOSE"]'); await tick(300);
-      check('a zone opens on "what is in it", with the picture', await pg.evaluate(() => /What is in Z-NOSE/.test(document.querySelector('#zsa-auto-host').textContent) && document.querySelectorAll('#zsa-auto-host svg').length >= 2));
+      check('a zone opens on "what is in it", with the picture', await pg.evaluate(() => /What is in Z-NOSE/.test(document.querySelector('#zsa-auto-host').textContent) && document.querySelectorAll('#zsa-auto-host svg, #zsa-auto-host [data-slap-view]').length >= 2));
       await pg.click('#zsa-auto-host .slap-nav .slap-btn.p'); await tick(300);
       const q1 = await pg.evaluate(() => ({ qs: document.querySelectorAll('#zsa-auto-host .slap-q').length, opts: document.querySelectorAll('#zsa-auto-host .slap-opt').length, nextDisabled: (() => { const b = [...document.querySelectorAll('#zsa-auto-host .slap-nav .slap-btn.p')].pop(); return !!(b && b.disabled && getComputedStyle(b).opacity < 0.9); })() }));
       check('one question on the screen, its answers as big buttons, and Next waits for an answer (shown greyed)', q1.qs === 1 && q1.opts >= 2 && q1.nextDisabled, JSON.stringify(q1));

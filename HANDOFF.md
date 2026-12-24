@@ -1,3 +1,19 @@
+## 24 Dec 2026: THE ZSA AND PRA AUTOPILOTS AND THEIR REPORTS SHOW THE REAL 3D MODEL, FAINT BY DEFAULT, SKIN ON AS A CHOICE; EVERY HAZARD LISTS THE EQUIPMENT IT CAN REACH, ITEM BY ITEM. BUILT AND TESTED, WEB ONLY, NOT RELEASED, NOT COMMITTED.
+
+**Why (Waqas).** On the disc screen: "why are these still appearing as boxy geometry rather than actual CAD files?"; "even in the report pictures we need to show more accurate geometry, in the report we must also show an itemized list of equipment being impacted by each hazard"; "in the PRA and ZSA the default view should be the transparent screen, we can also give users options to use skinned pictures as well"; "faint is the default, not completely transparent".
+
+**1. The pictures (cad_shots.js 1.3, autopilot_ui.js 1.9).** scene() and picture() draw a question's picture from the model; the old sketch stays only when the geometry is not on the computer, and says so. The aircraft is drawn faint: skin at part strength, the inside laid over it, colors muted; then the danger areas, the zone (navy) and the parts, each in its color, with rings round tiny ones. A Faint / Skin on switch sits by each question picture (kept per computer). In reports every view exists twice, its id and id + '@skin' (skinOn); the picker has the same switch with a count of ticks, and both may be ticked. The skin picture stands right after the faint one. The old sketch from above was also mirrored; the right wing is at the top now.
+
+**2. The lists.** pra_autopilot.js 2.13: tables items-<risk>, one numbered row per unit and per run (equipment, designator, system, zone, worst outcome; the narrowest burst band for rotors). They replace bandunits- and srcunits-. zsa_type_hazards.js 1.1: the same for each kind of equipment in a zone.
+
+**3. Saved demo copies (demo_cad.js 1.1, hl1_showcase.js).** A saved Aeolus or Petrel copy with our earlier model is offered the new one and gets it only on a click. Zones the person added stay, shared zones keep their ids, a clashing id gets the next free one.
+
+**4. Three faults found while testing, fixed.** The hidden viewer's own loop redrew the aircraft up to nine times behind each picture (_noLoop). Pictures of pages nobody was looking at were drawn (IntersectionObserver in _fill). The true-shape arithmetic that follows a model load was counted as a change by the person ("CAD model revision"); it is written through SLChangeAck.background now (cad_trueshape.js 1.2). The drawn aircraft is kept and reused between pictures (_base), and drawing waits while someone clicks or types (_breathe). TRAP: without a graphics card one pass of the aircraft takes 1.5 s, so anything that draws more often shows up first as click timeouts in unrelated browser tests.
+
+**4b. Typing lost, an older fault, fixed (cca_report.js 2.4).** A picture that finished drawing redrew the report and put the saved text back over what the person was typing in "Write it myself" and other unsaved fields. renderKeep and authSeed keep the text and the cursor.
+
+**5. Tests.** New: regression_autopilot_pictures_20261224. Pins and wording moved in the tests of the files above.
+
 ## 23 Dec 2026: EVERY DEMO CARRIES A SOLID CAD MODEL OF ITS AIRCRAFT; THE 3D VIEW DRAWS REAL MATERIALS, SHADOWS AND EDGES, WITH OUTSIDE, SEE-THROUGH SKIN, STRUCTURE AND SYSTEMS VIEWS. BUILT AND TESTED, NOT RELEASED, NOT COMMITTED.
 
 **Why (Waqas).** "can we improve the CAD module in safety lab and syslab ... improve the models on all the demos too"; "And I dont want it appearing just as a wire frame shell"; on the pictures, "they all look great"; on Petrel's moved units, "yes go for it on petrel".

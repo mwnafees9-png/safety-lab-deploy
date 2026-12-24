@@ -12,7 +12,7 @@
  *   [F6] with the text size zoomed (90% and 110%) it still reaches the bottom (on the live site at 90% it stopped 70 px short)
  *   [F7] the report Autopilots too (WAQAS: "you only increased the preview page height for the planning autopilots not for
  *        PASA and other report autopilots"): the PASA report preview reaches the bottom, and so does the ZSA's; one shared
- *        implementation, SLAutopilotUI.fitPreview (autopilot_ui.js 1.7, cca_report.js 2.3)
+ *        implementation, SLAutopilotUI.fitPreview (autopilot_ui.js 1.7, cca_report.js 2.4)
  * MUTATION PROOF: SL_PPF_MUTATE=off (the fit never runs; the old 80% height) must turn F2, F3, F4 and F7 red; =zoom (the text-size zoom ignored) must turn F6 red.
  * Run: node tests/regression_plan_preview_full_20261204.test.js   (Playwright + Chromium)
  */
@@ -29,7 +29,7 @@ const mutate = (file, body) => {
     return body;
 };
 const HTML = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
-check('F1 plan_autopilot.js 3.3, autopilot_ui.js 1.8 and cca_report.js 2.3 are pinned', HTML.indexOf('plan_autopilot.js?v=3.3"') > 0 && HTML.indexOf('autopilot_ui.js?v=1.8"') > 0 && HTML.indexOf('cca_report.js?v=2.3"') > 0);
+check('F1 plan_autopilot.js 3.3, autopilot_ui.js 1.9 and cca_report.js 2.4 are pinned', HTML.indexOf('plan_autopilot.js?v=3.3"') > 0 && HTML.indexOf('autopilot_ui.js?v=1.9"') > 0 && HTML.indexOf('cca_report.js?v=2.4"') > 0);
 
 (async function main() {
     let pw = null;

@@ -1,5 +1,5 @@
 // ============================================================================
-// cad_trueshape.js, v1.0: is a CAD part in a zone or a risk volume, on its true shape (14 Nov 2026).
+// cad_trueshape.js, v1.2: is a CAD part in a zone or a risk volume, on its true shape (14 Nov 2026).
 //
 // Waqas, 17 Oct 2026: "true geometry only, no more of these boxes". Until now a part was placed in the
 // zone whose box held its centroid, a zone drawn as CAD bodies was reduced to the bodies' boxes, and a
@@ -25,7 +25,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '1.1';
+    var VERSION = '1.2';
     var MAX_DEPTH = 8;           // a triangle is split at most 8 times (4^8 pieces) before it is called edge (cones, rotor
                                  // sectors and zone bodies; boxes and spheres are answered exactly, with no splitting)
 
@@ -453,7 +453,8 @@
                     var done = J.step(12);
                     _emit({ cadId: cadId, phase: 'working', frac: J.progress() });
                     if (!done) { setTimeout(slice, 0); return; }
-                    var r = E.updateTrueShape(cadId, J.result());
+                    var CA = root.SLChangeAck, put = function () { return E.updateTrueShape(cadId, J.result()); };   // the tool's own arithmetic, never a change of the person's to confirm (24 Dec 2026)
+                    var r = CA && typeof CA.background === 'function' ? CA.background(put) : put();
                     _emit({ cadId: cadId, phase: 'done', frac: 1, updated: r && r.updated });
                     resolve({ ok: true, updated: r && r.updated });
                 })();

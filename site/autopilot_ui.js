@@ -1,4 +1,4 @@
-// autopilot_ui.js (SLAutopilotUI v1.0, 4 Nov 2026): the shared look of the ZSA and PRA Autopilots.
+// autopilot_ui.js (SLAutopilotUI v1.9, 4 Nov 2026): the shared look of the ZSA and PRA Autopilots.
 //
 // Waqas: "think about it similarly to how we built the planning auto pilot", "the interface should be so intuitive my
 // 10 year old daughter should be able to do it". The tool works the analysis out from the model first; a person answers
@@ -10,7 +10,7 @@
 // questions and the answers.
 (function (root) {
     'use strict';
-    var VERSION = '1.8';   // 1.8 23 Dec 2026: any built-in demo without its CAD model gets it (demo_cad.js)   // 1.7 4 Dec 2026: fitPreview: every Autopilot preview (the plans and the reports) runs the full length of the screen   // 1.6 23 Nov 2026: fillAs: a built-in demo answers the Autopilots as its named engineer, on a fixed date
+    var VERSION = '1.9';   // 1.9 24 Dec 2026: the pictures beside the questions are the real 3D model (cad_shots.js scene)   // 1.8 23 Dec 2026: any built-in demo without its CAD model gets it (demo_cad.js)   // 1.7 4 Dec 2026: fitPreview: every Autopilot preview (the plans and the reports) runs the full length of the screen   // 1.6 23 Nov 2026: fillAs: a built-in demo answers the Autopilots as its named engineer, on a fixed date
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     var CSS = ''
         + '.slap{font-size:14px;line-height:1.45}'
@@ -39,7 +39,10 @@
         + '.slap-btn.p{background:#1A6EF2;border-color:#1A6EF2;color:#fff}'
         + '.slap-btn:disabled{opacity:.45;cursor:default}'
         + '.slap-nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}'
+        + '.slap-skin{display:inline-flex;margin:6px 0 2px;border:1px solid var(--color-border-strong,#c7cbd1);border-radius:8px;overflow:hidden}.slap-skin button{border:0;background:transparent;color:var(--color-text-primary,#101216);font:inherit;font-size:12.5px;padding:5px 12px;cursor:pointer}.slap-skin button.on{background:#1A6EF2;color:#fff}'
         + '.slap-pic{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}'
+        + '.slap-fig{margin:0;max-width:100%;border:1px solid var(--color-border,#e3e5e8);border-radius:8px;overflow:hidden;background:#fff}.slap-fig figcaption{font-size:12px;font-weight:600;padding:5px 10px;color:#101216;background:#fff}'
+        + '.slap-shot{width:100%;display:flex;align-items:center;justify-content:center;background:#fff;color:#101216;font-size:13px}.slap-shot img{display:block;width:100%;height:100%;object-fit:contain}'
         + '.slap-pic svg{background:#f6f8fb;border:1px solid var(--color-border,#e3e5e8);border-radius:8px;max-width:100%;height:auto}'
         + '.slap-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--color-text-secondary,#5b6270);margin:2px 0 8px}'
         + '.slap-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}'
@@ -64,7 +67,72 @@
     // shapes: { outline: [{min,max}] (the zones, drawn faint, they make the aircraft's shape), zone: {min,max} (lit),
     // marks: [{min,max,color,label}] (the things the question is about), volumes: [{kind:'sector'|'sphere'|'box', ...}] }
     // Millimeters, x aft, y right, z up.
+    // 24 Dec 2026 (Waqas: "why are these still appearing as boxy geometry rather than actual CAD files?"): with the CAD
+    // model on this computer the picture is the model itself, drawn by cad_shots.js. The sketch below stays for two cases:
+    // the geometry is not on this computer, or this computer cannot draw 3D. It then says it is a sketch, and why.
     function picture(shapes, opts) {
+        opts = opts || {};
+        var S = root.SLCadShots, views = [];
+        try { if (S && S.scene && S.hasModel()) views = S.scene(shapes, { focus: opts.focus, skin: skinPref() }); } catch (_) { views = []; }
+        if (!views.length || typeof document === 'undefined') return sketch(shapes, opts);
+        // the picture names every color in it: the zone and the danger areas too
+        var lg = (opts.legend || []).slice();
+        if (shapes.zone) lg.unshift([S.COLORS.zone, 'the zone']);
+        if ((shapes.volumes || []).length && !lg.some(function (l) { return /danger area/.test(l[1]); })) lg.push(['rgba(224,49,49,.4)', 'danger area']);
+        opts = Object.assign({}, opts, { legend: lg.length ? lg : null, sketchLegend: opts.legend });
+        var id = 'slp' + (++_picN); _pend[id] = _live[id] = { views: views, shapes: shapes, opts: opts, tries: 0 };
+        Object.keys(_live).forEach(function (k) { if (k !== id && !document.querySelector('[data-slap-3d="' + k + '"]') && !_pend[k]) delete _live[k]; });
+        setTimeout(function () { _fill(id); }, 0);
+        return '<div data-slap-3d="' + id + '">' + _skinSwitch() + '<div class="slap-pic">' + _figs(views, opts) + '</div>' + _legend(opts) + '</div>';
+    }
+    // the aircraft faint (how every picture starts) or with its skin on: the person's own choice, kept on this computer
+    var SKIN_KEY = 'sl-autopilot-skin', _skin = null;
+    function skinPref() { if (_skin === null) { try { _skin = root.localStorage.getItem(SKIN_KEY) === 'on' ? 'on' : 'faint'; } catch (_) { _skin = 'faint'; } } return _skin; }
+    function _skinSwitch() {
+        return '<div class="slap-skin" role="group" aria-label="How the aircraft is drawn">' + [['faint', 'Faint', 'The aircraft faint, so what is inside it shows'], ['on', 'Skin on', 'The aircraft as it looks from outside']].map(function (o) { var on = skinPref() === o[0]; return '<button type="button" data-slap-skin="' + o[0] + '" aria-pressed="' + on + '" class="' + (on ? 'on' : '') + '" title="' + E(o[2]) + '" onclick="SLAutopilotUI.setSkin(\'' + o[0] + '\')">' + E(o[1]) + '</button>'; }).join('') + '</div>';
+    }
+    function setSkin(k) {
+        _skin = k === 'on' ? 'on' : 'faint'; try { root.localStorage.setItem(SKIN_KEY, _skin); } catch (_) {}
+        Array.prototype.forEach.call(document.querySelectorAll('[data-slap-3d]'), function (h) {
+            var id = h.getAttribute('data-slap-3d'), P = _live[id]; if (!P || h.querySelector('[data-slap-sketch]')) return;
+            P.views = root.SLCadShots.scene(P.shapes, { focus: P.opts.focus, skin: _skin }); P.tries = 0; _pend[id] = P;
+            h.querySelector('.slap-pic').innerHTML = _figs(P.views, P.opts); h.querySelector('.slap-skin').outerHTML = _skinSwitch(); _fill(id);
+            var b = h.querySelector('[data-slap-skin="' + _skin + '"]'); if (b && h.offsetParent) b.focus();
+        });
+    }
+    function _figs(views, opts) {
+        var S = root.SLCadShots;
+        return views.map(function (v, i) {
+            var png = S.drawn(v);   // drawn before (going back a step): shown at once
+            return '<figure class="slap-fig" style="width:' + v.w + 'px"><figcaption>' + E(v.title) + '</figcaption><div class="slap-shot" style="aspect-ratio:' + v.w + '/' + v.h + '" data-slap-view="' + i + '">' + (png ? _img(png, v, opts) : '<span>Drawing the aircraft</span>') + '</div></figure>';
+        }).join('');
+    }
+    var _picN = 0, _pend = {}, _live = {};
+    function _legend(opts) { return opts.legend ? '<div class="slap-legend">' + opts.legend.map(function (l) { return '<span><i style="background:' + l[0] + '"></i>' + E(l[1]) + '</span>'; }).join('') + '</div>' : ''; }
+    function _img(png, v, opts) { return '<img src="' + png + '" alt="' + E('The 3D model. ' + v.title + (opts.legend ? '. Lit: ' + opts.legend.map(function (l) { return l[1]; }).join(', ') : '')) + '">'; }
+    // draws the views of one picture once its place is on the page; a page redrawn meanwhile drops the old one
+    function _fill(id) {
+        var P = _pend[id], S = root.SLCadShots; if (!P) return;
+        var host = document.querySelector('[data-slap-3d="' + id + '"]');
+        if (!host) { if (++P.tries < 5) setTimeout(function () { _fill(id); }, 100); else delete _pend[id]; return; }
+        // drawn when somebody can see it: a page in another tab, or a picture further down, waits until it comes into view
+        if (!P.seen && typeof root.IntersectionObserver === 'function') {
+            if (!P.io) { P.io = new root.IntersectionObserver(function (es) { if (!es.some(function (e) { return e.isIntersecting; })) return; P.io.disconnect(); P.io = null; P.seen = true; _fill(id); }, { rootMargin: '300px' }); P.io.observe(host); }
+            return;
+        }
+        // is the geometry on this computer? The first look answers a moment later
+        if (!S.ready()) { if (++P.tries < 12) { setTimeout(function () { _fill(id); }, 250); return; } _sketchIn(id, host, 'This is a sketch made from the zone boxes. The CAD file is not on this computer: import it on the CAD Model page to see the real model here.'); return; }
+        delete _pend[id];
+        var VS = P.views;   // a change of the switch while these draw starts its own set
+        VS.reduce(function (c, v, i) {
+            return c.then(function () {
+                var el = host.querySelector('[data-slap-view="' + i + '"]'); if (!host.isConnected || P.views !== VS || !el || el.querySelector('img')) return;
+                return S.picture(v).then(function (png) { if (el.isConnected && P.views === VS) el.innerHTML = _img(png, v, P.opts); });
+            });
+        }, Promise.resolve()).catch(function () { _pend[id] = P; if (host.isConnected) _sketchIn(id, host, 'This is a sketch made from the zone boxes: the 3D model could not be drawn on this computer.'); else delete _pend[id]; });
+    }
+    function _sketchIn(id, host, why) { var P = _pend[id]; delete _pend[id]; if (P) host.innerHTML = sketch(P.shapes, Object.assign({}, P.opts, { legend: P.opts.sketchLegend })) + '<div class="slap-note" data-slap-sketch="1">' + E(why) + '</div>'; }
+    function sketch(shapes, opts) {
         opts = opts || {};
         var all = [].concat(shapes.outline || [], shapes.zone ? [shapes.zone] : [], shapes.marks || []);
         if (!all.length) return '';
@@ -102,20 +170,20 @@
             return s + '</svg>';
         }
         if (opts.focus) {   // the whole aircraft small, then the zone close up from above and from the side
-            var whole = view(0, 1, false, 'Where it is', 260);
+            var whole = view(0, 1, true, 'Where it is', 260);
             var f = opts.focus, g = [0, 1, 2].map(function (i) { return Math.max(400, (f.max[i] - f.min[i]) * 0.12); });
             lo = f.min.map(function (v, i) { return v - g[i]; }); hi = f.max.map(function (v, i) { return v + g[i]; });
             shapes = Object.assign({}, shapes, { outline: (shapes.outline || []).filter(function (b) { return b.max[0] > lo[0] && b.min[0] < hi[0] && b.max[1] > lo[1] && b.min[1] < hi[1]; }) });
-            return '<div class="slap-pic">' + whole + view(0, 1, false, 'Close up, from above', 420) + view(0, 2, true, 'Close up, from the side', 420) + '</div>' + legendHtml;
+            return '<div class="slap-pic">' + whole + view(0, 1, true, 'Close up, from above', 420) + view(0, 2, true, 'Close up, from the side', 420) + '</div>' + legendHtml;
         }
-        return '<div class="slap-pic">' + view(0, 1, false, 'Seen from above') + view(0, 2, true, 'Seen from the side') + '</div>' +
+        return '<div class="slap-pic">' + view(0, 1, true, 'Seen from above') + view(0, 2, true, 'Seen from the side') + '</div>' +
             (opts.legend ? '<div class="slap-legend">' + opts.legend.map(function (l) { return '<span><i style="background:' + l[0] + '"></i>' + E(l[1]) + '</span>'; }).join('') + '</div>' : '');
     }
 
     // 6 Nov 2026 (report_ai.js rebuild): the same picture as ONE standalone svg for a report figure (Word, PDF):
     // the views stacked top to bottom, no HTML wrapper and no legend div. Returns { svg, w, h } or null.
     function figure(shapes, opts) {
-        var html = picture(shapes, opts); if (!html) return null;
+        var html = sketch(shapes, opts); if (!html) return null;
         var views = html.match(/<svg[\s\S]*?<\/svg>/g) || []; if (!views.length) return null;
         var y = 0, w = 0, body = '';
         views.forEach(function (v) {
@@ -223,7 +291,7 @@
             try { new MutationObserver(later).observe(document.body, { attributes: true, attributeFilter: ['style', 'class'] }); } catch (_) {}
         }
     }
-    root.SLAutopilotUI = { VERSION: VERSION, E: E, fitPreview: fitPreview, importCad: importCad, importZones: importZones, openCad: openCad, importButtons: importButtons, emptyCard: emptyCard, style: style, picture: picture, figure: figure, question: question, pill: pill, rail: rail, progress: progress, who: who, now: now, fillAs: fillAs, filling: filling, save: save, openReport: openReport };
+    root.SLAutopilotUI = { VERSION: VERSION, E: E, fitPreview: fitPreview, importCad: importCad, importZones: importZones, openCad: openCad, importButtons: importButtons, emptyCard: emptyCard, style: style, picture: picture, setSkin: setSkin, figure: figure, question: question, pill: pill, rail: rail, progress: progress, who: who, now: now, fillAs: fillAs, filling: filling, save: save, openReport: openReport };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.SLAutopilotUI;
 
     // 23 Dec 2026: another project opened while the ZSA or PRA Autopilot page is on screen: the page is drawn again from that project.

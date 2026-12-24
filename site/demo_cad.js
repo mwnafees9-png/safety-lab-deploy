@@ -13,7 +13,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '1.0', V = '1';
+    var VERSION = '1.1', V = '1';
     var DEMOS = {
         hl1:       { glob: 'SL_HL1_CAD',       label: 'the Aeolus HL-1 demo aircraft',     short: 'Aeolus HL-1',     name: /^Aeolus HL-1\b/ },
         petrel:    { glob: 'SL_PETREL_CAD',    label: 'the Petrel BW-250 demo aircraft',   short: 'Petrel BW-250',   name: /^Petrel BW-250\b/, composite: true },
@@ -171,6 +171,52 @@
         }).then(function (v) { _busy = null; return v; }, function () { _busy = null; return false; });
         return _busy;
     }
+    // ------------------------------------------------------------------ a copy with an earlier demo model (24 Dec 2026)
+    // Waqas's own saved Aeolus still drew the November model in its reports. A copy with an earlier model of ours is offered the
+    // new one, and gets it only on the person's click: the model, its zones, links and risk areas. A zone the person added
+    // stays; a zone both have keeps its id, so what points at it still does.
+    var EARLIER = { hl1: ['33aa375739677c46aba5f27012ff21a740ac76e93ab426f511fee5021ebcb9e7'], petrel: ['e4a2ddc136a5b17949968d1eb65e6d72c177ce5ae3943ad9c1991fecf0cb4eac'] };
+    function outdated() { var d = which(), pc = _pc(), L = pc && Array.isArray(pc.cadModels) ? pc.cadModels : [], m = L[L.length - 1]; return d && m && (EARLIER[d] || []).indexOf(m.sha256) >= 0 ? d : null; }
+    function upgrade() {
+        var demo = outdated(); if (!demo) return Promise.resolve(false);
+        return load(demo).then(function (C) {
+            var pc = _pc(); if (!C || outdated() !== demo) return false;
+            var D = JSON.parse(JSON.stringify(C.projectConfig)), old = Array.isArray(pc.zones) ? pc.zones : [], idOf = {}, same = {}, codes = {};
+            old.forEach(function (z) { if (z && z.code) same[z.code] = z.id; });
+            // a zone only the new model has keeps its own id unless this copy already uses it; then it gets the next free one
+            var used = {}, seq = Math.max(+pc.zoneSeq || 0, +D.zoneSeq || 0); old.forEach(function (z) { if (z) used[z.id] = 1; });
+            (D.zones || []).forEach(function (z) { codes[z.code] = 1; var id = same[z.code]; if (!id) { id = z.id; while (used[id]) id = 'z-' + (++seq); used[id] = 1; } idOf[z.id] = id; });
+            D.zoneSeq = seq;
+            var run = function () {
+                (D.zones || []).forEach(function (z) { z.id = idOf[z.id]; if (z.parentId) z.parentId = idOf[z.parentId] || z.parentId; });
+                var kept = old.filter(function (z) { return z && !codes[z.code]; });
+                (D.praVolumes || []).forEach(function (v) { if (Array.isArray(v.zoneIds)) v.zoneIds = v.zoneIds.map(function (i) { return idOf[i] || i; }); if (v.zoneId) v.zoneId = idOf[v.zoneId] || v.zoneId; });
+                ['cadReviews', 'cadMaterials', 'cadProps', 'praRotors'].forEach(function (k) { delete pc[k]; });   // they name parts of the earlier model
+                Object.keys(D).forEach(function (k) { pc[k] = /Seq$/.test(k) ? Math.max(+pc[k] || 0, +D[k] || 0) : D[k]; }); pc.zones = (D.zones || []).concat(kept);
+                var m0 = (pc.cadModels || [])[0]; if (m0) putMaterials(demo, pc, m0.sha256 || C.sha256, m0.parts);
+                try { if (root.ZONES && root.ZONES.reload) root.ZONES.reload(); } catch (_) {}
+                try { if (typeof root.scheduleAutosave === 'function') root.scheduleAutosave(); } catch (_) {}
+                return true;
+            };
+            var A = root.SLChangeAck, ok = A && typeof A.batch === 'function' ? (A.batch('The new 3D model of the ' + DEMOS[demo].short, run), true) : run();
+            try { if (root.SLZsaAuto) { root.SLZsaAuto.reset(); root.SLZsaAuto.render(); } if (root.SLPraAuto) { root.SLPraAuto.reset(); root.SLPraAuto.render(); } } catch (_) {}
+            return !!ok;
+        });
+    }
+    var LATER = 'safetyLab.demoModel.notNow';
+    function _offer() {
+        var d = outdated(); if (!d || document.getElementById('sl-hl1-update') || document.getElementById('sl-demo-model')) return false;
+        var sig = d + '|' + _name() + '|' + V; try { if (localStorage.getItem(LATER) === sig) return false; } catch (_) {}
+        var B = 'font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid #c7cbd1;', o = document.createElement('div'); o.id = 'sl-demo-model'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'New 3D model');
+        o.style.cssText = 'position:fixed;right:24px;bottom:96px;z-index:10040;max-width:420px;background:var(--color-surface-1,#fff);color:var(--color-text-primary,#101216);border:1px solid var(--color-border-strong,#c7cbd1);border-radius:12px;padding:16px 18px;box-shadow:0 12px 36px rgba(0,0,0,.2);font-size:14px;line-height:1.45';
+        o.innerHTML = '<b>This copy still has the earlier, simpler 3D model of the ' + DEMOS[d].short + '</b><p style="margin:6px 0 12px">Put the new detailed one in? Its zones, links and risk areas come with it. Zones you added stay. Zonal and particular risk answers about the earlier model\'s parts are asked again.</p><div style="display:flex;gap:8px"><button type="button" data-m="yes" style="' + B + 'background:#1A6EF2;border-color:#1A6EF2;color:#fff">Use the new model</button><button type="button" data-m="no" style="' + B + 'background:none;color:inherit">Not now</button></div>';
+        document.body.appendChild(o);
+        o.querySelector('[data-m="no"]').addEventListener('click', function () { try { localStorage.setItem(LATER, sig); } catch (_) {} o.remove(); });
+        o.querySelector('[data-m="yes"]').addEventListener('click', function () { var b = this; b.disabled = true; upgrade().then(function (ok) { o.remove(); try { if (typeof showToast === 'function') showToast(ok ? 'The new ' + DEMOS[d].short + ' model is in this copy.' : 'The new model could not be put in this copy.', ok ? 'success' : 'warning', 5000); } catch (_) {} }, function () { b.disabled = false; }); });
+        return true;
+    }
+    if (typeof document !== 'undefined' && root.setInterval) root.setInterval(function () { try { if (outdated()) _offer(); } catch (_) {} }, 6000);
+
     // every project load (a file, the cloud, a restore, the autosave) goes through _applyProjectData
     function _hook() {
         var orig = root._applyProjectData; if (typeof orig !== 'function' || orig._slDemoCad) return !!(orig && orig._slDemoCad);
@@ -180,7 +226,7 @@
     }
     if (typeof document !== 'undefined' && root.setInterval) (function () { var n = 0, t = setInterval(function () { if (_hook() || ++n > 60) { clearInterval(t); setTimeout(ensure, 1500); } }, 250); })();
 
-    var api = { VERSION: VERSION, DEMOS: DEMOS, load: load, add: add, ensure: ensure, register: register, which: which, data: data, materialsOf: materialsOf };
+    var api = { VERSION: VERSION, DEMOS: DEMOS, load: load, add: add, ensure: ensure, register: register, which: which, outdated: outdated, upgrade: upgrade, data: data, materialsOf: materialsOf };
     root.SLDemoCad = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

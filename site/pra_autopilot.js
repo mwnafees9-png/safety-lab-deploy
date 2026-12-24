@@ -1,4 +1,4 @@
-// pra_autopilot.js (SLPraAuto v2.12, 3 Dec 2026: only the particular risks the safety program plan picks. v2.11 23 Nov 2026: a broken MAC rule is written once. 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js (a member may be a system function or an item; a MAC Autopilot rule is its named combinations); v2.9, 11 Nov 2026: a risk's section is written when it is first read; v2.8, 10 Nov 2026: the AI drafts only once the questions are answered; v2.7 9 Nov 2026; v2.6 v2.5 v2.4 v2.3 9 Nov 2026; v2.2 9 Nov 2026; v2.1 8 Nov 2026): the PRA page.
+// pra_autopilot.js (SLPraAuto v2.13, 24 Dec 2026: question pictures on the real 3D model; the equipment each hazard can hit, item by item. v2.12 3 Dec 2026: only the particular risks the safety program plan picks. v2.11 23 Nov 2026: a broken MAC rule is written once. 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js (a member may be a system function or an item; a MAC Autopilot rule is its named combinations); v2.9, 11 Nov 2026: a risk's section is written when it is first read; v2.8, 10 Nov 2026: the AI drafts only once the questions are answered; v2.7 9 Nov 2026; v2.6 v2.5 v2.4 v2.3 9 Nov 2026; v2.2 9 Nov 2026; v2.1 8 Nov 2026): the PRA page.
 // v2.3, Waqas, 9 Nov 2026: "I want the PRA reports to explain their methods their basis, the math, where we have multiple
 // impact zones, we should have 1 image per cone like in the rotor burst PRA 1 per engine and the cones be different distinct
 // colors, show the calculations, tell the whole story please"; "yeah needs to look clean and legible". Each risk the CAD model
@@ -51,7 +51,7 @@
 // Answers: projectConfig.praAuto = { v:1, answers: { qid: { pick, by, at } }, signed: { riskKey: { by, at } } }.
 (function (root) {
     'use strict';
-    var VERSION = '2.12';   // 2.12 3 Dec 2026: only the particular risks the safety program plan picks (sspp.pra). 2.11 23 Nov 2026: a broken MAC rule is written once, however many of its named combinations the event breaks. 2.10 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js. 2.9 11 Nov 2026: a risk's section is written when it is first read. 2.8 10 Nov 2026: the AI drafts a risk's parts only once its questions are answered (aiReady);   // 2.7 9 Nov 2026: the loss figure drawn with squared connectors in their own lanes (SLCcaReport.flow);   // 2.6 9 Nov 2026: proposed mitigations, path to compliance and conclusion are the engineer's (written or AI drafted and accepted); the tool's part is the summary of results;   // 2.5 9 Nov 2026: the burst bands table names each kind of piece's color in the pictures;   // 2.4 9 Nov 2026: every particular risk its own report, picked from a dropdown, with a register;   // 2.3 9 Nov 2026: each section tells the whole story (method, basis, calculations per danger source, one 3D picture per source); 2.2: 3D model pictures per risk
+    var VERSION = '2.13';   // 2.13 24 Dec 2026: the pictures beside the questions are the real 3D model, every unit asked about in its own color. 2.12 3 Dec 2026: only the particular risks the safety program plan picks (sspp.pra). 2.11 23 Nov 2026: a broken MAC rule is written once, however many of its named combinations the event breaks. 2.10 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js. 2.9 11 Nov 2026: a risk's section is written when it is first read. 2.8 10 Nov 2026: the AI drafts a risk's parts only once its questions are answered (aiReady);   // 2.7 9 Nov 2026: the loss figure drawn with squared connectors in their own lanes (SLCcaReport.flow);   // 2.6 9 Nov 2026: proposed mitigations, path to compliance and conclusion are the engineer's (written or AI drafted and accepted); the tool's part is the summary of results;   // 2.5 9 Nov 2026: the burst bands table names each kind of piece's color in the pictures;   // 2.4 9 Nov 2026: every particular risk its own report, picked from a dropdown, with a register;   // 2.3 9 Nov 2026: each section tells the whole story (method, basis, calculations per danger source, one 3D picture per source); 2.2: 3D model pictures per risk
     var D2R = Math.PI / 180;
     function U() { return root.SLAutopilotUI; }
     function C() { return root.SLCadZonal; }
@@ -120,7 +120,7 @@
                 return discs.some(function (d) { return _samples(u.bbox).some(function (q) { var w = _sub(q, d.center), L = _len(w); if (L < 1 || L > RANGE) return false; var el = Math.asin(Math.min(1, Math.abs(_dot(w, d.axis)) / L)) / D2R; return el <= spread; }); });
             };
             var maxSpread = Math.max.apply(null, frags.map(function (f) { return _spreadOf(f.id); }));
-            var shapes = discs.map(function (d) { return { kind: 'sector', center: d.center, range: RANGE * 0.5, spreadDeg: maxSpread }; });
+            var shapes = discs.map(function (d) { return { kind: 'sector', center: d.center, axis: d.axis, range: RANGE * 0.5, spreadDeg: maxSpread }; });
             var rotorReach = function (u) { var hit = null; frags.forEach(function (f) { if (!hit && reach(u, _spreadOf(f.id))) hit = f; }); return hit; };
             // v2.3: one danger source per engine (its discs' burst bands together): one picture and one set of calculations each
             risks.push(_risk({ key: 'rotor-' + e, praId: 'PRA-001', kind: 'ROTOR', title: 'Engine ' + e + ' rotor burst', short: 'Engine ' + e,
@@ -202,6 +202,9 @@
             return { id: s.id, label: s.label, shapes: s.shapes || [], volume: s.volume || null, boxes: s.boxes || null, hits: sh.map(function (u) { return u.pid; }), runs: Object.keys(rr).sort(), systems: Object.keys(ss).sort(), pids: pids, test: s.test };
         });
         var r = { key: o.key, praId: o.praId, kind: o.kind, title: o.title, short: o.short, what: o.what, shapes: o.shapes, frags: o.frags || null, discs: o.discs || null, engine: o.engine || null, hits: hits, runs: Object.keys(runHits).sort(), runHits: runList, runParts: runParts, systems: Object.keys(sysSet).sort(), zones: Object.keys(zones).sort(), questions: [], sources: sources };
+        r.zoneNames = {}; hits.forEach(function (u) { var z = o.zoneOf[u.pid], c = z ? o.topCode(z) : null; if (c) r.zoneNames[u.pid] = c; });
+        Object.keys(runParts).forEach(function (k) { runParts[k].forEach(function (p) { var z = o.zoneOf[p], c = z ? o.topCode(z) : null; if (c) r.zoneNames[p] = c; }); });
+        if (o.frags) { var bandAt = {}; o.runs.forEach(function (y) { var h = runHits[y.run] && o.reachFor(y), sp = h ? _spreadOf(h.id) : null; if (sp != null && (bandAt[y.run] == null || sp < bandAt[y.run])) bandAt[y.run] = sp; }); runList.forEach(function (x) { x = runHits[x.run]; x.band = bandAt[x.run]; }); }
         r.worst = worstOf(r.systems);
         r.groups = _laneGroups(r);
         if (r.kind === 'ROTOR') _rotorCalc(r);
@@ -224,12 +227,12 @@
             var names = g.map(label), all = g.length === 2 ? 'both ' + names.join(' and ') : 'all ' + g.length + ': ' + names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
             var accept = r.kind === 'ROTOR' ? null   // the numbers decide: no "accept" when they fail
                 : { id: 'qualified', label: 'They are built and tested to survive it', status: 'accepted', mitigation: names.join(', ') + ' qualified for this risk; accepted', impact: 'Accepts it. The qualification (test report) is listed as the evidence it needs.' };
-            var colors = ['#2563EB', '#7C3AED', '#0D9488', '#DB2777'];
+            var colors = ['#2563EB', '#7C3AED', '#0D9488', '#DB2777', '#CA8A04', '#0EA5E9', '#65A30D', '#9A3412'];
             Q.push({ id: r.key + ':lanes:' + _hash(g.map(function (u) { return u.pid; }).join('|')), rule: 'LANES', names: names,
                 text: (r.kind === 'ROTOR' ? (calc.status === 'small' ? 'Small pieces from a burst in engine ' + r.engine + ' can reach ' + all + ' together. What protects them?' : 'A burst in engine ' + r.engine + ' fails the AC 20-128A limit for ' + all + '. What protects them?') : 'One ' + r.short.toLowerCase() + ' could reach ' + all + '. What protects them?'),
                 why: (r.kind === 'ROTOR' ? _calcWhy(calc) + ' ' : '') + 'They do the same job (' + U().E(g[0].sysName) + '). Losing them: <b>' + U().E(w.fc) + '</b> (' + U().E(w.severity) + ').',
-                marks: g.slice(0, 4).map(function (u, i) { return { min: u.bbox.min, max: u.bbox.max, color: colors[i], label: label(u) }; }),
-                legend: g.slice(0, 4).map(function (u, i) { return [colors[i], label(u)]; }),
+                marks: g.map(function (u, i) { return { min: u.bbox.min, max: u.bbox.max, pids: [u.pid], color: colors[i % colors.length], label: label(u) }; }),
+                legend: g.map(function (u, i) { return [colors[i % colors.length], label(u)]; }),
                 options: [
                     { id: 'shield', label: 'A shield or structure stops it before it reaches them', status: 'mitigated', mitigation: 'Shield between the ' + r.short.toLowerCase() + ' and ' + names.join(', '), impact: 'Adds the shield as a mitigation. Its strength (energy it absorbs) is listed as needed evidence.' },
                     { id: 'move', label: 'One of them moves out of the way', status: 'open', mitigation: 'Design change: move ' + names[names.length - 1] + ' out of the ' + r.short.toLowerCase() + ' path', impact: 'Records a design change. This stays open in the PRA until the CAD model shows them apart' + (r.kind === 'ROTOR' ? ' and the calculation passes.' : '.') }
@@ -248,12 +251,12 @@
             var calc = null;
             if (r.kind === 'ROTOR') { calc = (r.calc && r.calc.groups['r:' + g.map(function (x) { return x.run; }).join('|')]) || null; if (!calc || calc.status === 'meets' || calc.status === 'clear') return; }
             var names = g.map(function (x) { return (kind === 'wire' ? 'harness ' : kind + ' line ') + x.run; }), all = g.length === 2 ? 'both ' + names.join(' and ') : 'all ' + g.length + ': ' + names.join(', ');
-            var colors = ['#2563EB', '#7C3AED', '#0D9488', '#DB2777'];
+            var colors = ['#2563EB', '#7C3AED', '#0D9488', '#DB2777', '#CA8A04', '#0EA5E9', '#65A30D', '#9A3412'];
             Q.push({ id: r.key + ':runs:' + _hash(g.map(function (x) { return x.run; }).join('|')), rule: 'LINES', names: names,
                 text: (r.kind === 'ROTOR' ? (calc.status === 'small' ? 'Small pieces from a burst in engine ' + r.engine + ' can cut ' + all + ' together. What protects them?' : 'A burst in engine ' + r.engine + ' fails the AC 20-128A limit for ' + all + '. What protects them?') : 'One ' + r.short.toLowerCase() + ' could cut ' + all + '. What protects them?'),
                 why: (r.kind === 'ROTOR' ? _calcWhy(calc) + ' ' : '') + 'They carry the same thing on separate lanes (' + U().E(sys.name) + '). Losing them: <b>' + U().E(w.fc) + '</b> (' + U().E(w.severity) + ').',
-                marks: g.slice(0, 4).map(function (x, i) { return { min: x.bbox.min, max: x.bbox.max, color: colors[i], label: names[i] }; }),
-                legend: g.slice(0, 4).map(function (x, i) { return [colors[i], names[i]]; }),
+                marks: g.map(function (x, i) { return { min: x.bbox.min, max: x.bbox.max, pids: (r.runParts && r.runParts[x.run]) || [x.pid], color: colors[i % colors.length], label: names[i] }; }),
+                legend: g.map(function (x, i) { return [colors[i % colors.length], names[i]]; }),
                 options: [
                     { id: 'shield', label: 'A shield or structure stops it before it reaches them', status: 'mitigated', mitigation: 'Shield between the ' + r.short.toLowerCase() + ' and ' + names.join(', '), impact: 'Adds the shield as a mitigation. Its strength is listed as needed evidence.' },
                     { id: 'move', label: 'One line is rerouted away from the other', status: 'open', mitigation: 'Design change: reroute ' + names[names.length - 1] + ' out of the ' + r.short.toLowerCase() + ' area', impact: 'Records a design change. This stays open in the PRA until the CAD model shows the new route.' },
@@ -476,7 +479,7 @@
         if (step === 0) {
             var bySys = {}; r.hits.forEach(function (u) { var k = u.sysName || 'Not in this project'; (bySys[k] = bySys[k] || []).push(u); });
             return head + '<div class="slap-q">What could happen</div><div class="slap-why">' + U().E(r.what) + ' On the CAD model it reaches ' + r.hits.length + ' units of ' + r.systems.length + ' systems' + (r.runs.length ? ' and ' + r.runs.length + ' harness, tube and duct runs' : '') + '. ' + (r.worst ? 'The worst it can cause: <b>' + U().E(r.worst.fc) + '</b> (' + U().E(r.worst.severity) + ').' : '') + '</div>' +
-                U().picture(Object.assign({}, base, { marks: r.hits.map(function (u) { return { min: u.bbox.min, max: u.bbox.max, color: '#2563EB', label: label(u) }; }) }), { legend: [['rgba(220,38,38,.35)', 'danger area'], ['#2563EB', 'units it reaches']] }) +
+                U().picture(Object.assign({}, base, { marks: r.hits.map(function (u) { return { min: u.bbox.min, max: u.bbox.max, pids: [u.pid], color: '#2563EB', label: label(u) }; }) }), { legend: [['rgba(220,38,38,.35)', 'danger area'], ['#2563EB', 'units it reaches']] }) +
                 '<table class="slap-tbl"><tr><th>System</th><th>Units reached</th></tr>' + Object.keys(bySys).sort().map(function (k) { return '<tr><td>' + U().E(k) + '</td><td>' + bySys[k].map(function (u) { return U().E(label(u)); }).join(', ') + '</td></tr>'; }).join('') + '</table>' +
                 (r.kind === 'ROTOR' ? _resultsHtml(r) : '') +
                 '<div class="slap-nav"><button type="button" class="slap-btn p" onclick="SLPraAuto.ui.step(1)">' + (n ? 'Next: ' + n + ' question' + (n === 1 ? '' : 's') : 'Next') + '</button></div>';
@@ -513,7 +516,7 @@
         var err = state.inputError && state.inputError.key === r.key ? '<div style="color:var(--color-danger,#b91c1c);font-weight:600;margin:6px 0;">' + E(state.inputError.text) + '</div>' : '';
         return '<div class="slap-q">The discs in engine ' + E(r.engine) + '</div>' +
             '<div class="slap-why">The AC 20-128A calculation needs each spinning disc\'s position, size, mass and top speed. The tool has filled in what the CAD model shows. Check those, add what only the engine maker knows, and the calculation runs.' + (demoNote ? ' In this demo the mass and speed are demo assumptions.' : '') + '</div>' +
-            U().picture({ outline: _outline(), volumes: r.shapes, marks: r.discs.map(function (d) { var h = d.radius; return { min: [d.center[0] - d.thickness / 2, d.center[1] - h, d.center[2] - h], max: [d.center[0] + d.thickness / 2, d.center[1] + h, d.center[2] + h], color: '#DC2626', label: d.name }; }) }, { legend: [['#DC2626', 'the discs']] }) +
+            U().picture({ outline: _outline(), volumes: r.shapes, marks: r.discs.map(function (d) { var h = d.radius; return { min: [d.center[0] - d.thickness / 2, d.center[1] - h, d.center[2] - h], max: [d.center[0] + d.thickness / 2, d.center[1] + h, d.center[2] + h], disc: { center: d.center, axis: d.axis, radius: d.radius, thickness: d.thickness }, color: '#DC2626', label: d.name }; }) }, { legend: [['#DC2626', 'the discs']] }) +
             cards +
             '<label style="display:block;margin:8px 0;font-size:13px;"><input type="checkbox" style="width:auto;" ' + (alt ? 'checked' : '') + ' onchange="SLPraAuto.ui.alternate(this.checked)"> Also check the alternative model for the big piece (one-third disc at +/-5 degrees, AC 20-128A para 9c). It counts for every engine.</label>' +
             err + '<div class="slap-nav"><button type="button" class="slap-btn p" data-pra-save="' + E(r.key) + '" onclick="SLPraAuto.ui.saveRotors(' + E(JSON.stringify(r.key)) + ')">Use these numbers and work it out</button>' + (r.inputsReady ? '<button type="button" class="slap-btn" onclick="SLPraAuto.ui.editInputs(null)">Cancel</button>' : '') + '</div>';
@@ -855,11 +858,10 @@
             recs.forEach(function (x) { var m = D[rotorId(x.d)] && D[rotorId(x.d)].models[f.id]; o[col(x)] = m ? 'center at ' + _n(m.rCg) + ' mm, path ' + _n(2 * m.halfWidth) + ' mm wide' : 'Not worked out'; });
             return o; }), lead: '{N} gives, for each kind of piece and each disc of engine ' + r.engine + ', how far from the spin axis its center flies (r) and how wide its path is (w), from the formulas at the start of section 4.' });
         else b.push(P('The path of each piece is worked out once the disc numbers for engine ' + r.engine + ' are in.'));
-        // the units inside the bands, by system and band
-        var uniq = []; r.frags.forEach(function (f) { if (!uniq.some(function (g) { return _spreadOf(g.id) === _spreadOf(f.id); })) uniq.push(f); });
-        var sys = {}; r.hits.forEach(function (u) { var k = u.sysId ? _sysName(u.sysId) : (u.sysName || 'Not linked to a system'); var o = sys[k] = sys[k] || {}; var f = uniq.filter(function (g) { return _spreadOf(g.id) === _spreadOf(u.frag ? u.frag.id : 'small'); })[0] || uniq[uniq.length - 1]; (o[f.id] = o[f.id] || []).push(label(u)); });
-        var ur = Object.keys(sys).sort().map(function (k) { var o = { System: k }; uniq.forEach(function (f, i) { o[(i ? 'Added at ±' : 'Inside ±') + _spreadOf(f.id) + '° (' + _fragLabel(f).toLowerCase() + ')'] = (sys[k][f.id] || []).join('; ') || 'None'; }); return o; });
-        if (ur.length) b.push({ k: 'table', name: 'bandunits-' + r.key, title: 'Engine ' + r.engine + ': the units inside the bands, by system', rows: ur, lead: '{N} names the units inside each band of engine ' + r.engine + ', by system, under the narrowest band that reaches them.' });
+        // every unit and run inside the bands, item by item, under the narrowest band that reaches it
+        var bandOf = function (x, isRun) { var best = null; r.frags.forEach(function (f) { var sp = _spreadOf(f.id); if ((best == null || sp < best.s) && (isRun ? x.band != null && x.band <= sp + 1e-9 : x.frag && _spreadOf(x.frag.id) <= sp + 1e-9)) best = { s: sp, f: f }; }); return best ? '±' + best.s + '° (' + _fragLabel(best.f).toLowerCase() + ')' : ''; };
+        var items = itemRows(r, r.hits, r.runs, { head: 'Narrowest band', of: bandOf });
+        if (items.length) b.push({ k: 'table', name: 'items-' + r.key, title: 'Engine ' + r.engine + ': the equipment a rotor burst can hit, item by item', rows: items, lead: '{N} lists every unit and every harness, tube and duct run inside the bands of engine ' + r.engine + ', the narrowest band that reaches each, and the worst that losing its system can cause.' });
         else b.push(P('No unit of a system lies inside the bands of engine ' + r.engine + '.'));
         // the hazard ratio per set of lanes
         if (!ready) { b.push(P('Not decided yet: the disc numbers for engine ' + r.engine + ' are not in, so the AC 20-128A hazard ratio has not been worked out (' + r.title + '). Enter them on the Autopilot\'s inputs screen.', 'inputs:' + r.key)); }
@@ -883,6 +885,23 @@
         b.push({ k: 'shotslot', view: 'src:' + r.key + ':engine', fallback: fallback });
         return b;
     }
+    // 24 Dec 2026 (Waqas: "in the report we must also show an itemized list of equipment being impacted by each hazard"): one
+    // numbered row per unit, then per run: what it is, its system, where it sits, and the worst its system's loss can cause.
+    // extra: { head, of(item, isRun) } adds a column. These rows replace the tables that ran the units together by system.
+    function itemRows(r, units, runs, extra) {
+        var wc = {}, worst = function (sid) { if (!sid) return 'Not known: the part is not linked to a system'; if (wc[sid] === undefined) { var w = worstOf([sid]); wc[sid] = w ? w.fc + ' (' + w.severity + ')' : 'No failure condition traced to it'; } return wc[sid]; };
+        var cmp = function (a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true }); }, out = [];
+        var add = function (name, des, sys, where, w, x) { var o = { '#': String(out.length + 1), Equipment: name, Designator: des || 'None on record', System: sys, Zone: where || 'Outside every zone' }; if (extra) o[extra.head] = x; o['Worst outcome if its system is lost'] = w; out.push(o); };
+        var sysN = function (u) { return u.sysId ? _sysName(u.sysId) : (u.sysName || 'Not linked to a system'); };
+        _arr(units).slice().sort(function (a, b) { return cmp(sysN(a), sysN(b)) || cmp(a.name, b.name) || cmp(a.designator, b.designator); }).forEach(function (u) { add(u.name, u.designator, sysN(u), (r.zoneNames || {})[u.pid], worst(u.sysId), extra ? extra.of(u, false) : null); });
+        _arr(runs).slice().sort(cmp).forEach(function (k) {
+            var h = _arr(r.runHits).find(function (x) { return x.run === k; }) || {}, own = runOwner(h.kind, k), z = {};
+            _arr((r.runParts || {})[k]).forEach(function (p) { var n = (r.zoneNames || {})[p]; if (n) z[n] = 1; });
+            add((RUN_ONE[h.kind] || 'Run'), k, own ? own.name : 'Not linked to a system', Object.keys(z).sort().join(', '), worst(own && own.id), extra ? extra.of(h, true) : null);
+        });
+        return out;
+    }
+    var RUN_ONE = { hydraulic: 'Hydraulic line', fuel: 'Fuel line', wire: 'Wiring harness', bleed: 'Air duct', oxygen: 'Oxygen line', water: 'Water line' };
     var NUMW = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
     function lcName(n) { n = String(n || ''); return /^[A-Z]{2}/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1); }
     // one fully worked line per engine: the set of lanes and kind of piece closest to its limit
@@ -917,9 +936,6 @@
         var P = function (t) { return { k: 'p', text: t }; }, b = [], U0 = _unitById(res), srcs = r.sources || [];
         var noun = r.kind === 'TIRE' ? 'bogie' : r.kind === 'BIRD' ? 'group of surfaces' : r.kind === 'LIGHT' ? 'group of attachment points' : 'volume';
         b.push({ k: 'table', name: 'src-' + r.key, title: r.title + ': the danger sources', rows: srcs.map(function (s) { var us = s.hits.map(function (p) { return U0[p]; }).filter(Boolean); return { 'Danger source': s.label, 'Shape and size': _srcShapeWords(r, s), 'Units inside': String(us.length), 'Harness, tube and duct runs': s.runs.length ? s.runs.join(', ') : 'None', 'Systems inside': _list(s.systems.map(_sysName)) || 'None' }; }), lead: '{N} gives each danger source of the ' + r.title.toLowerCase() + ' (one per ' + noun + '), its shape and size, and what lies inside it.' });
-        var rows = [];
-        srcs.forEach(function (s) { _bySystem(s.hits.map(function (p) { return U0[p]; }).filter(Boolean)).forEach(function (x) { var o = {}; if (srcs.length > 1) o['Danger source'] = s.label; o.System = x.system; o.Units = x.units.join('; '); rows.push(o); }); });
-        if (rows.length) b.push({ k: 'table', name: 'srcunits-' + r.key, title: r.title + ': the units each danger source reaches, by system', rows: rows, lead: '{N} names the units each danger source reaches, by system.' });
         // the sets of lanes of one job the risk reaches (the ones the choices in section 7 are about), and which source reaches them
         if ((r.groups || []).length) b.push({ k: 'table', name: 'srclanes-' + r.key, title: r.title + ': the lanes of one job within reach, and the danger sources that reach them', rows: r.groups.map(function (g) {
             var by = srcs.filter(function (s) { return g.members.some(function (m) { return m.some(function (p) { return s.pids[String(p)]; }); }); }), all = srcs.filter(function (s) { return g.members.every(function (m) { return m.some(function (p) { return s.pids[String(p)]; }); }); });
@@ -930,6 +946,8 @@
             var ex = null; us.some(function (u) { var w = _why(r, s, u); if (w) ex = { u: u, w: w }; return !!w; });
             b.push(P('**' + s.label + '.** ' + (ex ? 'Worked example: ' + label(ex.u) + ' is reached because ' + ex.w + '.' : 'Nothing on the CAD model lies inside it.')));
             b.push({ k: 'shotslot', view: 'src:' + r.key + ':' + s.id, fallback: fallbackOf(s) });
+            var it = itemRows(r, us, s.runs, null), what = srcs.length > 1 ? r.title + ', ' + lcName(s.label) : r.title;
+            if (it.length) b.push({ k: 'table', name: 'items-' + r.key + '-' + s.id, title: what + ': the equipment it can hit, item by item', rows: it, lead: '{N} lists every unit and every harness, tube and duct run it reaches, and the worst that losing each one\'s system can cause.' });
         });
         return b;
     }
@@ -1025,8 +1043,13 @@
         b.push(P(zones.length ? _list(zones.map(zoneLabel)) + '.' : 'No zone is recorded for this risk yet: use Edit to tick the zones it reaches.'));
         b.push({ k: 'part', level: 2, text: '5.2 Equipment in those zones' });
         var eq = [];
-        zones.forEach(function (z) { equipmentOf(z).forEach(function (e) { eq.push({ Zone: zoneLabel(z), System: e.system, 'Housed in the zone': e.housed.join('; ') || 'None', 'Routed through it': e.routed.join('; ') || 'None' }); }); });
-        if (eq.length) b.push({ k: 'table', name: 'eq-' + row.praId, title: 'Equipment in the zones ' + row.praId + ' reaches, by system', rows: eq, lead: '{N} lists every unit housed in each zone and everything routed through it, by system.' });
+        zones.forEach(function (z) { equipmentOf(z).forEach(function (e) {
+            if (rs.length) { eq.push({ Zone: zoneLabel(z), System: e.system, 'Housed in the zone': e.housed.join('; ') || 'None', 'Routed through it': e.routed.join('; ') || 'None' }); return; }
+            // no danger area is worked out: everything in its zones is taken as hit, so this is the itemized list
+            [[e.housed, 'Housed in the zone'], [e.routed, 'Routed through it']].forEach(function (g) { g[0].forEach(function (n) { eq.push({ '#': String(eq.length + 1), Equipment: n, System: e.system, Zone: zoneLabel(z), How: g[1] }); }); });
+        }); });
+        if (eq.length && !rs.length) b.push({ k: 'table', name: 'items-' + row.praId, title: 'Equipment ' + row.praId + ' is taken to hit, item by item', rows: eq, lead: '{N} lists everything in the zones recorded for it. No danger area is worked out for this kind of risk, so all of it is taken as lost, the cautious reading.' });
+        else if (eq.length) b.push({ k: 'table', name: 'eq-' + row.praId, title: 'Equipment in the zones ' + row.praId + ' reaches, by system', rows: eq, lead: '{N} lists every unit housed in each zone and everything routed through it, by system.' });
         else b.push(P('No equipment is recorded in these zones yet (no CAD model, zone record or routing places any there).'));
         b.push({ k: 'part', level: 2, text: '5.3 Functions that equipment performs' });
         var fr = functionsOf(zones);
