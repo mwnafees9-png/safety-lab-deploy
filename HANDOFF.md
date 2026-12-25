@@ -1,3 +1,29 @@
+## 25 Dec 2026: WHAT A HAZARD TAKES AWAY, IN THE FHA'S OWN WORDS; THE FALSE ROTOR BURST PASS IS GONE; PROTECTIONS PROPOSED AND CHECKED AGAIN; NO BOX DRAWINGS. BUILT, TESTED AND SHIPPED TO THE WEB (24 Dec 2026, evening).
+
+**Why (Waqas).** "make sure we have a good mathematical model to back up our PRAs and ZSAs"; use the materials and spacing already in the project instead of asking; "pre-fed phrases associated with loss of functionality being borrowed from the FHAs and their respective severities"; "identifying which zones are being impacted and then which functions in that zone"; "if the spacing or protections are not there we should be proposing"; "zonal hazards type as well please"; "these pictures are still there" (the box drawings).
+
+**1. The fault.** The rotor burst check followed a part to a failure condition only through fault tree events tied to that exact item. Most parts have none, so the panel gave 0 percent and "met". An unlinked part is now "not known": the result is a range, and the limit is met only at its upper end.
+
+**2. The chain (hazard_effect.js 1.0, hazard_path.js 1.0, demo_jobs.js 1.0, all new, script tags just before autopilot_ui.js, 372 tags).** Part -> its job on the MAC page (projectConfig.hazardJobs, asked once, used by every PRA and ZSA) -> the group full, degraded or lost -> the SFHA line in its own words and severity -> the MAC rules -> the aircraft failure condition; fault trees still count. One event at a time: a bird by impact spot, a tire burst by bogie, lightning by attachment point. Zones reached directly and zones where only what they feed stops. The most distant hit is followed to the aircraft's edge (the 40 m reach limit is gone; it missed engine 4 from engine 1).
+
+**3. The numbers (pra_models.js 1.21, pra_autopilot.js 2.15).** Exact test of any part of a unit's box against the band, instead of 27 points. Chance of a catastrophe is for the whole aircraft per piece, with three pieces and the airplane average. Checked by an independent simulation (300,000 pieces, 16 cases, all agree; engine 1 fan one-third disc 1.264 percent against 1.257). The Autopilot and the panel give the same number for every disc and piece.
+
+**Speed.** Reading every part took the sweep from 0.7 s to 8 s and the engine report to 5 s with the disc numbers in. The path is worked out once per release angle (_pathAt), an outline wholly outside it is refused without clipping, token sets are kept as bit masks, the airplane average reads the sweeps the Autopilot already has (averageRisk({sweeps})) and the three pieces are kept with their sweep. About 1,700 result fields compared before and after: identical. First calculation 4 s, report 0.5 s, an answer under 0.1 s (cloud container).
+
+**4. Proposals.** Move (up to 3 m, stays inside the aircraft, clear of the other danger areas, never a fixed part), separate or shield; each is worked out again before it is offered. A shield counts only with a material on record and a verified requirement (17 Oct ruling unchanged).
+
+**5. ZSA (zsa_autopilot.js 1.14).** Zonal hazard types per zone: fluid leak, heat, fire, burst, each with what it takes away. One heat question per zone instead of one per part.
+
+**6. Pictures (cad_shots.js 1.4, cca_report.js 2.6, reports.js 66.27, autopilot_ui.js 1.11).** No box drawing where a CAD model exists; a picture that fails is tried again and then says so.
+
+**For the person.** Answers to the old lane questions stay stored, but those questions are asked anew because they now stand for a failure condition. On the Aeolus some parts stay "not known" on purpose (no MAC group names them). The other demos have name matching only.
+
+**Tests.** New regression_hazard_effect_20261225 (20 checks, mutations falsepass, unknownsafe, range, center, anychannel turn it red). Wording and structure updated in the PRA, ZSA, pictures, speed and pin tests. Failing the same on the live code in the cloud container: regression_pssa_autopilot (H2, H3), regression_ai_stop, regression_zonal_exchange_ui (a click times out), regression_generated_requirements [J], regression_pasa_autopilot (180 s limit). Only a slow machine or a browser version there: regression_cad_scale_timed (39 s against 30 s), regression_cma_report [U] (flow-start for flex-start), regression_pra_story and regression_pra_rays (pass, very slow).
+
+**Found, not changed: 17 of the Aeolus's MF&MS seed trees list a system failure condition once per FHA row.** When the FHA splits a condition by phase (Loss of all generated electrical power: flight phases, and taxi), idp_seed_trees.js draws one event per row in an OR gate. Budgets are split over the copies (FC-26: 8 events for 4 conditions, 1.25 x 10^-10 instead of 2.5 x 10^-10 per flight hour), and a number on both copies would be counted twice. Too strict, never too lenient. Waits for Waqas.
+
+**Not done.** AMC 25.734 tire debris and the bird paths of pra_models.js in the Autopilot (tire and bird areas are still simple volumes, said so in the method text); engine stage count for the airplane average; covers, approvers and signatures for every Autopilot.
+
 ## 24 Dec 2026: THE ZSA AND PRA AUTOPILOTS AND THEIR REPORTS SHOW THE REAL 3D MODEL, FAINT BY DEFAULT, SKIN ON AS A CHOICE; EVERY HAZARD LISTS THE EQUIPMENT IT CAN REACH, ITEM BY ITEM. BUILT AND TESTED, WEB ONLY, NOT RELEASED, NOT COMMITTED.
 
 **Why (Waqas).** On the disc screen: "why are these still appearing as boxy geometry rather than actual CAD files?"; "even in the report pictures we need to show more accurate geometry, in the report we must also show an itemized list of equipment being impacted by each hazard"; "in the PRA and ZSA the default view should be the transparent screen, we can also give users options to use skinned pictures as well"; "faint is the default, not completely transparent".
@@ -11,6 +37,10 @@
 **4. Three faults found while testing, fixed.** The hidden viewer's own loop redrew the aircraft up to nine times behind each picture (_noLoop). Pictures of pages nobody was looking at were drawn (IntersectionObserver in _fill). The true-shape arithmetic that follows a model load was counted as a change by the person ("CAD model revision"); it is written through SLChangeAck.background now (cad_trueshape.js 1.2). The drawn aircraft is kept and reused between pictures (_base), and drawing waits while someone clicks or types (_breathe). TRAP: without a graphics card one pass of the aircraft takes 1.5 s, so anything that draws more often shows up first as click timeouts in unrelated browser tests.
 
 **4b. Typing lost, an older fault, fixed (cca_report.js 2.4).** A picture that finished drawing redrew the report and put the saved text back over what the person was typing in "Write it myself" and other unsaved fields. renderKeep and authSeed keep the text and the cursor.
+
+**4c. After the first ship (23caedd): autopilot_ui.js 1.10, cca_report.js 2.5.** On a laptop-width window the picture (560 px) pushed the question side past its card: grid columns of 1fr grow to their content. They are minmax(0,1fr) now; check B8c.
+
+**4d. demo_cad.js 1.2.** The offer of the new demo model was a corner box: easy to miss, gone for good after Not now, never shown for a renamed copy. The earlier model is now known by its fingerprint, and the pictures drawn from it carry a notice with the button (SLDemoCad.notice, useNew). Check B14.
 
 **5. Tests.** New: regression_autopilot_pictures_20261224. Pins and wording moved in the tests of the files above.
 

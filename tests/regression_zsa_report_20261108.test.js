@@ -121,7 +121,7 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0));
         z.units.forEach((u) => { units++; const cl = (t) => String(t).replace(/\s*[\u2014\u2013]\s*/g, ', '); if (!eq || !eq.rows.some((r) => r[1] === cl(u.name) && r[0] === cl(u.sysName || 'Not linked to a system'))) miss.push(z.code + ': ' + u.name); });
         z.runs.forEach((r) => { runs++; if (!rn || !rn.rows.some((x) => x[1] === r.run)) miss.push(z.code + ' run ' + r.run); }); });
       const m = secs.find((x) => x.code === 'Z-MLGW'), rt = __tbl(m, 'routing'), fig = m.blocks.find((b) => b.type === 'figure');
-      return { miss, units, runs, cols: __tbl(m, 'equip').columns, rt: rt && rt.rows, fig: !!(fig && /^<svg/.test(fig.svg) && fig.title) };
+      return { miss, units, runs, cols: __tbl(m, 'equip').columns, rt: rt && rt.rows, fig: m.blocks.some((b) => b.type === 'shotslot' && b.view === 'outside') && !fig };
     });
     check('E1 every unit the CAD model places in a zone is listed by name under its system (all zones)', E1.miss.length === 0 && E1.units > 250, E1.miss.slice(0, 6).join('; ') + ' of ' + E1.units);
     check('GE2 every harness, tube and duct run through a zone is listed', E1.runs > 50 && !E1.miss.some((x) => / run /.test(x)), E1.runs);
@@ -193,9 +193,9 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0));
 
     console.log('\n[W] plain words');
     const W1 = await pg.evaluate(() => { const secs = SLZsaAuto.reportSections(), all = secs.map(__txt).join('\n');
-      const pats = [/\b\d+ of \d+\b/, /\b(not )?answered\b/i, /\bunanswered\b/i, /\bsigned\b/i, /\bready to sign\b/i, /(?<!SF-\d+ )\b(open|closed|mitigated)\b/i, /\b\d+ (questions?|findings?|zones?|units?|runs?|parts?|answers?)\b/i, /\band \d+ more\b/];
+      const pats = [/\b\d+ of \d+\b/, /\b(not )?answered\b/i, /\bunanswered\b/i, /\bsigned\b/i, /\bready to sign\b/i, /(?<!SF-\d+ )\b(open|closed|mitigated)\b(?! and close | in flight)/i, /\b\d+ (questions?|findings?|zones?|units?|runs?|parts?|answers?)\b/i, /\band \d+ more\b/];
       const hits = pats.filter((p) => p.test(all)).map((p) => String(p) + ': ' + (all.match(p) || [])[0]);
-      const fcBare = (all.match(/\bFC-[A-Z0-9]+(?:-[A-Z0-9]+)*(?![-A-Z0-9])(?! [A-Z])/g)   /* 10 Nov 2026: ids like FC-PRP1-01 are one id */ || []), sfBare = (all.match(/\bSF-\d+\b(?! [A-Z])/g) || []), sysIds = all.match(/\bsys-[a-z0-9-]+/g) || [];
+      const fcBare = (all.match(/\bFC-[A-Z0-9]+(?:-[A-Z0-9]+)*(?![-A-Z0-9])(?! [A-Za-z])/g)   /* 10 Nov 2026: ids like FC-PRP1-01 are one id */ || []), sfBare = (all.match(/\bSF-\d+\b(?! [A-Z])/g) || []), sysIds = all.match(/\bsys-[a-z0-9-]+/g) || [];
       return { hits, dash: /[—–]/.test(all), fcBare: fcBare.slice(0, 5), sfBare: sfBare.slice(0, 5), sysIds: sysIds.slice(0, 5), len: all.length };
     });
     check('W1 the report text carries no live counts and no status words', W1.hits.length === 0, W1.hits.join(' | '));
@@ -258,10 +258,10 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0));
 
     console.log('\n[Q] the question cards');
     await pg.evaluate(() => switchTab('zsa')); await tick(1200);
-    const Q0 = await pg.evaluate(() => { const z = SLZsaAuto.compute().byCode['Z-MLGW'], i = z.questions.findIndex((q) => q.rule === 'LEAK'); SLZsaAuto.ui.zone('Z-MLGW'); SLZsaAuto.ui.step(i + 1); const q = z.questions[i]; return { qid: q.id }; });
+    const Q0 = await pg.evaluate(() => { const z = SLZsaAuto.compute().byCode['Z-MLGW'], i = z.questions.findIndex((q) => q.rule === 'LEAK'); SLZsaAuto.ui.zone('Z-MLGW'); SLZsaAuto.ui.step(i + 1); const q = z.questions[i]; /* 25 Dec 2026: [U] now uses this same question (the only leak left), so its stored follow-up answer is taken away first */ delete projectConfig.zsaAuto.answers[q.id]; delete projectConfig.zsaAuto.answers[q.id + '>proof']; SLZsaAuto.invalidate && SLZsaAuto.invalidate(); SLZsaAuto.ui.step(i + 1); return { qid: q.id }; });
     await tick(300);
     const Q1 = await pg.evaluate(() => { const h = document.getElementById('zsa-auto-host'), c = h.querySelector('.zsq-q'), opts = [...h.querySelectorAll('.zsq-opt')];
-      return { intro: !!(c && c.querySelector('.zsq-intro') && c.querySelector('.zsq-intro').textContent.length > 30), means: opts.length >= 3 && opts.every((o) => o.querySelector('.zsq-om') && /What this changes:/.test(o.textContent)), left: opts.every((o) => getComputedStyle(o).justifyContent === 'flex-start' && getComputedStyle(o).textAlign === 'left'), mk: opts.every((o) => o.firstElementChild && o.firstElementChild.classList.contains('zsq-mk')), sub: h.querySelectorAll('.zsq-q.sub').length, introColor: c ? getComputedStyle(c.querySelector('.zsq-intro')).color : '' };
+      return { intro: !!(c && c.querySelector('.zsq-intro') && c.querySelector('.zsq-intro').textContent.length > 30), means: opts.length >= 3 && opts.every((o) => o.querySelector('.zsq-om') && /What this changes:/.test(o.textContent)), left: opts.every((o) => /^(flex|flow)-start$/.test(getComputedStyle(o).justifyContent) && getComputedStyle(o).textAlign === 'left'), mk: opts.every((o) => o.firstElementChild && o.firstElementChild.classList.contains('zsq-mk')), sub: h.querySelectorAll('.zsq-q.sub').length, introColor: c ? getComputedStyle(c.querySelector('.zsq-intro')).color : '' };
     });
     check('Q1 the question opens with a short intro', Q1.intro, JSON.stringify(Q1));
     check('Q2 every answer card says what it means and what it changes before it is picked', Q1.means, JSON.stringify(Q1));
@@ -324,18 +324,18 @@ const tick = (ms) => new Promise((r) => setTimeout(r, ms || 0));
     check('G6 an output is accepted in Safety Lab with who; a changed answer behind it reopens it; the others stay as they were', G6.a1 === 'accepted' && G6.rec && G6.a2 === 'reopened' && /Reopened/.test(G6.pill) && G6.f2 === 'open' && !G6.inDoc && G6.outs.length === 6 && G6.outs.every((o) => o[1] && o[2] === 'function'), JSON.stringify(G6));
     const W = await pg.evaluate(async () => {
       const R = SLCcaReport.get('zsa'); R.setTab('Z-MLGW'); await new Promise((r) => setTimeout(r, 400)); const m = R.model({ report: 'Z-MLGW' }), lib = await _loadDocxLib();
-      const imgs = m.blocks.filter((x) => x.k === 'img'); for (const x of imgs.slice(0, 4)) x.dataUrl = await SLFtaPrint.png({ svg: x.svg, w: x.w, h: x.h }, 1);
+      const imgs = m.blocks.filter((x) => x.k === 'img' && x.svg); for (const x of imgs.slice(0, 4)) x.dataUrl = await SLFtaPrint.png({ svg: x.svg, w: x.w, h: x.h }, 1);
       const blob = await SLReportWriter.docx(m, lib), buf = new Uint8Array(await blob.arrayBuffer());
       let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
       const pv = document.querySelector('#ccr-host-zsa [data-ccdoc]'), bl = R.doc({ report: 'Z-MLGW' });
       const text = m.blocks.filter((x) => !(x.k === 'table' && x.name === 'outputs')).map((x) => x.k === 'table' ? JSON.stringify(x.rows) : (x.text || x.caption || '')).join('\n');
       return { b64: btoa(bin), size: blob.size, cover: m.cover.tables.map((t) => t.title).join(','), roles: m.cover.tables[1].rows.map((r) => r.Holder).join('|'), acts: m.blocks.filter((x) => x.k === 'act').length, imgs: imgs.length, imgLight: imgs.every((x) => /fill="#ffffff"/.test(x.svg)),
-        toc: pv.querySelectorAll('[data-cc-toc] [data-cc-goto^="h"]').length, heads: bl.filter((x) => x.k === 'h').length, lot: pv.querySelectorAll('[data-cc-lot]').length, tables: bl.filter((x) => x.k === 'table').length, lof: pv.querySelectorAll('[data-cc-lof]').length, figs: bl.filter((x) => x.k === 'fig').length,
-        counts: (text.match(/\b\d+ (units|questions|records|rows|sections|parts|zones|runs|findings)\b|\b(not )?answered\b|\bsigned\b|\b\d+ of \d+\b|(?<!SF-\d+ )\b(open|closed)\b/gi) || []).slice(0, 5), dash: /[\u2014\u2013]/.test(text) };
+        toc: pv.querySelectorAll('[data-cc-toc] [data-cc-goto^="h"]').length, heads: bl.filter((x) => x.k === 'h').length, lot: pv.querySelectorAll('[data-cc-lot]').length, tables: bl.filter((x) => x.k === 'table').length, lof: pv.querySelectorAll('[data-cc-lof]').length, figs: bl.filter((x) => x.k === 'fig').length, shots: SLZsaAuto.reportSections().find((s) => s.code === 'Z-MLGW').blocks.filter((b) => b.type === 'shotslot').length,
+        counts: (text.match(/\b\d+ (units|questions|records|rows|sections|parts|zones|runs|findings)\b|\b(not )?answered\b|\bsigned\b|\b\d+ of \d+\b|(?<!SF-\d+ )\b(open|closed)\b(?! and close | in flight)/gi) || []).slice(0, 5), dash: /[\u2014\u2013]/.test(text) };
     });
     let docText = ''; try { const tmp = path.join(os.tmpdir(), 'zsa_report_' + process.pid + '.docx'); fs.writeFileSync(tmp, Buffer.from(W.b64, 'base64')); docText = cp.execFileSync('unzip', ['-p', tmp, 'word/document.xml'], { maxBuffer: 128 * 1024 * 1024 }).toString().replace(/<[^>]+>/g, ' '); fs.unlinkSync(tmp); } catch (e) { docText = 'unzip failed: ' + e.message; }
     check('G7 Word, one zone\'s own report: a cover (document control, approvals by role, revision history), contents, list of tables, list of figures', W.size > 30000 && W.cover === 'Document control,Approvals,Revision history' && /To be named \(by role\)/.test(W.roles) && /Contents/.test(docText) && /List of Tables/.test(docText) && /List of Figures/.test(docText) && /Zonal Safety Analysis/.test(docText) && /Z-MLGW Main landing gear bays/.test(docText), JSON.stringify({ size: W.size, cover: W.cover, doc: docText.slice(0, 160) }));
-    check('G8 the open zone report\'s preview lists every heading in its contents and every table and figure in its lists (zone pictures and loss figures among them)', W.toc === W.heads && W.lot === W.tables && W.lof === W.figs && W.figs >= 1 && W.tables >= 5, JSON.stringify({ toc: W.toc, heads: W.heads, lot: W.lot, tables: W.tables, lof: W.lof, figs: W.figs }));
+    check('G8 the open zone report\'s preview lists every heading in its contents and every table and figure in its lists (zone pictures and loss figures among them)', W.toc === W.heads && W.lot === W.tables && W.lof === W.figs + W.shots && W.shots >= 1 && W.figs >= 1 && W.tables >= 5, JSON.stringify({ toc: W.toc, heads: W.heads, lot: W.lot, tables: W.tables, lof: W.lof, figs: W.figs }));
     check('G9 no counts or status words in the Word text, no dashes, page-only buttons left out, figures drawn light', !W.counts.length && !W.dash && W.acts === 0 && W.imgLight && !/Simulate one event/.test(docText), JSON.stringify(W.counts));
     const D = await pg.evaluate(async () => {
       document.body.classList.add('theme-dark'); await new Promise((r) => setTimeout(r, 300));

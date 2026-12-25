@@ -1,4 +1,4 @@
-// autopilot_ui.js (SLAutopilotUI v1.9, 4 Nov 2026): the shared look of the ZSA and PRA Autopilots.
+// autopilot_ui.js (SLAutopilotUI v1.10, 4 Nov 2026): the shared look of the ZSA and PRA Autopilots.
 //
 // Waqas: "think about it similarly to how we built the planning auto pilot", "the interface should be so intuitive my
 // 10 year old daughter should be able to do it". The tool works the analysis out from the model first; a person answers
@@ -10,7 +10,7 @@
 // questions and the answers.
 (function (root) {
     'use strict';
-    var VERSION = '1.9';   // 1.9 24 Dec 2026: the pictures beside the questions are the real 3D model (cad_shots.js scene)   // 1.8 23 Dec 2026: any built-in demo without its CAD model gets it (demo_cad.js)   // 1.7 4 Dec 2026: fitPreview: every Autopilot preview (the plans and the reports) runs the full length of the screen   // 1.6 23 Nov 2026: fillAs: a built-in demo answers the Autopilots as its named engineer, on a fixed date
+    var VERSION = '1.11';   // 1.11 25 Dec 2026: no zone boxes in place of a CAD model; the proposed answer is marked.   // 1.10 24 Dec 2026: a picture is never wider than its card   // 1.9 24 Dec 2026: the pictures beside the questions are the real 3D model (cad_shots.js scene)   // 1.8 23 Dec 2026: any built-in demo without its CAD model gets it (demo_cad.js)   // 1.7 4 Dec 2026: fitPreview: every Autopilot preview (the plans and the reports) runs the full length of the screen   // 1.6 23 Nov 2026: fillAs: a built-in demo answers the Autopilots as its named engineer, on a fixed date
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     var CSS = ''
         + '.slap{font-size:14px;line-height:1.45}'
@@ -19,7 +19,7 @@
         + '.slap-title{font-size:17px;font-weight:700;margin:0}'
         + '.slap-sub{font-size:13px;color:var(--color-text-secondary,#5b6270)}'
         + '.slap-grid{display:grid;grid-template-columns:270px minmax(0,1fr);gap:18px;align-items:start}'
-        + '@media (max-width:900px){.slap-grid{grid-template-columns:1fr}}'
+        + '@media (max-width:900px){.slap-grid{grid-template-columns:minmax(0,1fr)}}'
         + '.slap-rail{max-height:640px;overflow:auto;padding-right:4px}'
         + '.slap-rail button{font:inherit;text-align:left;width:100%;display:flex;justify-content:flex-start;gap:10px;align-items:flex-start;margin:0 0 2px;padding:9px 11px;border-radius:8px;border:1px solid transparent;background:transparent;cursor:pointer;color:inherit}'
         + '.slap-rail button.on{border-color:rgba(26,110,242,.35);background:rgba(26,110,242,.06)}'
@@ -41,7 +41,7 @@
         + '.slap-nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}'
         + '.slap-skin{display:inline-flex;margin:6px 0 2px;border:1px solid var(--color-border-strong,#c7cbd1);border-radius:8px;overflow:hidden}.slap-skin button{border:0;background:transparent;color:var(--color-text-primary,#101216);font:inherit;font-size:12.5px;padding:5px 12px;cursor:pointer}.slap-skin button.on{background:#1A6EF2;color:#fff}'
         + '.slap-pic{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}'
-        + '.slap-fig{margin:0;max-width:100%;border:1px solid var(--color-border,#e3e5e8);border-radius:8px;overflow:hidden;background:#fff}.slap-fig figcaption{font-size:12px;font-weight:600;padding:5px 10px;color:#101216;background:#fff}'
+        + '.slap-fig{max-width:100%;box-sizing:border-box;margin:0;max-width:100%;border:1px solid var(--color-border,#e3e5e8);border-radius:8px;overflow:hidden;background:#fff}.slap-fig figcaption{font-size:12px;font-weight:600;padding:5px 10px;color:#101216;background:#fff}'
         + '.slap-shot{width:100%;display:flex;align-items:center;justify-content:center;background:#fff;color:#101216;font-size:13px}.slap-shot img{display:block;width:100%;height:100%;object-fit:contain}'
         + '.slap-pic svg{background:#f6f8fb;border:1px solid var(--color-border,#e3e5e8);border-radius:8px;max-width:100%;height:auto}'
         + '.slap-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--color-text-secondary,#5b6270);margin:2px 0 8px}'
@@ -83,7 +83,7 @@
         var id = 'slp' + (++_picN); _pend[id] = _live[id] = { views: views, shapes: shapes, opts: opts, tries: 0 };
         Object.keys(_live).forEach(function (k) { if (k !== id && !document.querySelector('[data-slap-3d="' + k + '"]') && !_pend[k]) delete _live[k]; });
         setTimeout(function () { _fill(id); }, 0);
-        return '<div data-slap-3d="' + id + '">' + _skinSwitch() + '<div class="slap-pic">' + _figs(views, opts) + '</div>' + _legend(opts) + '</div>';
+        return '<div data-slap-3d="' + id + '">' + _older() + _skinSwitch() + '<div class="slap-pic">' + _figs(views, opts) + '</div>' + _legend(opts) + '</div>';
     }
     // the aircraft faint (how every picture starts) or with its skin on: the person's own choice, kept on this computer
     var SKIN_KEY = 'sl-autopilot-skin', _skin = null;
@@ -107,6 +107,7 @@
             return '<figure class="slap-fig" style="width:' + v.w + 'px"><figcaption>' + E(v.title) + '</figcaption><div class="slap-shot" style="aspect-ratio:' + v.w + '/' + v.h + '" data-slap-view="' + i + '">' + (png ? _img(png, v, opts) : '<span>Drawing the aircraft</span>') + '</div></figure>';
         }).join('');
     }
+    function _older() { try { return root.SLDemoCad && root.SLDemoCad.notice ? root.SLDemoCad.notice() : ''; } catch (_) { return ''; } }   // a demo copy still on our earlier 3D model
     var _picN = 0, _pend = {}, _live = {};
     function _legend(opts) { return opts.legend ? '<div class="slap-legend">' + opts.legend.map(function (l) { return '<span><i style="background:' + l[0] + '"></i>' + E(l[1]) + '</span>'; }).join('') + '</div>' : ''; }
     function _img(png, v, opts) { return '<img src="' + png + '" alt="' + E('The 3D model. ' + v.title + (opts.legend ? '. Lit: ' + opts.legend.map(function (l) { return l[1]; }).join(', ') : '')) + '">'; }
@@ -121,7 +122,7 @@
             return;
         }
         // is the geometry on this computer? The first look answers a moment later
-        if (!S.ready()) { if (++P.tries < 12) { setTimeout(function () { _fill(id); }, 250); return; } _sketchIn(id, host, 'This is a sketch made from the zone boxes. The CAD file is not on this computer: import it on the CAD Model page to see the real model here.'); return; }
+        if (!S.ready()) { if (++P.tries < 12) { setTimeout(function () { _fill(id); }, 250); return; } _sketchIn(id, host, 'The CAD file of this project is not on this computer, so the aircraft cannot be drawn. Import it on the CAD Model page and the picture appears here.'); return; }
         delete _pend[id];
         var VS = P.views;   // a change of the switch while these draw starts its own set
         VS.reduce(function (c, v, i) {
@@ -129,9 +130,9 @@
                 var el = host.querySelector('[data-slap-view="' + i + '"]'); if (!host.isConnected || P.views !== VS || !el || el.querySelector('img')) return;
                 return S.picture(v).then(function (png) { if (el.isConnected && P.views === VS) el.innerHTML = _img(png, v, P.opts); });
             });
-        }, Promise.resolve()).catch(function () { _pend[id] = P; if (host.isConnected) _sketchIn(id, host, 'This is a sketch made from the zone boxes: the 3D model could not be drawn on this computer.'); else delete _pend[id]; });
+        }, Promise.resolve()).catch(function () { _pend[id] = P; if (host.isConnected) _sketchIn(id, host, 'The 3D model could not be drawn on this computer. Reload the page to try again.'); else delete _pend[id]; });
     }
-    function _sketchIn(id, host, why) { var P = _pend[id]; delete _pend[id]; if (P) host.innerHTML = sketch(P.shapes, Object.assign({}, P.opts, { legend: P.opts.sketchLegend })) + '<div class="slap-note" data-slap-sketch="1">' + E(why) + '</div>'; }
+    function _sketchIn(id, host, why) { var P = _pend[id]; delete _pend[id]; if (P) host.innerHTML = _older() + '<div class="slap-note" data-slap-sketch="1">' + E(why) + '</div>'; }   // 24 Dec 2026 (Waqas: "these pictures are still there"): with a CAD model in the project the zone boxes are never drawn in its place
     function sketch(shapes, opts) {
         opts = opts || {};
         var all = [].concat(shapes.outline || [], shapes.zone ? [shapes.zone] : [], shapes.marks || []);
@@ -200,7 +201,7 @@
         return '<div class="slap-q">' + E(q.text) + '</div>' + (q.why ? '<div class="slap-why">' + q.why + '</div>' : '') +
             '<div class="slap-opts" role="radiogroup">' + q.options.map(function (o) {
                 return '<button type="button" role="radio" aria-checked="' + (q.picked === o.id) + '" class="slap-opt' + (q.picked === o.id ? ' picked' : '') + '" data-slap-q="' + E(q.id) + '" data-slap-o="' + E(o.id) + '" onclick="' + act + '(' + E(JSON.stringify(q.id)) + ',' + E(JSON.stringify(o.id)) + ')">' +
-                    '<span class="slap-ol">' + (q.picked === o.id ? '✓ ' : '') + E(o.label) + '</span>' + (o.impact ? '<span class="slap-oi"><b>What this changes:</b> ' + E(o.impact) + '</span>' : '') + '</button>';
+                    '<span class="slap-ol">' + (q.picked === o.id ? '✓ ' : '') + E(o.label) + (o.proposed ? ' <span class="slap-pill info" data-slap-proposed="1">Proposed by the tool</span>' : '') + '</span>' + (o.impact ? '<span class="slap-oi"><b>What this changes:</b> ' + E(o.impact) + '</span>' : '') + '</button>';
             }).join('') + '</div>';
     }
     function pill(kind, text) { return '<span class="slap-pill ' + kind + '">' + E(text) + '</span>'; }

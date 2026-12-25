@@ -2489,6 +2489,18 @@ const Reports = (function() {
             let figs = []; try { figs = (auto.figures && auto.figures()) || []; } catch (_) { figs = []; }
             if (!figs.length) return [{ k: 'p', text: name === 'zsa_zones' ? 'No zone pictures: the project has no CAD model with zones yet.' : 'No particular risk pictures: the project has no CAD model with risk areas yet.' }];
             const P = window.SLFtaPrint, sheets = figs.map(x => ({ title: x.title, caption: x.caption, svg: x.svg, w: x.w, h: x.h }));
+            // 24 Dec 2026: the real 3D model wherever the project has one; the zone boxes only for a project with no CAD model
+            const Sx = window.SLCadShots, has3d = !!(Sx && Sx.hasModel && Sx.hasModel());
+            if (has3d) {
+                if (!Sx.ready()) { for (let i = 0; i < 20 && !Sx.ready(); i++) await new Promise(r => setTimeout(r, 250)); }
+                const drawn = [];
+                for (let i = 0; i < figs.length; i++) {
+                    let v = null; try { v = Sx.views(figs[i].shot)[0]; } catch (_) {}
+                    if (!v) continue;
+                    try { const p = await Sx.capture(figs[i].shot, v.id, { w: 1200, h: 750 }); drawn.push(Object.assign(sheets[i], { w: 800, h: 500, dataUrl: p.png, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500"><image width="800" height="500" href="' + p.png + '"/></svg>' })); } catch (_) {}
+                }
+                return drawn.length ? [{ k: 'sheets', sheets: drawn }] : [{ k: 'p', text: 'The pictures are not drawn: the CAD file of this project is not on this computer. Import it on the CAD Model page and generate again.' }];
+            }
             if (P && !(o && o.noImages)) for (const sh of sheets) { try { sh.dataUrl = await P.png(sh, 3); } catch (e) { sh.dataUrl = null; } }
             return [{ k: 'sheets', sheets }];
         }

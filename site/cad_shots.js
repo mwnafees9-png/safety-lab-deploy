@@ -1,4 +1,4 @@
-// cad_shots.js, v1.3: screenshots of the 3D model for the reports (window.SLCadShots, 8 Nov 2026; v1.1 9 Nov 2026).
+// cad_shots.js, v1.4: screenshots of the 3D model for the reports (window.SLCadShots, 8 Nov 2026; v1.1 9 Nov 2026).
 //
 // v1.3, 24 Dec 2026 (Waqas, on the disc screen of the PRA Autopilot: "why are these still appearing as boxy geometry rather
 //   than actual CAD files?"): the pictures beside the Autopilots' questions are drawn here too. scene(shapes, opts) turns
@@ -37,7 +37,7 @@
 // sources and zone boxes in their own colors, and every other part ghosted in gray so the aircraft still reads around them.
 (function (root) {
     'use strict';
-    var VERSION = '1.3';   // 1.3 24 Dec 2026: the Autopilots' question pictures on the real model (scene, picture). 1.2 9 Nov 2026: every rotor fragment type in its own color
+    var VERSION = '1.4';   // 1.4 24 Dec 2026: a burst band reaches as far as the hit list counts, on each side of the engine.   // 1.3 24 Dec 2026: the Autopilots' question pictures on the real model (scene, picture). 1.2 9 Nov 2026: every rotor fragment type in its own color
     var BG = '#FFFFFF';                // light background, every theme
     var HIGHLIGHT = '#1A6EF2';         // lit parts (ZSA pictures)
     var CHARCOAL = '#262A30';          // lit parts (PRA pictures): solid and dark, a color no danger source uses
@@ -272,6 +272,8 @@
                 _view('above', 'The zone from above', TOP, _grow(zb, 0.3), zl, 'Zone ' + nm + ' seen from above, with the equipment inside it in blue.')
             ];
             if (eqPids.length) zo.push(_view('equipment', 'The zone\'s equipment, close up', [-1, -1, 0.8], _grow(_union([eb]), 0.08), zl, 'The ' + eqPids.length + ' parts of equipment in zone ' + nm + ', close up.'));
+            // the zone from outside and its equipment close up stand in the zone's report (they took the place of a box drawing)
+            zo.forEach(function (v) { if (v.id !== 'above') { v.default = true; v.caption = 'Zone ' + nm + ', ' + (v.id === 'outside' ? 'from outside: the zone in navy' : 'close up') + ', its equipment in blue'; v.lead = '{N} shows ' + (v.id === 'outside' ? 'where the zone sits on the aircraft.' : 'the equipment in the zone, close up.'); } });
             return zo;
         }
         return [];
@@ -329,7 +331,7 @@
                 for (i = 1; i < P.length - 1; i++) [P[0], P[i], P[i + 1]].forEach(function (q) { pos.push(q.x, q.y, q.z); });
                 var fg = new T.BufferGeometry(); fg.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
                 var fm = new T.Mesh(fg, new T.MeshBasicMaterial({ color: s.color || DANGER, transparent: true, opacity: s.opacity || 0.22, depthWrite: false, depthTest: false, side: T.DoubleSide })); fm.renderOrder = s.order || 8; gs.add(fm);
-                var el = new T.LineLoop(new T.BufferGeometry().setFromPoints(P), new T.LineBasicMaterial({ color: s.color || DANGER, transparent: true, opacity: 0.85, depthTest: false })); el.renderOrder = (s.order || 8) + 0.5; gs.add(el);
+                var el = new T.LineLoop(new T.BufferGeometry().setFromPoints(s.edge ? P.slice(1) : P), new T.LineBasicMaterial({ color: s.color || DANGER, transparent: true, opacity: s.edge || 0.85, depthTest: false })); el.renderOrder = (s.order || 8) + 0.5; gs.add(el);
             });
             return gs;
         }
@@ -542,11 +544,25 @@
     var ZONE_Q = '#16245C', LENS = 12, SIDE = [0, -1, 0];
     function _reachTo(MB, c, ax, range) { var far = 0; for (var i = 0; i < 8; i++) { var w = [(i & 1 ? MB.max[0] : MB.min[0]) - c[0], (i & 2 ? MB.max[1] : MB.min[1]) - c[1], (i & 4 ? MB.max[2] : MB.min[2]) - c[2]], a = w[0] * ax[0] + w[1] * ax[1] + w[2] * ax[2]; far = Math.max(far, Math.sqrt(Math.max(0, w[0] * w[0] + w[1] * w[1] + w[2] * w[2] - a * a))); } return Math.min(range, far); }
     // a burst band as the camera sees it best: cut along the disc's axis (seen along the axis, the whole disc of reach)
+    function _crossN(p, q) { var c = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], m = Math.hypot(c[0], c[1], c[2]) || 1; return c.map(function (x) { return x / m; }); }
     function _cut(s, dir) {
         if (s.kind !== 'disk-sector') return s;
         var L = Math.hypot(s.axis[0], s.axis[1], s.axis[2]) || 1, a = s.axis.map(function (x) { return x / L; }), l = [a[1] * dir[2] - a[2] * dir[1], a[2] * dir[0] - a[0] * dir[2], a[0] * dir[1] - a[1] * dir[0]], n = Math.hypot(l[0], l[1], l[2]);
-        if (n < 0.3) return s.frag ? Object.assign({}, s, { opacity: s.opacity * 0.3 }) : s; l = l.map(function (x) { return x / n; });
-        var fans = [1, -1].map(function (sg) { var P = [s.center.slice()]; for (var i = -6; i <= 6; i++) { var t = s.spreadDeg * Math.PI / 180 * i / 6, x = s.range * Math.cos(t) * sg, y = s.range * Math.sin(t); P.push([0, 1, 2].map(function (j) { return s.center[j] + l[j] * x + a[j] * y; })); } return P; });
+        if (n >= 0.3) {
+            l = l.map(function (x) { return x / n; });
+            // seen from a corner: cut level with the ground, so the band runs across the aircraft to what it reaches on the far side
+            var lv = [a[1], -a[0], 0], ln = Math.hypot(lv[0], lv[1]);
+            if (ln > 0.5 && Math.abs(dir[2]) / (Math.hypot(dir[0], dir[1], dir[2]) || 1) >= 0.3) l = [lv[0] / ln, lv[1] / ln, 0];
+        }
+        // each side runs as far as a piece is counted (s.range), or to the edge of the aircraft on that side: past it there is nothing to hit
+        var e = entry(), MB = e && modelBox(e), B = MB && _grow(MB, 0.03);
+        var out = function (sg, l) { var far = Infinity; if (B) for (var j = 0; j < 3; j++) { var v = l[j] * sg; if (Math.abs(v) < 1e-6) continue; far = Math.min(far, ((v > 0 ? B.max[j] : B.min[j]) - s.center[j]) / v); } return far > 0 ? Math.min(s.range, far) : s.range; };
+        if (n < 0.3) {   // seen along the axis: every direction a piece can leave, out to the edge of the aircraft, light enough to see through
+            var u = _crossN(a, Math.abs(a[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]), w = _crossN(a, u), ring = [s.center.slice()];
+            for (var q = 0; q <= 120; q++) { var th = q * Math.PI / 60, d = [0, 1, 2].map(function (j) { return u[j] * Math.cos(th) + w[j] * Math.sin(th); }), Rq = out(1, d); ring.push([0, 1, 2].map(function (j) { return s.center[j] + d[j] * Rq; })); }
+            return { kind: 'section', fans: [ring], color: s.color, opacity: 0.045, edge: 0.35, order: s.order };
+        }
+        var fans = [1, -1].map(function (sg) { var P = [s.center.slice()], R = out(sg, l); for (var i = -6; i <= 6; i++) { var t = s.spreadDeg * Math.PI / 180 * i / 6, x = R * Math.cos(t) * sg, y = R * Math.sin(t); P.push([0, 1, 2].map(function (j) { return s.center[j] + l[j] * x + a[j] * y; })); } return P; });
         return { kind: 'section', fans: fans, color: s.color, opacity: s.frag ? Math.min(0.85, s.opacity * 1.7) : s.opacity, order: s.order };   // the narrow bands lie inside the wide ones: strong enough to keep their own color
     }
     function scene(shapes, opts) {
@@ -564,7 +580,7 @@
         _arr(shapes.marks).forEach(function (m) {
             if (m.disc) { vols.push(Object.assign({ kind: 'disc', color: m.color || DANGER }, m.disc)); return; }
             var c = m.color || HIGHLIGHT; if (!paint[c]) { paint[c] = []; boxes[c] = []; order.push(c); }
-            if (_n3(m.min) && _n3(m.max)) boxes[c].push({ min: m.min, max: m.max });
+            if (!m.line && _n3(m.min) && _n3(m.max)) boxes[c].push({ min: m.min, max: m.max });
             _arr(m.pids).forEach(function (p) { p = String(p); if (paint[c].indexOf(p) < 0) paint[c].push(p); });
         });
         var lit = { over: true, skin: opts.skin === 'on' ? 'on' : 'faint', parts: [], volumes: vols, zones: [], highlight: CHARCOAL, paint: order.map(function (c) { return { color: c, parts: paint[c], marks: boxes[c] }; }) };

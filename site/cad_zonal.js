@@ -684,6 +684,7 @@
                     var lid = String(_lid(n)), e = equipmentOfEvent(n);
                     var r = idx[lid] || (idx[lid] = { lid: lid, sysIds: {}, displayId: n.displayId || null, name: n.name || '' });
                     if (e) r.sysIds[e] = 1;
+                    if (n.realizedByItemId != null) (r.items = r.items || {})['item:' + n.realizedByItemId] = 1;   // 25 Dec 2026: the item the event happens to; a hit on that part alone is asked as 'item:<id>' (hazard_effect.js)
                     return;
                 }
                 _kids(n).forEach(function (c) { walk(c, seen); });
@@ -755,7 +756,7 @@
         var E = _E();
         var want = {}; _arr(sysIds).forEach(function (s) { want[String(s)] = 1; });
         var EI = eventIndex();
-        var lids = Object.keys(EI.byLid).filter(function (l) { return Object.keys(EI.byLid[l].sysIds).some(function (s) { return want[s]; }); }).sort(_cmp);
+        var lids = Object.keys(EI.byLid).filter(function (l) { return Object.keys(EI.byLid[l].sysIds).some(function (s) { return want[s]; }) || Object.keys(EI.byLid[l].items || {}).some(function (s) { return want[s]; }); }).sort(_cmp);
         var lidSet = {}; lids.forEach(function (l) { lidSet[l] = 1; });
         var trees = [], errors = [];
         if (!E || typeof E.buildBDDFromFT !== 'function' || typeof E.minOrder !== 'function') return { engine: false, lids: lids, trees: [], errors: [{ text: 'The fault tree engine is not loaded; no result is given rather than a guess.' }], untagged: EI.untagged, index: EI.byLid };
@@ -784,7 +785,7 @@
         var ev0 = evaluate(sysIds), nm = ev0.trees.filter(function (t) { return t.nonMonotone && t.nonMonotone.length; });
         if (!nm.length) return _impact1(sysIds, extra, ev0);
         var eq = _uniqSorted(_arr(sysIds).map(String)), EI = eventIndex(), inNM = {};
-        nm.forEach(function (t) { t.events.forEach(function (l) { Object.keys((EI.byLid[l] || { sysIds: {} }).sysIds).forEach(function (s) { inNM[s] = 1; }); }); });
+        nm.forEach(function (t) { t.events.forEach(function (l) { var r0 = EI.byLid[l] || { sysIds: {} }; Object.keys(r0.sysIds).concat(Object.keys(r0.items || {})).forEach(function (s) { inNM[s] = 1; }); }); });
         var vary = eq.filter(function (s) { return inNM[s]; }), rest = eq.filter(function (s) { return !inNM[s]; });
         var named = nm.map(function (t) { return (t.name || t.pageId) + ' (' + t.nonMonotone.map(function (g) { return g.type + ' ' + g.displayId; }).join(', ') + ')'; }).join('; ');
         if (vary.length > NONMONO_BOUND) {

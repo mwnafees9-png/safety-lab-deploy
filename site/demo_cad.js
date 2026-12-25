@@ -13,7 +13,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '1.1', V = '1';
+    var VERSION = '1.2', V = '1';
     var DEMOS = {
         hl1:       { glob: 'SL_HL1_CAD',       label: 'the Aeolus HL-1 demo aircraft',     short: 'Aeolus HL-1',     name: /^Aeolus HL-1\b/ },
         petrel:    { glob: 'SL_PETREL_CAD',    label: 'the Petrel BW-250 demo aircraft',   short: 'Petrel BW-250',   name: /^Petrel BW-250\b/, composite: true },
@@ -176,7 +176,8 @@
     // new one, and gets it only on the person's click: the model, its zones, links and risk areas. A zone the person added
     // stays; a zone both have keeps its id, so what points at it still does.
     var EARLIER = { hl1: ['33aa375739677c46aba5f27012ff21a740ac76e93ab426f511fee5021ebcb9e7'], petrel: ['e4a2ddc136a5b17949968d1eb65e6d72c177ce5ae3943ad9c1991fecf0cb4eac'] };
-    function outdated() { var d = which(), pc = _pc(), L = pc && Array.isArray(pc.cadModels) ? pc.cadModels : [], m = L[L.length - 1]; return d && m && (EARLIER[d] || []).indexOf(m.sha256) >= 0 ? d : null; }
+    // known by the model itself, not the project's name: a copy saved under a name of the person's own counts too
+    function outdated() { var pc = _pc(), L = pc && Array.isArray(pc.cadModels) ? pc.cadModels : [], m = L[L.length - 1]; if (m) for (var d in EARLIER) if (EARLIER[d].indexOf(m.sha256) >= 0) return d; return null; }
     function upgrade() {
         var demo = outdated(); if (!demo) return Promise.resolve(false);
         return load(demo).then(function (C) {
@@ -204,6 +205,21 @@
         });
     }
     var LATER = 'safetyLab.demoModel.notNow';
+    // 24 Dec 2026 (Waqas, on his own copy's report pictures: "CAD model in there is still not the same as what you're showing in
+    // the pictures"): the corner box is easy to miss and stays away after Not now, so the pictures drawn from the earlier model
+    // say so themselves, with the button beside them, for as long as the copy has it
+    function notice() {
+        var d = outdated(); if (!d) return '';
+        return '<div data-demo-model="' + d + '" role="note" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0;padding:10px 14px;border:2px solid #1A6EF2;border-radius:8px;font-size:13px;line-height:1.4"><span style="flex:1;min-width:220px"><b>These pictures are drawn from the earlier, simpler 3D model.</b> This copy was saved before the new ' + DEMOS[d].short + ' model came out. Zones you added stay; zonal and particular risk answers about the earlier model\'s parts are asked again.</span><button type="button" onclick="SLDemoCad.useNew(this)" style="font:inherit;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid #1A6EF2;background:#1A6EF2;color:#fff">Use the new model</button></div>';
+    }
+    function useNew(b) {
+        var d = outdated(); if (!d) return; if (b) { b.disabled = true; b.textContent = 'Putting it in'; }
+        upgrade().then(function (ok) {
+            var o = document.getElementById('sl-demo-model'); if (o) o.remove();
+            try { ['pra', 'zsa'].forEach(function (k) { var r = root.SLCcaReport && root.SLCcaReport.get(k); if (r) r.render(); }); } catch (_) {}
+            try { if (typeof showToast === 'function') showToast(ok ? 'The new ' + DEMOS[d].short + ' model is in this copy.' : 'The new model could not be put in this copy.', ok ? 'success' : 'warning', 5000); } catch (_) {}
+        }, function () { if (b) { b.disabled = false; b.textContent = 'Use the new model'; } });
+    }
     function _offer() {
         var d = outdated(); if (!d || document.getElementById('sl-hl1-update') || document.getElementById('sl-demo-model')) return false;
         var sig = d + '|' + _name() + '|' + V; try { if (localStorage.getItem(LATER) === sig) return false; } catch (_) {}
@@ -226,7 +242,7 @@
     }
     if (typeof document !== 'undefined' && root.setInterval) (function () { var n = 0, t = setInterval(function () { if (_hook() || ++n > 60) { clearInterval(t); setTimeout(ensure, 1500); } }, 250); })();
 
-    var api = { VERSION: VERSION, DEMOS: DEMOS, load: load, add: add, ensure: ensure, register: register, which: which, outdated: outdated, upgrade: upgrade, data: data, materialsOf: materialsOf };
+    var api = { VERSION: VERSION, DEMOS: DEMOS, load: load, add: add, ensure: ensure, register: register, which: which, outdated: outdated, upgrade: upgrade, notice: notice, useNew: useNew, data: data, materialsOf: materialsOf };
     root.SLDemoCad = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

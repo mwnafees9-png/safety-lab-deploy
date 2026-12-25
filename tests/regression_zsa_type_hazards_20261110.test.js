@@ -98,7 +98,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms));
         const B = await S();
         const D9 = await pg.evaluate(() => { const res = SLZsaAuto.compute(), m = (projectConfig.cadModels || [])[0], mats = (projectConfig.cadMaterials || {})[m && m.sha256] || {}, props = (projectConfig.cadProps || {})[m && m.sha256] || {}; const parts = (SLCadZonal.partsOf ? SLCadZonal.partsOf(res.cadId) : m.parts) || []; return { parts: parts.length, mats: parts.filter(p => mats[p.pid]).length, props: parts.filter(p => props[p.pid] && props[p.pid].description).length }; });
         const hs = (B || []).map((b, i) => b.type === 'h' ? [i, b.text] : null).filter(Boolean);
-        const iB = hs.findIndex(h => /equipment and materials in the zone bring/.test(h[1])), iF = hs.findIndex(h => /^Functions the equipment performs/.test(h[1])), iE = hs.findIndex(h => /^What one event in the zone loses/.test(h[1]));
+        const iB = hs.findIndex(h => /equipment and materials in the zone bring/.test(h[1])), iF = hs.findIndex(h => /^Functions the equipment performs/.test(h[1])), iE = hs.findIndex(h => /^(What one event in the zone loses|What stops if the whole zone is lost)/.test(h[1]));
         const sec = iB >= 0 ? B.slice(hs[iB][0], iB + 1 < hs.length ? hs[iB + 1][0] : undefined) : [];
         const tables = sec.filter(b => b.type === 'table' && /-kind-/.test(b.id));
         const kinds = tables.map(t => t.id.replace(/^.*-kind-/, '')).sort();

@@ -1,0 +1,80 @@
+// demo_jobs.js (SLDemoJobs v1.0, 25 Dec 2026): which part of a demo's 3D model does which job, read by hazard_effect.js as demo data
+// (never written into the project). A project of a customer has its own links (projectConfig.hazardJobs) and this file is not read.
+// jobs: { group on the MAC page: { member: [part designators, 'run:' + line, or [part, channel]] } }; a part named under two channels
+// is needed by both. none: parts that do no job any FHA line names. Parts in neither list stay "not known" and are asked about: on
+// the Aeolus those do matter and no group names them yet (sidesticks, essential bus and others), which is what a real FHA review finds.
+(function (root) {
+    'use strict';
+    var both = function (d) { return [[d, 1], [d, 2]]; };
+    root.SLDemoJobs = { VERSION: '1.0', hl1: {
+        jobs: {
+            'Elevator surfaces': { 'LH elevator': ['LRU-FCS-01'], 'RH elevator': ['LRU-FCS-02'] },
+            'Pitch control lanes': { 'Command lane': ['LRU-FCS-03', 'FCS-ACE-1', 'run:W-FBW-1', 'run:W-FBW-1W', 'run:W-FCC1-PWR'], 'Monitor lane': ['LRU-FCS-04', 'FCS-ACE-2', 'run:W-FBW-2', 'run:W-FBW-TAIL-2', 'run:W-FCC2-PWR'] },
+            'Ailerons': { 'LH aileron': ['FCS-ACT-AIL-L'], 'RH aileron': ['FCS-ACT-AIL-R'] },
+            'Roll spoilers': { 'LH roll spoilers': ['FCS-ACT-SPL-L'], 'RH roll spoilers': ['FCS-ACT-SPL-R'] },
+            'Ground spoilers': { 'LH ground spoilers': ['FCS-ACT-SPL-L'], 'RH ground spoilers': ['FCS-ACT-SPL-R'] },
+            'Rudders': { 'LH fin rudder': ['LRU-FCS-05'], 'RH fin rudder': ['LRU-FCS-06'] },
+            'Left wing powerplants': { 'Powerplant 1 (outboard)': ['LRU-PRP-01', 'EFC-FADEC-1', 'EFC-FMU-1', 'OIL-TANK-1', 'FUEL-LPV-1', 'run:F-FEED1', 'run:W-ENG1'], 'Powerplant 2 (inboard)': ['LRU-PRP-02', 'EFC-FADEC-2', 'EFC-FMU-2', 'OIL-TANK-2', 'FUEL-LPV-2', 'run:F-FEED2', 'run:W-ENG2'] },
+            'Right wing powerplants': { 'Powerplant 3 (inboard)': ['LRU-PRP-03', 'EFC-FADEC-3', 'EFC-FMU-3', 'OIL-TANK-3', 'FUEL-LPV-3', 'run:F-FEED3', 'run:W-ENG3'], 'Powerplant 4 (outboard)': ['LRU-PRP-04', 'EFC-FADEC-4', 'EFC-FMU-4', 'OIL-TANK-4', 'FUEL-LPV-4', 'run:F-FEED4', 'run:W-ENG4'] },
+            'Thrust asymmetry monitor': { 'Asymmetry monitor': ['PROP-TMC'], 'Engine indication cross-check': ['AVI-EWD', 'EIND-EMU-1', 'EIND-EMU-2'] },
+            'Thrust reversers': { 'LH reversers': ['TRV-ACT-1', 'TRV-ACT-2', 'TRV-ISOL'], 'RH reversers': ['TRV-ACT-3', 'TRV-ACT-4', 'TRV-ISOL'] },
+            'Gear extension': { 'Normal hydraulic extension': [['LDG-LGCIU-1', 1], ['LDG-LGCIU-2', 2]].concat(both('LDG-RETRACT')) },
+            'Brake hydraulic supply': { 'Normal brakes (system A)': ['LRU-LDG-02'], 'Alternate brakes (system B)': ['LRU-LDG-03'] },
+            'Brake control monitor': { 'Brake control unit A monitor': ['LRU-LDG-02'], 'Brake control unit B monitor': ['LRU-LDG-03'] },
+            'Nose-wheel steering': { 'Steering actuator (system A)': ['LRU-LDG-04'] },
+            'Main gear bogies': { 'Left bogie group': ['LRU-LDG-01', 'LDG-BOGIE-LA'], 'Right bogie group': ['LDG-BOGIE-RF', 'LDG-BOGIE-RA'] },
+            'Display channels': { 'Captain PFD': ['LRU-AVI-01', 'LRU-AVI-02', 'NAV-IRU-1'], 'First officer PFD': ['AVI-PFD-2', 'LRU-AVI-03', 'NAV-IRU-2'], 'Standby instrument': ['AVI-SBY', 'LRU-AVI-04', 'NAV-IRU-3'] },
+            'Crew alerting computers': { 'Alerting computer 1': ['IMA-CAB-1', 'IMA-SW-A', 'run:W-AFDX-A'], 'Alerting computer 2': ['IMA-CAB-2', 'IMA-SW-B', 'run:W-AFDX-B'] },
+            'Navigation sources': { 'GNSS receiver 1': ['NAV-GNSS-1'], 'GNSS receiver 2': ['NAV-GNSS-2'] },
+            'Wing and tail anti-ice': { 'LH anti-ice': ['IPS-WAIV-L', 'IPS-CTRL', 'run:B-WAI-L'], 'RH anti-ice': ['IPS-WAIV-R', 'IPS-CTRL', 'run:B-WAI-R'] },
+            'Probe heaters': { 'Probe heater 1': ['LRU-IPS-01'], 'Probe heater 2': ['IPS-PH-2'], 'Probe heater 3': ['IPS-PH-3'] },
+            'Tank groups': { 'Left tank group': ['FUEL-TANK-L1', 'FUEL-TANK-L2'], 'Right tank group': ['FUEL-TANK-R1', 'FUEL-TANK-R2'] },
+            'Engine feed paths': { 'Inboard feed pair': [['FUEL-BP-2', 1], ['run:F-FEED2', 1], ['FUEL-LPV-2', 1], ['FUEL-BP-3', 2], ['run:F-FEED3', 2], ['FUEL-LPV-3', 2]], 'Outboard feed pair': [['LRU-FUE-01', 1], ['run:F-FEED1', 1], ['FUEL-LPV-1', 1], ['FUEL-BP-4', 2], ['run:F-FEED4', 2], ['FUEL-LPV-4', 2]] },
+            'Transfer and balance control': { 'Fuel management computer': ['FUEL-FQMS'] },
+            'Fuel quantity channels': { 'Capacitance gauging': ['FUEL-FQMS'] },
+            'Restraint load paths': { 'Primary load path': ['LRU-CRG-01', 'CRG-RS-02', 'CRG-RS-03', 'CRG-RS-04', 'CRG-RS-05', 'CRG-RS-06', 'CRG-RS-07', 'CRG-RS-08', 'CRG-RS-09', 'CRG-RS-10', 'CRG-RS-11', 'CRG-RS-12', 'CRG-RS-13', 'CRG-RS-14', 'CRG-RS-15', 'CRG-RS-16', 'CRG-RS-17', 'CRG-RS-18'] },
+            'Center of gravity determination': { 'On-board weighing system': ['CRG-WBC'] },
+            'Loading system': { 'Loading conveyor and winch': ['CRG-ROLLERS-F', 'CRG-ROLLERS-M', 'CRG-ROLLERS-A', 'CRG-WINCH'] },
+            'Pressurization packs': { 'Pack 1': ['ECS-PACK-1', 'run:B-PACK'], 'Pack 2': ['ECS-PACK-2', 'run:B-PACK'] },
+            'Flight-deck pressure control': { 'Automatic controller': ['ECS-FD-PCU', 'LRU-ECS-03'], 'Manual control': ['ECS-OFV-FD'] },
+            'Relief valves': { 'Relief valve 1': ['LRU-ECS-02'] },
+            'Avionics cooling fans': { 'Fan 1': ['ECS-AVFAN'], 'Fan 2': ['ECS-AVFAN'] },
+            'Crew oxygen': { 'Main oxygen bottle': ['LRU-OXY-01', 'run:O-CREW'], 'Reserve oxygen bottle': ['OXY-BOTTLE-2'] },
+            'Door actuation': { 'Door actuators': ['NZD-VISOR-ACT-L', 'NZD-VISOR-ACT-R', 'NZD-DCU'] },
+            'Latches and locks': { 'Latch set': ['LRU-NZD-01'], 'Lock set': ['LRU-NZD-02'] },
+            'Lock indication channels': { 'Indication channel 1': ['LRU-NZD-03', 'run:W-NZD-LOCK-1'], 'Indication channel 2': ['LRU-NZD-04', 'run:W-NZD-LOCK-2'] },
+            'Engine generators': { 'Left wing generators': [['LRU-EPS-01', 1], ['EPS-GCU-1', 1], ['run:W-GEN1', 1], ['LRU-EPS-02', 2], ['EPS-GCU-2', 2], ['run:W-GEN2', 2]], 'Right wing generators': [['LRU-EPS-03', 1], ['EPS-GCU-3', 1], ['run:W-GEN3', 1], ['LRU-EPS-04', 2], ['EPS-GCU-4', 2], ['run:W-GEN4', 2]] },
+            'Emergency sources': { 'APU generator': ['LRU-EPS-05', 'run:W-APUGEN'], 'Main battery': ['LRU-EPS-06'] },
+            'Main AC buses': { 'AC bus 1': ['EPS-ITM-MAIBUS1'], 'AC bus 2': ['EPS-ACBUS-2'] },
+            'Wiring segregation': { 'Segregated harness routes': ['EWIS-PEN-HINGE', 'EWIS-PEN-CWB', 'EWIS-PEN-AFT'] },
+            'Hydraulic systems': {
+                'System A': [['LRU-HYD-01', 1], ['HYDA-EMP', 2]].concat(both('HYDA-RES'), both('run:H-A-01'), both('run:H-A-02'), both('run:H-A-03')),
+                'System B': [['LRU-HYD-02', 1], ['HYDB-EMP', 2]].concat(both('HYDB-RES'), both('run:H-B-01'), both('run:H-B-02'), both('run:H-B-03')),
+                'System C': [['LRU-HYD-03', 1], ['HYDC-RAT', 2], ['run:H-C-RAT', 2]].concat(both('HYDC-RES'), both('run:H-C-01')) },
+            'Detection loops': { 'Loop A': ['LRU-FPR-01', 'FPR-NAC-2', 'FPR-NAC-3', 'FPR-NAC-4', 'LRU-FPR-02', 'FPR-HOLD-M', 'FPR-HOLD-A', 'FPR-CTRL'], 'Loop B': ['FPR-SMOKE-1', 'FPR-SMOKE-2', 'FPR-SMOKE-3', 'FPR-CTRL'] },
+            'Extinguisher bottles': { 'Bottle 1': ['FPR-BTL-L'], 'Bottle 2': ['FPR-BTL-R'] },
+            'APU': { 'APU': ['APU-UNIT', 'APU-ECB', 'APU-FUELP', 'APU-INLET', 'run:F-APU'] },
+            'APU bleed shutoff': { 'APU bleed shutoff valve': ['PNU-APUBV', 'run:B-APU'] },
+            'Voice radios': { 'VHF radio 1': ['COM-VHF-1', 'COM-AMU'], 'VHF radio 2': ['COM-VHF-2', 'COM-AMU'], 'HF radio': [['COM-HF-1', 1], ['COM-HF-2', 2]].concat(both('COM-AMU')) },
+            'Datalink': { 'Datalink unit': ['COM-SATCOM'] },
+            'Landing lights': { 'Left landing light': ['LGT-LDG-L'], 'Right landing light': ['LGT-LDG-R'] },
+            'Flight deck lighting': { 'Normal flight deck lighting': ['LGT-FD'] },
+            'Emergency lighting': { 'Battery pack 1': ['LGT-EMER'], 'Battery pack 2': ['LGT-EMER'] },
+            'Potable water': { 'Water tank and pump': ['WW-TANK'] },
+            'Waste containment': { 'Waste line': ['WW-LAV'] },
+            'Voice recording': { 'Voice recorder function': [['AVI-EAFR-1', 1], ['AVI-EAFR-2', 2]] },
+            'Data recording': { 'Data recorder function': [['AVI-EAFR-1', 1], ['AVI-EAFR-2', 2]] },
+            'Shaker channels': { 'Shaker channel 1': ['NAV-AOA-1'], 'Shaker channel 2': ['NAV-AOA-2'] },
+            'Pusher channels': { 'Pusher channel 1': ['NAV-AOA-1'], 'Pusher channel 2': ['NAV-AOA-2'] },
+            'Terrain warning': { 'Terrain awareness computer': [['NAV-RA-1', 1], ['NAV-RA-2', 2]].concat(both('NAV-TAWS')) },
+            'Collision avoidance': { 'Collision avoidance computer': ['NAV-TCAS'] },
+            'Windshield heat': { 'Left windshield heat': ['WIN-WS-L'], 'Right windshield heat': ['WIN-WS-R'] },
+            'Wipers': { 'Left wiper': ['WIN-WIPERS'], 'Right wiper': ['WIN-WIPERS'] }
+        },
+        none: ['CMS-CMC', 'CMS-MAT', 'CMS-DLU', 'DRS-CREW-DOOR', 'DRS-HATCH-L', 'DRS-HATCH-R', 'DRS-SVC-DOOR', 'DRS-IND', 'EQF-SEATS-FD', 'EQF-SEAT-LM', 'EQF-REST', 'EQF-GALLEY', 'EQF-EMERG', 'FTIS-ASM', 'FTIS-NEA-VLV', 'FTIS-CTRL', 'IMA-RDC-1', 'IMA-RDC-2', 'IMA-RDC-3', 'IMA-RDC-4', 'INF-EFB-1', 'INF-EFB-2', 'INF-LMT', 'INF-SRV', 'NAV-WXR', 'NAV-MMR-1', 'NAV-MMR-2', 'NAV-AOA-3',
+            'PNU-PRV-1', 'PNU-PCE-1', 'PNU-PRV-2', 'PNU-PCE-2', 'PNU-PRV-3', 'PNU-PCE-3', 'PNU-PRV-4', 'PNU-PCE-4', 'PNU-XBV', 'PNU-BMC-1', 'PNU-BMC-2', 'PNU-OHDS', 'WIN-SIDE-R', 'WIN-SIDE-L', 'AFS-FCU', 'AFS-DISC', 'AVI-MFD-1', 'AVI-MFD-2', 'COM-VHF-3', 'COM-XPDR-1', 'COM-XPDR-2', 'COM-INT-LM', 'COM-INT-NZD', 'COM-ELT', 'LGT-TAXI', 'LGT-NAV', 'LGT-BEACON', 'LGT-HOLD-F', 'LGT-HOLD-M', 'LGT-HOLD-A',
+            'EIND-VIB-1', 'EIND-VIB-2', 'EIND-VIB-3', 'EIND-VIB-4', 'IGN-EXC-1', 'IGN-EXC-2', 'IGN-EXC-3', 'IGN-EXC-4', 'STRT-ATS-1', 'STRT-ATS-2', 'STRT-ATS-3', 'STRT-ATS-4', 'STRT-SAV-1', 'STRT-SAV-2', 'STRT-SAV-3', 'STRT-SAV-4', 'EAIR-EAI-1', 'EAIR-EAI-2', 'EAIR-EAI-3', 'EAIR-EAI-4',
+            'EPS-EXTPWR', 'EPS-ITM-EMEGEN', 'run:W-EMER', 'HYD-HSMU', 'HYDA-ACC', 'HYDB-ACC', 'LRU-FUE-02', 'FUEL-REFUEL', 'FUEL-JETT', 'run:F-XFEED', 'LDG-ACC', 'LDG-BTMS', 'IPS-ICEDET-1', 'IPS-ICEDET-2', 'LRU-ECS-01', 'ECS-OFV-HOLD', 'ECS-TCTL', 'LRU-CRG-02', 'CRG-LMP', 'FPR-BTL-APU', 'FPR-APU-DET', 'FPR-WW-OHT', 'OXY-MASKS-FD', 'OXY-MASK-LM', 'OXY-REG', 'run:O-LM',
+            'run:B-ENG1', 'run:B-ENG2', 'run:B-ENG3', 'run:B-ENG4', 'run:B-ASM', 'run:W-RT-005']
+    } };
+})(typeof window !== 'undefined' ? window : globalThis);

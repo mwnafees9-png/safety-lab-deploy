@@ -1,4 +1,4 @@
-// cca_report.js (SLCcaReport v2.4, 24 Dec 2026: every 3D picture faint, with the skin on, or both; v2.3, 4 Dec 2026: the report preview runs the full length of the screen (SLAutopilotUI.fitPreview); v2.2, 11 Nov 2026: an answer takes the report to the text it wrote and the question stays put; v2.1, 10 Nov 2026: a third heading level, the front drawn on its own; v2.0 10 Nov 2026: reports with a front and appendices, the dropdown picks the front or one appendix, parts written once per report (the PASA and PSSA Autopilots); v1.9 10 Nov 2026: the AI drafts only once the questions are answered; live comments in the margin; images and captions centered; v1.8 10 Nov 2026; v1.7 9 Nov 2026; v1.6 9 Nov 2026; v1.5 9 Nov 2026; v1.4 9 Nov 2026; v1.3 9 Nov 2026; v1.2 8 Nov 2026): the shared report frame of the PRA, ZSA and CMA Autopilots.
+// cca_report.js (SLCcaReport v2.6, 24 Dec 2026: a picture from the CAD model, never the zone boxes in its place; v2.5, 24 Dec 2026: every 3D picture faint, with the skin on, or both; v2.3, 4 Dec 2026: the report preview runs the full length of the screen (SLAutopilotUI.fitPreview); v2.2, 11 Nov 2026: an answer takes the report to the text it wrote and the question stays put; v2.1, 10 Nov 2026: a third heading level, the front drawn on its own; v2.0 10 Nov 2026: reports with a front and appendices, the dropdown picks the front or one appendix, parts written once per report (the PASA and PSSA Autopilots); v1.9 10 Nov 2026: the AI drafts only once the questions are answered; live comments in the margin; images and captions centered; v1.8 10 Nov 2026; v1.7 9 Nov 2026; v1.6 9 Nov 2026; v1.5 9 Nov 2026; v1.4 9 Nov 2026; v1.3 9 Nov 2026; v1.2 8 Nov 2026): the shared report frame of the PRA, ZSA and CMA Autopilots.
 // v1.8 (10 Nov 2026): Waqas: "we also need to fix how we are not using the full width of the page for the text", for all the
 // reports. Paragraphs, leads, lists, captions and the written parts now run the full width of the document column, the
 // same width as the tables (the 78ch and 980px caps are gone). A section may carry { k:'html', html } (preview only, never in
@@ -124,7 +124,7 @@
 // text (live counts appear only in the panel when asked), plain words, no em dashes.
 (function (root) {
     'use strict';
-    var VERSION = '2.4';   // 2.4 24 Dec 2026: every 3D picture faint (the default) or with the skin on, or both   // 2.3 4 Dec 2026: the report preview runs the full length of the screen (SLAutopilotUI.fitPreview), like the plans   // 2.2 11 Nov 2026: after an answer the report goes to the text it wrote (the nearest text of the same subject when the answer's own id is not on a block) and the question answered stays where it was on screen.   // 2.1 10 Nov 2026: a third heading level (A.1.1); with appendices the front on screen draws the front only, each appendix when picked (a section's blocks may be a getter, worked out only when drawn);   // 2.0 10 Nov 2026: reports with a front and appendices (spec.appendices), the dropdown picks the front or one appendix (tabs.parts), parts written once per report (spec.reportAuthored, { k:'rauth' });   // 1.9 10 Nov 2026: the AI drafts a part only once its questions are answered (spec.aiReady);   // 1.8 10 Nov 2026: text the full width of the document column; { k:'html' } preview-only blocks;   // 1.7 9 Nov 2026: column diagrams with squared connectors in their own lanes, never through a box, lit on hover (flow);   // 1.6 9 Nov 2026: the parts the engineer writes (spec.authored): write it or draft it with the AI, accepted by a person;   // 1.5 9 Nov 2026: every subject its own report, picked from one dropdown, with a register (spec.reports)   // 1.4 9 Nov 2026: pictures placed in the story (shotslot), per-source pictures ticked by default; 1.3: 3D model pictures (spec.shots)
+    var VERSION = '2.6';   // 2.6 24 Dec 2026: with a CAD model in the project no picture falls back to the zone boxes; pictures drawn at 1200 x 750   // 2.5 24 Dec 2026: the question side never grows wider than its half of the page   // 2.4 24 Dec 2026: every 3D picture faint (the default) or with the skin on, or both   // 2.3 4 Dec 2026: the report preview runs the full length of the screen (SLAutopilotUI.fitPreview), like the plans   // 2.2 11 Nov 2026: after an answer the report goes to the text it wrote (the nearest text of the same subject when the answer's own id is not on a block) and the question answered stays where it was on screen.   // 2.1 10 Nov 2026: a third heading level (A.1.1); with appendices the front on screen draws the front only, each appendix when picked (a section's blocks may be a getter, worked out only when drawn);   // 2.0 10 Nov 2026: reports with a front and appendices (spec.appendices), the dropdown picks the front or one appendix (tabs.parts), parts written once per report (spec.reportAuthored, { k:'rauth' });   // 1.9 10 Nov 2026: the AI drafts a part only once its questions are answered (spec.aiReady);   // 1.8 10 Nov 2026: text the full width of the document column; { k:'html' } preview-only blocks;   // 1.7 9 Nov 2026: column diagrams with squared connectors in their own lanes, never through a box, lit on hover (flow);   // 1.6 9 Nov 2026: the parts the engineer writes (spec.authored): write it or draft it with the AI, accepted by a person;   // 1.5 9 Nov 2026: every subject its own report, picked from one dropdown, with a register (spec.reports)   // 1.4 9 Nov 2026: pictures placed in the story (shotslot), per-source pictures ticked by default; 1.3: 3D model pictures (spec.shots)
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function J(v) { return E(JSON.stringify(v)); }
     function g(name) { try { if (root.SLEnv && root.SLEnv.get) { var v = root.SLEnv.get(name); if (v !== undefined) return v; } } catch (_) {} try { return root[name]; } catch (_) { return undefined; } }
@@ -258,7 +258,9 @@
         // ---- v1.3: 3D model pictures ---------------------------------------------------------------------------------
         // The engineer picks the views; the pictures are drawn by SLCadShots in its own hidden viewer and kept here by
         // subject + view (the service caches by model revision too, so a changed model draws them again).
-        var shotWay = {}, shotCache = {}, shotBusy = {}, shotQueue = Promise.resolve();
+        var shotWay = {}, shotCache = {}, shotBusy = {}, shotQueue = Promise.resolve(), shotTries = {}, shotLook = 0;
+        function shotAgain() { clearTimeout(ui0.shotT); ui0.shotT = setTimeout(function () { try { renderKeep(); relight(); } catch (_) {} }, 400); }
+        function hasCad() { var Sx = S(); return !!(Sx && safe(function () { return Sx.hasModel(); }, false)); }
         function S() { return root.SLCadShots || null; }
         function shotSubject(id) { if (!id || typeof spec.shots !== 'function') return null; return safe(function () { return spec.shots(id); }, null); }
         function shotViews(id) { var sub = shotSubject(id), Sx = S(); if (!sub || !Sx || !safe(function () { return Sx.ready(); }, false)) return []; return safe(function () { var o = []; (Sx.views(sub) || []).forEach(function (v) { o.push(v); if (Sx.skinOn) o.push(Sx.skinOn(v)); }); return o; }, []) || []; }
@@ -276,7 +278,7 @@
             var k = shotKey(id, vid), Sx = S();
             if (shotCache[k] || shotBusy[k] || !Sx) return shotBusy[k] || Promise.resolve(shotCache[k] || null);
             var sub = shotSubject(id);
-            shotBusy[k] = shotQueue = shotQueue.then(function () { return Sx.capture(sub, vid, { w: 800, h: 500 }); }).then(function (r) {
+            shotBusy[k] = shotQueue = shotQueue.then(function () { return Sx.capture(sub, vid, { w: 1200, h: 750 }); }).then(function (r) { if (r) r = Object.assign({}, r, { w: 800, h: 500 });   // drawn finer than it is laid out, so it is sharp on a good screen and in print
                 shotCache[k] = r || null; delete shotBusy[k];
                 try {
                     var h0 = host(), im = h0 && h0.querySelector('[data-ccshot-thumb="' + cssq(id + '|' + vid) + '"]');
@@ -284,7 +286,7 @@
                     if ((shotPicks(id) || []).indexOf(vid) >= 0) { clearTimeout(ui0.shotT); ui0.shotT = setTimeout(function () { renderKeep(); relight(); }, 60); }
                 } catch (_) {}
                 return r;
-            }, function (e) { delete shotBusy[k]; shotCache[k] = { err: (e && e.message) || String(e) }; return null; });
+            }, function (e) { delete shotBusy[k]; shotCache[k] = { err: (e && e.message) || String(e) }; shotTries[k] = (shotTries[k] || 0) + 1; if (shotTries[k] < 3) shotAgain(); return null; });
             return shotBusy[k];
         }
         // one ticked view as a figure: the picture once drawn, a placeholder on the page while it draws; a picture that cannot
@@ -292,7 +294,10 @@
         function shotOne(id, v, forExport, fallback) {
             var r = shotGet(id, v.id);
             if (r && r.png) return [{ k: 'shot', name: 'shot-' + v.id, title: v.caption || v.label, png: r.png, w: r.w || 800, h: r.h || 500, lead: v.lead || ('{N} shows it on the 3D model: ' + lcFirst(v.label) + '.'), shotOf: id + '|' + v.id, color: v.color || null, colors: v.colors || null }];
-            if (r && r.err) return fallback ? [fallback] : [];
+            // 24 Dec 2026 (Waqas: "these pictures are still there"): with a CAD model in the project a picture that did not come is
+            // drawn again (three tries), then said in words. The zone boxes are never drawn in its place.
+            if (r && r.err && (shotTries[shotKey(id, v.id)] || 0) < 3 && !forExport) { delete shotCache[shotKey(id, v.id)]; r = null; }
+            if (r && r.err) return [{ k: 'p', text: 'The picture "' + v.label + '" could not be drawn from the 3D model on this computer.' }];
             if (forExport) return [];
             shotEnsure(id, v.id); return [{ k: 'p', text: 'Drawing the picture "' + v.label + '" from the 3D model.', pend: 1 }];
         }
@@ -312,6 +317,12 @@
                 if (x.k !== 'shotslot') { out.push(Object.assign({ sec: s.id }, x)); return; }
                 if (views === null) { views = shotViews(s.id); picks = shotPicks(s.id) || []; }
                 var v = views.filter(function (w) { return w.id === x.view; })[0];
+                if (!v && hasCad()) {
+                    // the model is in the project, its geometry not found yet: the first look answers a moment later
+                    if (safe(function () { return S().ready(); }, false)) return;   // ready, and this view has nothing to show
+                    if (!forExport && shotLook < 40) { shotLook++; shotAgain(); out.push({ k: 'p', sec: s.id, text: 'Loading the 3D model for this picture.', pend: 1 }); return; }
+                    out.push({ k: 'p', sec: s.id, text: 'The CAD file of this project is not on this computer, so this picture is not drawn. Import it on the CAD Model page.' }); return;
+                }
                 if (!v) { if (x.fallback) out.push(Object.assign({ sec: s.id }, x.fallback)); return; }
                 slotted[v.id] = 1;
                 if (picks.indexOf(v.id) >= 0) shotOne(s.id, v, forExport, x.fallback || null).forEach(function (y) { out.push(Object.assign({ sec: s.id }, y)); });
@@ -428,6 +439,7 @@
             if (!views.length) return '';
             var h = '<div class="ccr-q ccr-shotq' + (picks ? '' : ' gap') + '" data-ccshots="' + E(id) + '"><div class="ccr-qt">Pictures for the report</div>'
                 + '<div class="ccr-qx">Tick the views of the 3D model you want in this part of the report. Each one is drawn from the live model: each danger source has its own color (named in the caption) and the parts it reaches are drawn solid in charcoal; a zone is navy with its equipment in blue. The aircraft is drawn faint, so what is inside it shows. Every view can also be had with the skin on, instead of the faint one or beside it. The faint picture of each danger source is ticked to start with. Ticked pictures go into the report, its print and its Word file as numbered figures.</div>';
+            try { if (root.SLDemoCad && root.SLDemoCad.notice) h += root.SLDemoCad.notice(); } catch (_) {}
             var way = shotWay[id] || 'faint', on2 = views.some(function (v) { return v.skin === 'on'; }), nOf = function (w) { return views.filter(function (v) { return (v.skin === 'on') === (w === 'on') && (picks || []).indexOf(v.id) >= 0; }).length; };
             if (on2) h += '<div class="ccr-way" role="group" aria-label="How the aircraft is drawn">' + [['faint', 'Faint'], ['on', 'Skin on']].map(function (o) { return '<button type="button" data-ccshot-way="' + o[0] + '" aria-pressed="' + (way === o[0]) + '" class="' + (way === o[0] ? 'on' : '') + '" onclick="SLCcaReport.act(' + J(key) + ',\'shotway\',' + J(id) + ',' + J(o[0]) + ')">' + o[1] + ' (' + nOf(o[0]) + ' ticked)</button>'; }).join('') + '</div>';
             h += '<div class="ccr-shots">';
@@ -739,7 +751,7 @@
                 + '.ccr-shot .ccr-mk.sq{border-radius:3px}.ccr-shot.on .ccr-mk{background:#1A6EF2;border-color:#1A6EF2}.ccr-shotfig img{max-width:100%;height:auto;display:block;background:#fff}'
                 + '.ccr{font-size:13.5px;color:var(--color-text-primary,#101216)}.ccr-lead{font-size:13px;margin:4px 0 12px}'
                 + '.ccr-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start}@media (max-width:1100px){.ccr-cols{grid-template-columns:minmax(0,1fr)}}.ccr-left,.ccr-right{min-width:0;max-width:100%}'
-                + '.ccr-right{position:sticky;top:8px}.ccr-left .slap-grid{grid-template-columns:1fr}.ccr-left .slap-rail{max-height:260px}.ccr-left .slap-card{margin-top:0}'
+                + '.ccr-right{position:sticky;top:8px}.ccr-left .slap-grid{grid-template-columns:minmax(0,1fr)}.ccr-left .slap-rail{max-height:260px}.ccr-left .slap-card{margin-top:0}'
                 // the document: its own colors in both themes, so the app's dark rules cannot reach in
                 + '.ccr .ccr-prev{--cp-bg:#ffffff;--cp-ink:#101216;--cp-line:#c7cbd1;--cp-hair:#e3e5e8;--cp-th:#EAF2F8;--cp-link:#0A4FB8;--cp-tbd:#9A3412;--cp-rule:#101216;--cp-flash:#FFF1A8}'
                 + 'body.theme-dark .ccr .ccr-prev{--cp-bg:#15181E;--cp-ink:#E8EAED;--cp-line:#3A404A;--cp-hair:#2E333C;--cp-th:#1F2A3A;--cp-link:#8DBBFF;--cp-tbd:#F2925F;--cp-rule:#9AA1AD;--cp-flash:#5A4A12}'

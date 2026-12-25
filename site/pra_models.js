@@ -243,15 +243,24 @@
     }
     // Does the path released at angle th (deg) cross the hull? Returns the distance along the path
     // to the nearest point of the part (mm) or -1.
-    function _pathHit(hull, th, rCg, hw, rot) {
-        var t = th * D2R, S = [rCg * Math.cos(t), rCg * Math.sin(t)];
-        var d = [-Math.sin(t) * rot, Math.cos(t) * rot], n = [-d[1], d[0]];
-        var poly = hull.map(function (q) { return [q[0] - S[0], q[1] - S[1]]; });
-        poly = _clip(poly, [-d[0], -d[1]], 0);            // forward of the release point
-        if (poly.length) poly = _clip(poly, n, hw);
-        if (poly.length) poly = _clip(poly, [-n[0], -n[1]], hw);
-        if (!poly.length) return -1;
-        return Math.max(0, Math.min.apply(null, poly.map(function (q) { return q[0] * d[0] + q[1] * d[1]; })));
+    function _pathHit(hull, th, rCg, hw, rot) { return _pathAt(th, rCg, hw, rot)(hull); }
+    // the same test for many parts at one release angle: the path is worked out once
+    function _pathAt(th, rCg, hw, rot) {
+        var t = th * D2R, S0 = rCg * Math.cos(t), S1 = rCg * Math.sin(t);
+        var d0 = -Math.sin(t) * rot, d1 = Math.cos(t) * rot, n0 = -d1, n1 = d0, back = [-d0, -d1], n = [n0, n1], m = [-n0, -n1];
+        return function (hull) {
+            // an outline wholly behind the release line or wholly to one side of the strip clips to nothing: said without clipping
+            var ahead = false, inL = false, inR = false, i, x, y;
+            for (i = 0; i < hull.length; i++) { x = hull[i][0] - S0; y = hull[i][1] - S1; if (back[0] * x + back[1] * y - 0 <= 0) ahead = true; if (n0 * x + n1 * y - hw <= 0) inL = true; if (m[0] * x + m[1] * y - hw <= 0) inR = true; if (ahead && inL && inR) break; }
+            if (!ahead || !inL || !inR) return -1;
+            var poly = []; for (i = 0; i < hull.length; i++) poly.push([hull[i][0] - S0, hull[i][1] - S1]);
+            poly = _clip(poly, back, 0);            // forward of the release point
+            if (poly.length) poly = _clip(poly, n, hw);
+            if (poly.length) poly = _clip(poly, m, hw);
+            if (!poly.length) return -1;
+            var best = Infinity; for (i = 0; i < poly.length; i++) best = Math.min(best, poly[i][0] * d0 + poly[i][1] * d1);
+            return Math.max(0, best);
+        };
     }
 
     // ---- exact translational risk angles (Appendix 1 5.5 to 6.4) -----------------------------
@@ -284,10 +293,10 @@
         ev = ev.map(function (x) { return Math.round(x * 1e9) / 1e9; }).sort(function (a, b) { return a - b; });
         var u = []; ev.forEach(function (x) { if (!u.length || x - u[u.length - 1] > 1e-9) u.push(x); });
         var out = [];
-        for (var i = 0; i + 1 < u.length; i++) { var a = u[i], b = u[i + 1], mid = (a + b) / 2, hits = [];
+        for (var i = 0; i + 1 < u.length; i++) { var a = u[i], b = u[i + 1], mid = (a + b) / 2, hits = [], at = _pathAt(mid, rCg, hw, rot);
             parts.forEach(function (p) {
-                if (ivOf[p.pid]) { if (!ivOf[p.pid].some(function (iv) { return mid >= iv[0] && mid <= iv[1]; })) return; var t1 = _pathHit(p.hull, mid, rCg, hw, rot); hits.push({ pid: p.pid, t: t1 >= 0 ? t1 : 0 }); return; }
-                var t = _pathHit(p.hull, mid, rCg, hw, rot); if (t >= 0) hits.push({ pid: p.pid, t: t }); });
+                if (ivOf[p.pid]) { if (!ivOf[p.pid].some(function (iv) { return mid >= iv[0] && mid <= iv[1]; })) return; var t1 = at(p.hull); hits.push({ pid: p.pid, t: t1 >= 0 ? t1 : 0 }); return; }
+                var t = at(p.hull); if (t >= 0) hits.push({ pid: p.pid, t: t }); });
             hits.sort(function (x, y) { return x.t - y.t || _cmp(x.pid, y.pid); });
             out.push({ from: a, to: b, width: b - a, hits: hits }); }
         return out;
@@ -321,8 +330,11 @@
                 var ext = FAW.value > 0 ? Math.atan2(FAW.value / 2, Math.max(g.rmin || 0, 1e-9)) / D2R : 0;
                 return { pid: String(p.pid), name: p.name || String(p.pid), hull: g.hull, tris: g.tris || null, elevDeg: g.elevDeg, elMin: g.elMin - ext, elMax: g.elMax + ext, axialExtDeg: ext }; });
         var outline = parts.some(function (p) { return p.tris; }) ? (parts.every(function (p) { return p.tris; }) ? 'the parts\' own triangles' : 'the parts\' own triangles where loaded, box corners otherwise') : 'the part box corners (no triangles loaded)';
-        var cache = {};
-        var impactOf = function (eq) { var k = eq.join('|'); if (!cache[k]) cache[k] = eq.length ? C.impactOfEquipment(eq) : { conditions: [], worst: null, functions: [], systems: [], equipment: [] }; return cache[k]; };
+        // 25 Dec 2026: what a hit takes away. With the groups of the MAC page in the project (hazard_effect.js) every part hit is read
+        // as the job it does, and the FHA line and aircraft failure condition follow. Without them the fault trees are asked by
+        // system, as before. Either way a hit nobody can judge is `unknown`: it never counts as safe (the pass is then given only
+        // when it holds with every unknown taken as catastrophic). Before this date an unlinked model read as 0 percent, met.
+        var EFF = _effects(C, conf, C.partsOf(m)), impactOf = EFF.of;
         var models = (opts.models || FRAGMENT_ORDER).filter(function (k) { var fm = FRAGMENT_MODELS[k]; return fm && !(fm.fanOnly && r.kind !== 'fan' && !opts.models); });   // asked for by name (Step 2), the fan blade runs on any rotor
         var results = models.map(function (k) {
             var fm = FRAGMENT_MODELS[k], g = fm.geom(r.discRadius, r.bladeLength);
@@ -330,17 +342,18 @@
             var inBand = parts.filter(function (p) { return p.elMax >= -spread.value - 1e-9 && p.elMin <= spread.value + 1e-9; });
             var angles = [];
             for (var i = 0; i * step < 360; i++) {
-                var th = _r6(i * step), hits = [];
-                inBand.forEach(function (p) { var t = _pathHit(p.hull, th, g.rCg.value, g.halfWidth.value, r.rotation); if (t >= 0) hits.push({ pid: p.pid, t: _r6(t) }); });
+                var th = _r6(i * step), hits = [], at = _pathAt(th, g.rCg.value, g.halfWidth.value, r.rotation);
+                inBand.forEach(function (p) { var t = at(p.hull); if (t >= 0) hits.push({ pid: p.pid, t: _r6(t) }); });
                 hits.sort(function (a, b) { return a.t - b.t || _cmp(a.pid, b.pid); });
                 var stop = -1; for (var j = 0; j < hits.length; j++) if (shields[hits[j].pid]) { stop = j; break; }
                 var stoppedBy = stop >= 0 ? hits[stop].pid : null;
                 if (stop >= 0) hits = hits.slice(0, stop + 1);
                 var eq = []; hits.forEach(function (h) { var s = conf[h.pid]; if (s && eq.indexOf(s) < 0) eq.push(s); }); eq.sort(_cmp);
-                var im = impactOf(eq);
+                var im = impactOf(hits.filter(function (h) { return EFF.tokens(h.pid).length; }).map(function (h) { return h.pid; }));
                 angles.push({ angle: th, pids: hits.map(function (h) { return h.pid; }), stoppedBy: stoppedBy, equipment: eq,
                               conditions: im.conditions.map(function (c) { return c.fcId || c.id; }), worst: im.worst || null });
             }
+            var byPid = {}; inBand.forEach(function (p) { byPid[p.pid] = p; });
             // exact: elementary angle intervals, the hit set constant in each (the sampled angles above are for display only)
             var EX = exactIntervals(inBand, g.rCg.value, g.halfWidth.value, r.rotation).map(function (iv) {
                 var hits = iv.hits, stop = -1; for (var j = 0; j < hits.length; j++) if (shields[hits[j].pid]) { stop = j; break; }
@@ -348,18 +361,20 @@
                 var eq = []; hits.forEach(function (h) { var s2 = conf[h.pid]; if (s2 && eq.indexOf(s2) < 0) eq.push(s2); }); eq.sort(_cmp);
                 // Appendix 1 6.6 spread factor: the share of the spread (-s..+s) over which the hits make the catastrophe;
                 // a part is hit at elevation psi when psi is inside its elevation range (one fragment: one psi for all parts)
-                var sv = spread.value, cuts = [-sv, sv], byPid = {}; inBand.forEach(function (p) { byPid[p.pid] = p; });
-                hits.forEach(function (h) { var p = byPid[h.pid]; [p.elMin, p.elMax].forEach(function (x) { if (x > -sv && x < sv) cuts.push(x); }); });
-                cuts.sort(function (a2, b2) { return a2 - b2; }); var catPsi = 0, cells = [];
+                var sv = spread.value, cuts = [-sv, sv];
+                // only the parts whose loss does something (or that stop the piece) cut the spread into cells: the others change no result
+                var hitsE = hits.filter(function (h) { return shields[h.pid] || EFF.tokens(h.pid).length; });
+                var hitsP = hitsE.map(function (h) { return byPid[h.pid]; });
+                hitsE.forEach(function (h) { var p = byPid[h.pid]; [p.elMin, p.elMax].forEach(function (x) { if (x > -sv && x < sv) cuts.push(x); }); });
+                cuts.sort(function (a2, b2) { return a2 - b2; }); var catPsi = 0, cells = [], unkPsi = 0;
                 for (var c2 = 0; c2 + 1 < cuts.length; c2++) { var lo = cuts[c2], hi = cuts[c2 + 1]; if (hi - lo < 1e-12) continue; var mid = (lo + hi) / 2;
-                    var hp = hits.filter(function (h) { var p = byPid[h.pid]; return mid >= p.elMin && mid <= p.elMax; });
+                    var hp = []; for (var h3 = 0; h3 < hitsE.length; h3++) if (mid >= hitsP[h3].elMin && mid <= hitsP[h3].elMax) hp.push(hitsE[h3]);
                     var st2 = -1; for (var j2 = 0; j2 < hp.length; j2++) if (shields[hp[j2].pid]) { st2 = j2; break; } if (st2 >= 0) hp = hp.slice(0, st2 + 1);
-                    var eq2 = []; hp.forEach(function (h) { var s3 = conf[h.pid]; if (s3 && eq2.indexOf(s3) < 0) eq2.push(s3); }); eq2.sort(_cmp);
-                    cells.push({ w: (hi - lo) / (2 * sv), eq: eq2 });
+                    var pids2 = hp.map(function (h) { return h.pid; }); cells.push({ w: (hi - lo) / (2 * sv), key: EFF.key(pids2) });
                     // Appendix 1 6.8: a case catastrophic only in some flight phases is factored by the share of failures
                     // in those phases; per failure condition (engineer input with reason), default 1.0 (every phase)
-                    var im2 = impactOf(eq2); if ((im2.worst || null) === 'Catastrophic') { var ph = 0; im2.conditions.forEach(function (c) { if (c.severity === 'Catastrophic') ph = Math.max(ph, phaseFactorOf(c.fcId || c.id)); }); catPsi += (hi - lo) * ph; } }
-                return { from: iv.from, to: iv.to, width: iv.width, pids: hits.map(function (h) { return h.pid; }), equipment: eq, worst: impactOf(eq).worst || null, spreadFactor: sv > 0 ? catPsi / (2 * sv) : 0, cells: cells }; });
+                    var im2 = impactOf(pids2); if ((im2.worst || null) !== 'Catastrophic' && im2.unknown.length) unkPsi += (hi - lo); if ((im2.worst || null) === 'Catastrophic') { var ph = 0; im2.conditions.forEach(function (c) { if (c.severity === 'Catastrophic') ph = Math.max(ph, phaseFactorOf(c.fcId || c.id)); }); catPsi += (hi - lo) * ph; } }
+                return { from: iv.from, to: iv.to, width: iv.width, pids: hits.map(function (h) { return h.pid; }), equipment: eq, worst: impactOf(hits.map(function (h) { return h.pid; })).worst || null, spreadFactor: sv > 0 ? catPsi / (2 * sv) : 0, unknownFactor: sv > 0 ? unkPsi / (2 * sv) : 0, cells: cells }; });
             var ranges = _exactRanges(EX);
             var catDeg = _r6(EX.filter(function (a) { return a.worst === 'Catastrophic'; }).reduce(function (s2, a) { return s2 + a.width; }, 0));
             var crit = fm.criterion.value == null ? null : (p23nc ? fm.criterion.value * 2 : fm.criterion.value);
@@ -369,6 +384,11 @@
             var risk = (r.riskFactor && typeof r.riskFactor.value === 'number') ? P(r.riskFactor.value, 'engineer', 'ac20128a-app1-6-9', 'engineer input (Appendix 1 6.9): ' + r.riskFactor.reason + ' (' + r.riskFactor.by + ')') : P(1, 'ac', 'ac20128a-app1-6-9', 'default 1.0 (no lower risk factor substantiated)');
             var weightedDeg = EX.reduce(function (s2, a) { return s2 + a.width * a.spreadFactor; }, 0);
             var ratio = _r6(weightedDeg / 360 * phase.value * risk.value);
+            // the same share with every hit nobody can judge taken as catastrophic: the most it can be
+            var unkDeg = EX.reduce(function (s2, a) { return s2 + a.width * a.unknownFactor; }, 0), ratioMax = _r6(Math.min(1, (weightedDeg * phase.value * risk.value + unkDeg) / 360));
+            var unkL = {}; if (unkDeg > 0) EX.forEach(function (a) { impactOf(a.pids).unknown.forEach(function (u) { unkL[u] = 1; }); }); unkL = Object.keys(unkL).sort(_cmp);
+            var byCond = {}; EX.forEach(function (a) { a.cells.forEach(function (c2) { var i3 = EFF.ofKey(c2.key); i3.conditions.forEach(function (c) { var k3 = (c.level || c.domain || '') + ':' + (c.sysId || c.systemId || '') + ':' + (c.fcId || c.id), q = byCond[k3] = byCond[k3] || { fcId: c.fcId || c.id, desc: c.desc, severity: c.severity, level: c.level || (c.domain === 'AC' ? 'aircraft' : 'system'), how: c.how || [], groups: c.groups || [], deg: 0 }; q.deg += a.width * c2.w; }); }); });
+            var condL = Object.keys(byCond).map(function (k3) { var q = byCond[k3]; q.share = _r6(q.deg / 360); q.deg = _r6(q.deg); return q; }).filter(function (q) { return q.deg > 0; }).sort(function (a, b) { return SEV_ORDER.indexOf(a.severity) - SEV_ORDER.indexOf(b.severity) || b.deg - a.deg || _cmp(a.fcId, b.fcId); });
             // energy: only where a shield or structure is credited (the AC treats the fragment as
             // having infinite energy otherwise)
             var energy = null;
@@ -378,15 +398,38 @@
                 energy = { massKg: mass, speedMs: speed, joules: (mass.value != null && speed.value != null) ? P(_r6(0.5 * mass.value * speed.value * speed.value), 'derived', 'ac20128a-9a', '1/2 m v^2: translational energy per AC 20-128A 9a; rotational energy (about 0.65x for a uniform 120 deg sector) not included') : P(null, 'missing', null, 'mass or speed missing') };
             }
             return { model: k, label: fm.label, spreadDeg: spread, fragmentAxialWidthMm: FAW, rCgMm: g.rCg, halfWidthMm: g.halfWidth, maxDimensionMm: g.maxDimension, massFraction: fm.massFraction,
-                     angles: angles, ranges: ranges, catastrophicDeg: catDeg, intervals: EX, spreadWeightedDeg: _r6(weightedDeg), phaseFactor: phase, riskFactor: risk, hazardRatio: ratio,
+                     angles: angles, ranges: ranges, catastrophicDeg: catDeg, intervals: EX, spreadWeightedDeg: _r6(weightedDeg), phaseFactor: phase, riskFactor: risk, hazardRatio: ratio, hazardRatioMax: ratioMax, unknown: unkL, unknownDeg: _r6(unkDeg), byCondition: condL,
                      criterion: crit == null ? null : { value: crit, ref: p23nc ? 'ac20128a-10c4' : fm.criterion.ref, text: '1 in ' + Math.round(1 / crit) },
-                     meets: crit == null || !fawOk ? null : ratio <= crit + 1e-12, refusedNote: fawOk ? null : 'Not assessed: the fragment axial width is not entered and confirmed in Step 1 (D2).',
+                     meets: crit == null || !fawOk ? null : _verdict(ratio, ratioMax, crit), refusedNote: !fawOk ? 'Not assessed: the fragment axial width is not entered and confirmed in Step 1 (D2).' : (crit != null && _verdict(ratio, ratioMax, crit) === null ? _unkNote(unkL, ratio, ratioMax) : null),
                      assessmentNote: crit == null ? 'No numerical risk assessment is requested for this fragment (AC 20-128A para 10c(5)); the exposed angles are listed for the design precautions.' : null,
                      energy: energy, energyNote: r.shields.length ? null : 'No shield credited: the fragment is treated as having infinite energy (AC 20-128A appendix (a)).' };
         });
         return { ok: true, rotorId: r.id, label: r.label, cadId: cadId, step: step, basis: basis || null, criterionDoubled: p23nc,
                  method: 'Path from the fragment c.g. at release, tangential to the centroid locus in the direction of rotation (Appendix 1 4.1(a)); part outlines from ' + outline + ' projected on the plane of rotation (with triangles: the union of each triangle\'s exact angle intervals, exact for the real shape; the hit order inside an interval from the outline hull); spread from the plane at the shaft centerline (para 6f); release uniformly distributed (Appendix 1 6.5). Translational risk angles are exact: the angle intervals where the swept path meets each outline, from closed-form events (Appendix 1 5.5); the ' + step + ' degree list is for display only.',
-                 models: results, nonMonotone: Object.keys(cache).some(function (k) { return cache[k].nonMonotone; }) ? 'non-monotone tree: worst case over subsets used' : null };
+                 models: results, nonMonotone: EFF.anyNonMonotone() ? 'non-monotone tree: worst case over subsets used' : null };
+    }
+    // a fail stands whatever is unknown; a pass needs the limit met with every unknown taken as catastrophic; otherwise no verdict
+    function _verdict(lo, hi, crit) { return lo > crit + 1e-12 ? false : hi <= crit + 1e-12 ? true : null; }
+    function _unkNote(L, lo, hi) { return 'the effect of losing ' + (L.length === 1 ? 'one part' : L.length + ' parts') + ' in the path is not known (' + L.join(', ') + '). The chance of catastrophe is between ' + _r6(lo * 100) + '% and ' + _r6(hi * 100) + '%. Say what each one does on the PRA page, or link it to a fault tree.'; }
+    // _effects(C, conf, parts): the effect of a set of hit parts, one way for the sweep, the three pieces and the average
+    function _effects(C, conf, parts) {
+        var H = root.SLHazardEffect, use = !!(H && H.on()), by = {}, cache = {}, tk = {}; _arr(parts).forEach(function (p) { if (p) by[String(p.pid)] = p; });
+        var EMPTY = { conditions: [], worst: null, unknown: [] };
+        var ZA = root.SLZsaAuto, EIx = null;
+        var ref = function (pid) { var p = by[pid]; if (!p) return null; var k = null; try { k = ZA && ZA.classify ? ZA.classify(p, conf[pid]) : null; } catch (_) {} if (k && k.kind === 'structure') return null; return { pid: pid, name: p.name, designator: p.designator || '', sysId: conf[pid] || null, run: k && k.kind === 'route' ? k.run : null }; };
+        var toks = function (pid) { if (tk[pid]) return tk[pid]; if (use) { var x = ref(pid); return (tk[pid] = x ? H.tokensOf(x) : []); }
+            var s = conf[pid]; if (!s) return (tk[pid] = []);
+            if (!EIx) { EIx = {}; var L = C.eventIndex().byLid; Object.keys(L).forEach(function (l) { Object.keys(L[l].sysIds).forEach(function (q) { EIx[q] = 1; }); }); }
+            return (tk[pid] = EIx[s] ? [s] : ['?' + s]); };
+        var ofKey = function (k) { if (cache[k]) return cache[k]; if (!k) return (cache[k] = EMPTY); var L = k.split('\n'), r;
+            if (use) r = H.effectOfTokens(L); else { var kn = L.filter(function (t) { return t[0] !== '?'; }), im = kn.length ? C.impactOfEquipment(kn) : { conditions: [], worst: null }; r = Object.assign({}, im, { unknown: L.filter(function (t) { return t[0] === '?'; }).map(function (t) { return t.slice(1); }) }); }
+            return (cache[k] = r); };
+        // the same key for the same set of tokens, kept by the set (one bit a token): a sweep asks for it a million times
+        var bit = {}, nb = 0, mk = {}, keyOfMask = new Map();
+        var mask = function (pid) { pid = String(pid); if (mk[pid] !== undefined) return mk[pid]; var m = BigInt(0); toks(pid).forEach(function (t) { if (bit[t] === undefined) bit[t] = nb++; m |= BigInt(1) << BigInt(bit[t]); }); return (mk[pid] = m); };
+        var key = function (pids) { var m = BigInt(0), i; for (i = 0; i < pids.length; i++) m |= mask(pids[i]); var k = keyOfMask.get(m); if (k !== undefined) return k;
+            var o = {}; pids.forEach(function (p) { toks(String(p)).forEach(function (t) { o[t] = 1; }); }); k = Object.keys(o).sort().join('\n'); keyOfMask.set(m, k); return k; };
+        return { use: use, key: key, ofKey: ofKey, of: function (pids) { return ofKey(key(pids)); }, tokens: toks, anyNonMonotone: function () { return Object.keys(cache).some(function (k) { return cache[k].nonMonotone; }); } };
     }
     // setRiskFactor(rotorId, value, reason, by): Appendix 1 6.9 risk factor (probability of catastrophe given the hit), 0..1, with a reason
     function setRiskFactor(rotorId, value, reason, by, opts) {
@@ -426,26 +469,30 @@
     // P = sum over every triple of equipment sets of p(S1) p(S2) p(S3), counted when the union of
     // the three sets makes a Catastrophic failure condition. Criterion 1 in 10.
     function multipleFragments(rotorId, opts) {
-        opts = opts || {}; var sw = sweep(rotorId, { models: ['oneThirdDisc'], cadId: opts.cadId, step: 10 }); if (!sw.ok) return sw;
+        opts = opts || {}; var sw = opts.sweep || sweep(rotorId, { models: ['oneThirdDisc'], cadId: opts.cadId, step: 10, only: opts.only }); if (!sw.ok) return sw;
         if (sw.models[0].fragmentAxialWidthMm.source !== 'engineer') return { ok: false, err: 'Confirm the fragment axial width in Step 1 first: the multiple-fragment risk depends on it.' };
-        var C = _C(), mo = sw.models[0], dist = {}, keys = [];
-        mo.intervals.forEach(function (iv) { iv.cells.forEach(function (c) { var k = c.eq.join('|'), p = iv.width / 360 * c.w; if (!(k in dist)) { dist[k] = 0; keys.push(k); } dist[k] += p; }); });
-        var tot = keys.reduce(function (s2, k) { return s2 + dist[k]; }, 0); if (tot < 1) { if (!('' in dist)) { dist[''] = 0; keys.push(''); } dist[''] += 1 - tot; }   // the rest of the sphere of directions: nothing hit
+        var C = _C(), mo = sw.models.filter(function (x) { return x.model === 'oneThirdDisc'; })[0], conf0 = C.confirmed(sw.cadId), PT = C.partsOf(C.model(sw.cadId)), EFF = _effects(C, conf0, PT), dist = {}, tot = 0;
+        mo.intervals.forEach(function (iv) { iv.cells.forEach(function (c) { var p = iv.width / 360 * c.w; dist[c.key] = (dist[c.key] || 0) + p; tot += p; }); });
+        if (tot < 1) dist[''] = (dist[''] || 0) + 1 - tot;   // the rest of the sphere of directions: nothing hit
         // applicability (10c(3)(iii)): only systems whose channels all have some part within the diameter of the
         // largest bladed rotor, measured from the engine centerline (here: this rotor's axis line)
-        var r0 = rotor(rotorId), F0 = _frame(r0), conf0 = C.confirmed(sw.cadId), dia = 0; rotors().forEach(function (x) { if (x.id === r0.id || (r0.engine && x.engine === r0.engine)) dia = Math.max(dia, 2 * (x.discRadius + (x.bladeLength || 0))); });   // the largest bladed rotor of the same engine
-        var eqDist = {}; C.partsOf(C.model(sw.cadId)).forEach(function (p) { var e = conf0[String(p.pid)]; if (!e || !p.bbox) return; var g = _partTrisGeom(String(p.pid), F0, r0.center) || _partGeom(p, F0, r0.center), d = _distToHull(g.hull); eqDist[e] = Math.min(eqDist[e] == null ? Infinity : eqDist[e], d); });
-        var within = function (e) { return eqDist[e] != null && eqDist[e] <= dia + 1e-9; }, excluded = {};
-        var cat = {}, P = 0, sets = keys.map(function (k) { return k ? k.split('|') : []; });
-        for (var i = 0; i < keys.length; i++) for (var j = 0; j < keys.length; j++) for (var k2 = 0; k2 < keys.length; k2++) {
-            var u = {}; sets[i].concat(sets[j], sets[k2]).forEach(function (e) { u[e] = 1; }); var eq = Object.keys(u).sort(_cmp), key = eq.join('|');
-            // R16: a combination counts when its channels within one rotor diameter are catastrophic on their own (some minimal cut
-            // set lies entirely within the distance; the fault tree is monotone); items farther out never cancel it
-            if (!(key in cat)) { var inW = eq.filter(within); cat[key] = inW.length ? ((C.impactOfEquipment(inW).worst || null) === 'Catastrophic') : false;
-                if (!cat[key] && eq.length && (C.impactOfEquipment(eq).worst || null) === 'Catastrophic') eq.filter(function (e) { return !within(e); }).forEach(function (e) { excluded[e] = 1; }); }
-            if (cat[key]) P += dist[keys[i]] * dist[keys[j]] * dist[keys[k2]]; }
+        var r0 = rotor(rotorId), F0 = _frame(r0), dia = 0; rotors().forEach(function (x) { if (x.id === r0.id || (r0.engine && x.engine === r0.engine)) dia = Math.max(dia, 2 * (x.discRadius + (x.bladeLength || 0))); });   // the largest bladed rotor of the same engine
+        var tokD = {}, seenT = {}; Object.keys(dist).forEach(function (k) { if (k) k.split('\n').forEach(function (x) { seenT[x] = 1; }); });
+        PT.forEach(function (p) { if (!p || !p.bbox) return; var T = EFF.tokens(String(p.pid)); if (!T.some(function (x) { return seenT[x]; })) return; var g = _partTrisGeom(String(p.pid), F0, r0.center) || _partGeom(p, F0, r0.center), d = _distToHull(g.hull); T.forEach(function (x) { tokD[x] = Math.min(tokD[x] == null ? Infinity : tokD[x], d); }); });
+        var within = function (x) { return tokD[x] != null && tokD[x] <= dia + 1e-9; }, excluded = {}, near = {};
+        // R16: a combination counts when its channels within one rotor diameter are catastrophic on their own; items farther out
+        // never cancel it. So each fragment is read by what it takes within the distance, and what lies beyond is listed.
+        Object.keys(dist).forEach(function (k) { var L = k ? k.split('\n') : [], nk = L.filter(within).join('\n'); near[nk] = (near[nk] || 0) + dist[k]; });
+        var join = function (a, b) { if (!a || a === b) return b; if (!b) return a; var o = {}; a.split('\n').concat(b.split('\n')).forEach(function (x) { o[x] = 1; }); return Object.keys(o).sort().join('\n'); };
+        var conv = function (A, B) { var o = {}; Object.keys(A).forEach(function (a) { Object.keys(B).forEach(function (b) { var k = join(a, b); o[k] = (o[k] || 0) + A[a] * B[b]; }); }); return o; };
+        var d3 = conv(conv(near, near), near), P = 0, Pmax = 0, unk = {};   // three independent pieces: the union of what they take, exactly
+        Object.keys(d3).forEach(function (k) { var im = EFF.ofKey(k); if ((im.worst || null) === 'Catastrophic') { P += d3[k]; Pmax += d3[k]; } else if (im.unknown.length) { Pmax += d3[k]; im.unknown.forEach(function (u) { unk[u] = 1; }); } });
+        // which jobs lie farther out and would make it catastrophic: said, not counted
+        Object.keys(dist).forEach(function (k) { if (!k) return; var L = k.split('\n'); if (L.every(within)) return; if ((EFF.ofKey(k).worst || null) === 'Catastrophic' && (EFF.ofKey(L.filter(within).join('\n')).worst || null) !== 'Catastrophic') L.forEach(function (x) { if (!within(x)) excluded[x] = 1; }); });
+        Object.keys(seenT).forEach(function (x) { if (!within(x) && !EFF.use) { var all = Object.keys(seenT).join('\n'); if ((EFF.ofKey(all.split('\n').sort().join('\n')).worst || null) === 'Catastrophic') excluded[x] = excluded[x] || (EFF.ofKey(Object.keys(seenT).filter(within).sort().join('\n')).worst === 'Catastrophic' ? 0 : 1); } }); Object.keys(excluded).forEach(function (x) { if (!excluded[x]) delete excluded[x]; });
+        var unkL = Object.keys(unk).sort(_cmp);
         var basis = _s(opts.basis || _projBasis()).toLowerCase(), p23nc = _p23nc(basis), crit = p23nc ? 0.2 : 0.1;
-        return { ok: true, probability: _r6(P), largestRotorDiameterMm: _r6(dia), notApplicable: Object.keys(excluded).sort(_cmp).map(function (e) { return { equipment: e, distanceMm: _r6(eqDist[e]) }; }), criterion: { value: crit, ref: p23nc ? 'ac20128a-10c4' : 'ac20128a-10c3iii', text: '1 in ' + Math.round(1 / crit) }, meets: P <= crit + 1e-12,
+        return { ok: true, probability: _r6(P), largestRotorDiameterMm: _r6(dia), notApplicable: Object.keys(excluded).sort(_cmp).map(function (e) { return { equipment: e, distanceMm: _r6(tokD[e]) }; }), criterion: { value: crit, ref: p23nc ? 'ac20128a-10c4' : 'ac20128a-10c3iii', text: '1 in ' + Math.round(1 / crit) }, meets: _verdict(P, Pmax, crit), probabilityMax: _r6(Pmax), unknown: unkL, refusedNote: _verdict(P, Pmax, crit) === null ? _unkNote(unkL, P, Pmax) : null,
                  method: 'Applies only to systems whose channels all have a part within the largest bladed rotor diameter of the engine centerline (combinations with a channel farther out are not counted and are listed). Exact enumeration over equipment sets: each of three independent fragments lands in an (angle x elevation) cell of the exact intervals; P = sum of p(S1) p(S2) p(S3) over triples whose union is Catastrophic (para 10c(3)(iii)).', refs: [ref('ac20128a-10c3iii')] };
     }
     // ---- para 10e and Appendix 1 6.11: averages and criteria (Table 1)
@@ -457,21 +504,23 @@
         var basis = _s(opts.basis || _projBasis()).toLowerCase(), p23nc = _p23nc(basis);
         var out = models.map(function (k) {
             var fm = FRAGMENT_MODELS[k], crit = (p23nc ? 2 : 1) * fm.criterion.value, eng = {}, stages = [];
-            var nst = {}, harmless = {}, problems = [];
-            rs.forEach(function (r) { var sw = sweep(r.id, { models: [k], cadId: opts.cadId, step: 10 }); if (!sw.ok) return;
-                if (sw.models[0].fragmentAxialWidthMm.source !== 'engineer') { problems.push('rotor ' + (r.label || r.id) + ': fragment axial width not entered and confirmed in Step 1'); return; } var e = (opts.engineOf && opts.engineOf[r.id]) || r.engine, h = sw.models[0].hazardRatio;
+            var nst = {}, harmless = {}, problems = [], engX = {}, unkA = {};
+            rs.forEach(function (r) { var sw = opts.sweeps && opts.sweeps[r.id], M0 = sw && sw.ok ? sw.models.filter(function (x) { return x.model === k; })[0] : null;   // 25 Dec 2026: a sweep the caller already has is not run again
+                if (!M0) { sw = sweep(r.id, { models: [k], cadId: opts.cadId, step: 10 }); if (!sw.ok) return; M0 = sw.models[0]; }
+                if (M0.fragmentAxialWidthMm.source !== 'engineer') { problems.push('rotor ' + (r.label || r.id) + ': fragment axial width not entered and confirmed in Step 1'); return; } var e = (opts.engineOf && opts.engineOf[r.id]) || r.engine, h = M0.hazardRatio, hx = M0.hazardRatioMax; M0.unknown.forEach(function (u) { unkA[u] = 1; });
                 if (!e) { problems.push('rotor ' + r.label + ' has no engine entered (Step 1)'); return; }
                 if (r.engineStages) nst[e] = Math.max(nst[e] || 0, r.engineStages); if (r.unmodeledStagesHarmless) harmless[e] = r.unmodeledStagesHarmless;
-                (eng[e] = eng[e] || []).push(h); stages.push({ rotorId: r.id, engine: e, ratio: h, meetsSingle: h <= 2 * crit + 1e-12 }); });
+                (eng[e] = eng[e] || []).push(h); (engX[e] = engX[e] || []).push(hx); stages.push({ rotorId: r.id, engine: e, ratio: h, ratioMax: hx, meetsSingle: _verdict(h, hx, 2 * crit) }); });
             // Appendix 1 6.11(d): average over ALL stages of the engine; stages not modeled count as zero only when the
             // engineer confirmed they cannot reach anything; otherwise the average is refused (no silent guess)
             var E = Object.keys(eng).sort(_cmp).map(function (e) { var L = eng[e], n = nst[e] || null, sum = L.reduce(function (a, b) { return a + b; }, 0);
                 if (!n) { problems.push('engine ' + e + ': total number of stages not entered'); return { engine: e, stages: L.length, average: null }; }
                 if (n > L.length && !harmless[e]) { problems.push('engine ' + e + ': ' + (n - L.length) + ' stage(s) not modeled and not confirmed unable to reach anything'); return { engine: e, stages: n, modeled: L.length, average: null }; }
-                return { engine: e, stages: n, modeled: L.length, average: _r6(sum / Math.max(n, L.length)), unmodeled: n > L.length ? harmless[e] : null }; });
+                return { engine: e, stages: n, modeled: L.length, average: _r6(sum / Math.max(n, L.length)), averageMax: _r6(engX[e].reduce(function (a, b) { return a + b; }, 0) / Math.max(n, L.length)), unmodeled: n > L.length ? harmless[e] : null }; });
             var avg = E.length && E.every(function (x) { return x.average != null; }) && !problems.length ? _r6(E.reduce(function (a, x) { return a + x.average; }, 0) / E.length) : null;
-            return { model: k, label: fm.label, engines: E, stages: stages, airplaneAverage: avg, problems: problems, criterion: { value: crit, text: '1 in ' + Math.round(1 / crit), ref: p23nc ? 'ac20128a-10c4' : 'ac20128a-app1-table1' },
-                     meetsAverage: avg == null ? null : avg <= crit + 1e-12, meetsEverySingle: stages.every(function (x) { return x.meetsSingle; }) };
+            var avgX = avg == null ? null : _r6(E.reduce(function (a, x) { return a + x.averageMax; }, 0) / E.length);
+            return { model: k, label: fm.label, engines: E, stages: stages, airplaneAverage: avg, airplaneAverageMax: avgX, unknown: Object.keys(unkA).sort(_cmp), problems: problems, criterion: { value: crit, text: '1 in ' + Math.round(1 / crit), ref: p23nc ? 'ac20128a-10c4' : 'ac20128a-app1-table1' },
+                     meetsAverage: avg == null ? null : _verdict(avg, avgX, crit), meetsEverySingle: stages.some(function (x) { return x.meetsSingle === false; }) ? false : stages.every(function (x) { return x.meetsSingle === true; }) ? true : null };
         });
         return { ok: true, alternate: !!opts.alternate, models: out, method: 'Appendix 1 6.11 (d) and (e): stages averaged per engine, engines averaged per airplane; Table 1 criteria; any single stage at most twice the average criterion' + (opts.alternate ? '; the alternate model (para 9c) replaces 9a and 9b' : '') + '.', refs: [ref('ac20128a-app1-6-11'), ref('ac20128a-app1-table1')] };
     }

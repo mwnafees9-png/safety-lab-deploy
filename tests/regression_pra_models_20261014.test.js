@@ -135,7 +135,7 @@ check('E: the whole result computed twice is identical', JSON.stringify(scenario
 const mut = (name, from, to, test) => { if (SRC.indexOf(from) < 0) { check('E: mutation anchor present: ' + name, false); return; } let red = false; try { red = !test(scenario(SRC.replace(from, to)).R); } catch (e) { red = true; } check('E: mutation goes red: ' + name, red); };
 mut('one-third disc spread 3 -> 15', "spread: P(3, 'ac', 'ac20128a-9a')", "spread: P(15, 'ac', 'ac20128a-9a')", r => r.sweep.models[0].spreadDeg.value === 3);
 mut('shield ignored', 'if (stop >= 0) hits = hits.slice(0, stop + 1);', '', r => r.sweepShield.models[0].angles.every(a => a.worst !== 'Catastrophic'));
-mut('path ignores direction (backward hits)', "poly = _clip(poly, [-d[0], -d[1]], 0);", '', r => JSON.stringify(r.sweep.models[0].ranges) === JSON.stringify(R.sweep.models[0].ranges));
+mut('path ignores direction (backward hits)', "back = [-d0, -d1]", "back = [0, 0]", r => JSON.stringify(r.sweep.models[0].ranges) === JSON.stringify(R.sweep.models[0].ranges));
 mut('confirmation without a name', "if (!_s(by)) return { ok: false, err: 'A rotor goes", "if (false) return { ok: false, err: 'A rotor goes", r => !r.noName.ok);
 mut('T9: Model 4 run at the extended position', "var models = ext.models.filter(function (m) { return GEAR_MODELS.extended.indexOf(m.model) >= 0; })", "var models = ext.models.filter(function (m) { return true; })", r => r.tcr.indexOf('extended|m4Burst') < 0);
 mut('bird 4 lb -> 8 lb on the windshield', "massKg: P(4 * LB, 'rule', 'cfr-25.775b')", "massKg: P(8 * LB, 'rule', 'cfr-25.775b')", r => Math.abs(r.bird25.cases[0].massKg.value - 1.814369) < 1e-6);

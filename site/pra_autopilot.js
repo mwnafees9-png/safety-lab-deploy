@@ -1,4 +1,4 @@
-// pra_autopilot.js (SLPraAuto v2.13, 24 Dec 2026: question pictures on the real 3D model; the equipment each hazard can hit, item by item. v2.12 3 Dec 2026: only the particular risks the safety program plan picks. v2.11 23 Nov 2026: a broken MAC rule is written once. 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js (a member may be a system function or an item; a MAC Autopilot rule is its named combinations); v2.9, 11 Nov 2026: a risk's section is written when it is first read; v2.8, 10 Nov 2026: the AI drafts only once the questions are answered; v2.7 9 Nov 2026; v2.6 v2.5 v2.4 v2.3 9 Nov 2026; v2.2 9 Nov 2026; v2.1 8 Nov 2026): the PRA page.
+// pra_autopilot.js (SLPraAuto v2.15, 25 Dec 2026: functions lost and severities from the FHA, zones reached, proposed protection, the whole AC 20-128A chance of catastrophe. v2.14, 24 Dec 2026: question pictures on the real 3D model; the equipment each hazard can hit, item by item. v2.12 3 Dec 2026: only the particular risks the safety program plan picks. v2.11 23 Nov 2026: a broken MAC rule is written once. 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js (a member may be a system function or an item; a MAC Autopilot rule is its named combinations); v2.9, 11 Nov 2026: a risk's section is written when it is first read; v2.8, 10 Nov 2026: the AI drafts only once the questions are answered; v2.7 9 Nov 2026; v2.6 v2.5 v2.4 v2.3 9 Nov 2026; v2.2 9 Nov 2026; v2.1 8 Nov 2026): the PRA page.
 // v2.3, Waqas, 9 Nov 2026: "I want the PRA reports to explain their methods their basis, the math, where we have multiple
 // impact zones, we should have 1 image per cone like in the rotor burst PRA 1 per engine and the cones be different distinct
 // colors, show the calculations, tell the whole story please"; "yeah needs to look clean and legible". Each risk the CAD model
@@ -51,7 +51,7 @@
 // Answers: projectConfig.praAuto = { v:1, answers: { qid: { pick, by, at } }, signed: { riskKey: { by, at } } }.
 (function (root) {
     'use strict';
-    var VERSION = '2.13';   // 2.13 24 Dec 2026: the pictures beside the questions are the real 3D model, every unit asked about in its own color. 2.12 3 Dec 2026: only the particular risks the safety program plan picks (sspp.pra). 2.11 23 Nov 2026: a broken MAC rule is written once, however many of its named combinations the event breaks. 2.10 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js. 2.9 11 Nov 2026: a risk's section is written when it is first read. 2.8 10 Nov 2026: the AI drafts a risk's parts only once its questions are answered (aiReady);   // 2.7 9 Nov 2026: the loss figure drawn with squared connectors in their own lanes (SLCcaReport.flow);   // 2.6 9 Nov 2026: proposed mitigations, path to compliance and conclusion are the engineer's (written or AI drafted and accepted); the tool's part is the summary of results;   // 2.5 9 Nov 2026: the burst bands table names each kind of piece's color in the pictures;   // 2.4 9 Nov 2026: every particular risk its own report, picked from a dropdown, with a register;   // 2.3 9 Nov 2026: each section tells the whole story (method, basis, calculations per danger source, one 3D picture per source); 2.2: 3D model pictures per risk
+    var VERSION = '2.15';   // 2.15 25 Dec 2026: functions lost and severities from the FHA, zones reached, proposed protection, the whole AC 20-128A chance of catastrophe.   // 2.14 24 Dec 2026: the burst bands are drawn as far as the hit list counts (40 m; they were drawn 20 m).   // 2.13 24 Dec 2026: the pictures beside the questions are the real 3D model, every unit asked about in its own color. 2.12 3 Dec 2026: only the particular risks the safety program plan picks (sspp.pra). 2.11 23 Nov 2026: a broken MAC rule is written once, however many of its named combinations the event breaks. 2.10 22 Nov 2026: a MAC rule is read through the one reading in misc_fn_modules.js. 2.9 11 Nov 2026: a risk's section is written when it is first read. 2.8 10 Nov 2026: the AI drafts a risk's parts only once its questions are answered (aiReady);   // 2.7 9 Nov 2026: the loss figure drawn with squared connectors in their own lanes (SLCcaReport.flow);   // 2.6 9 Nov 2026: proposed mitigations, path to compliance and conclusion are the engineer's (written or AI drafted and accepted); the tool's part is the summary of results;   // 2.5 9 Nov 2026: the burst bands table names each kind of piece's color in the pictures;   // 2.4 9 Nov 2026: every particular risk its own report, picked from a dropdown, with a register;   // 2.3 9 Nov 2026: each section tells the whole story (method, basis, calculations per danger source, one 3D picture per source); 2.2: 3D model pictures per risk
     var D2R = Math.PI / 180;
     function U() { return root.SLAutopilotUI; }
     function C() { return root.SLCadZonal; }
@@ -81,19 +81,33 @@
         { id: 'alternate', label: 'one-third disc, alternative model', spread: 5, ref: 'AC 20-128A para 9c', criterion: '1 in 20', optional: true }
     ];
     function _spreadOf(id) { try { var M = root.SLPraModels && root.SLPraModels.FRAGMENT_MODELS; if (M && M[id] && M[id].spread && typeof M[id].spread.value === 'number') return M[id].spread.value; } catch (_) {} var f = FRAG.find(function (x) { return x.id === id; }); return f ? f.spread : 15; }
-    var RANGE = 40000;   // mm: fragment range for the hit list (the PRA panel's sweep has no range limit)
+    // 25 Dec 2026: no distance limit. AC 20-128A takes a piece as having unlimited energy, so it reaches the far side of the aircraft;
+    // the 40 m used before left engine 4 out of a burst in engine 1 of the Aeolus (46 m apart). The number only bounds the drawing.
+    var RANGE = 1000000;
 
     // ---- the risks on this model ---------------------------------------------------------------------------
+    // a box against a burst band, whole and not at sample points: along the axis the box runs from a0 to a1, its nearest and farthest
+    // distance from the axis are rn and rf; some point of it is within the spread when a0 or a1 straddles the disc's plane, or when
+    // the end nearest the plane is within tan(spread) of the farthest distance (the same bound the release angle sweep uses)
+    function _inBand(b, d, spread) {
+        var ax = d.axis.map(Math.abs), i = ax.indexOf(Math.max.apply(null, ax)), o = [0, 1, 2].filter(function (k) { return k !== i; }), a0 = b.min[i] - d.center[i], a1 = b.max[i] - d.center[i];
+        if (a0 <= 0 && a1 >= 0) return true;
+        var rf = Math.hypot.apply(null, o.map(function (k) { return Math.max(Math.abs(b.min[k] - d.center[k]), Math.abs(b.max[k] - d.center[k])); }));
+        var P = root.SLPraModels, rec = P && P.rotor ? P.rotor(rotorId(d)) : null, w = rec && rec.fragmentAxialWidthMm != null ? rec.fragmentAxialWidthMm : d.thickness;   // the piece is as thick as the disc's rim
+        return Math.min(Math.abs(a0), Math.abs(a1)) - (w || 0) / 2 <= Math.tan(spread * D2R) * rf + 1e-9;
+    }
     // the plan's risks (plan_policy.js: null = not applied, every risk the model shows)
     var PLAN_KIND = { ROTOR: 'rotor', TIRE: 'tire', FIRE: 'fire', BIRD: 'bird', LIGHT: 'hirf' };
     function _planRisks() { try { var P = root.SLPlanPolicy; return P && P.praRisks ? P.praRisks() : null; } catch (_) { return null; } }
     var _cache = null;
+    function HP() { var P = root.SLHazardPath; return P && P.on() ? P : null; }   // the project has the MAC page's groups: hits are read as functions lost
+    function _fxSig() { try { return HP() ? _hash(root.SLHazardEffect.model().sig + JSON.stringify(_pc().zoneBarriers || '')) : ''; } catch (_) { return ''; } }
     function compute() {
         var CZ = C(); if (!CZ || !ZA()) return null;
         var cadId = CZ.latestCadId && CZ.latestCadId(); if (!cadId) return null;
         var m = CZ.model(cadId); if (!m) return null;
         var parts = (CZ.partsOf ? CZ.partsOf(cadId) : m.parts) || [];
-        var key = cadId + '|' + parts.length + '|' + !!(_peekStore().settings || {}).alternate + '|' + (CZ.riskVolumes() || []).length + '|' + JSON.stringify(_rotorRecs()) + '|' + JSON.stringify(_planRisks());
+        var key = cadId + '|' + parts.length + '|' + !!(_peekStore().settings || {}).alternate + '|' + (CZ.riskVolumes() || []).length + '|' + JSON.stringify(_rotorRecs()) + '|' + JSON.stringify(_planRisks()) + '|' + _fxSig();
         if (_cache && _cache.key === key) return _cache.res;
         var links = CZ.confirmed ? CZ.confirmed(cadId) : {};
         var units = [], runs = [];
@@ -117,10 +131,10 @@
                 return { pid: p.pid, name: p.name, designator: p.designator || '', cadId: cadId, center: _center(p.bbox), axis: axis, radius: Math.max.apply(null, ext.filter(function (_, i) { return i !== ax; })) / 2, thickness: ext[ax], fan: /\bfan\b/i.test(p.name || '') };
             });
             var reach = function (u, spread) {
-                return discs.some(function (d) { return _samples(u.bbox).some(function (q) { var w = _sub(q, d.center), L = _len(w); if (L < 1 || L > RANGE) return false; var el = Math.asin(Math.min(1, Math.abs(_dot(w, d.axis)) / L)) / D2R; return el <= spread; }); });
+                return discs.some(function (d) { return _inBand(u.bbox, d, spread); });
             };
             var maxSpread = Math.max.apply(null, frags.map(function (f) { return _spreadOf(f.id); }));
-            var shapes = discs.map(function (d) { return { kind: 'sector', center: d.center, axis: d.axis, range: RANGE * 0.5, spreadDeg: maxSpread }; });
+            var shapes = discs.map(function (d) { return { kind: 'sector', center: d.center, axis: d.axis, range: RANGE, spreadDeg: maxSpread }; });
             var rotorReach = function (u) { var hit = null; frags.forEach(function (f) { if (!hit && reach(u, _spreadOf(f.id))) hit = f; }); return hit; };
             // v2.3: one danger source per engine (its discs' burst bands together): one picture and one set of calculations each
             risks.push(_risk({ key: 'rotor-' + e, praId: 'PRA-001', kind: 'ROTOR', title: 'Engine ' + e + ' rotor burst', short: 'Engine ' + e,
@@ -136,7 +150,7 @@
             var vs = groups[k], v0 = vs[0];
             var title = v0.kind === 'tireBurst' ? 'Tire burst' : (vs.length === 1 ? v0.label : v0.label.replace(/,.*$/, ''));
             // v2.3: each volume is its own danger source (one per bogie for the tire burst), with the same reach test as before
-            var srcs = vs.map(function (v) { return { id: String(v.id || _hash(JSON.stringify(v.shape))), label: _srcLabel(v.label, title), shapes: [_plainShape(v.shape)].filter(Boolean), volume: v.shape, test: function (u) { return !!_volPoint(v.shape, u); } }; });
+            var srcs = vs.map(function (v) { return { id: String(v.id || _hash(JSON.stringify(v.shape))), label: _srcLabel(v.label, title), shapes: [_plainShape(v.shape)].filter(Boolean), volume: v.shape, test: function (u) { return _volHit(v.shape, u); } }; });
             risks.push(_risk({ key: 'vol-' + _hash(k), praId: v0.praId || null, kind: v0.kind === 'tireBurst' ? 'TIRE' : 'FIRE', title: title, short: title,
                 what: v0.kind === 'tireBurst' ? 'A tire bursts on the ground or as the gear retracts, and tread and pieces fly around the wheel well.' : 'A fire starts here: ' + vs.map(function (v) { return v.label; }).join('; ') + '.',
                 shapes: vs.map(function (v) { return _plainShape(v.shape); }).filter(Boolean),
@@ -146,11 +160,11 @@
         var Zall = Z ? Z.all().filter(function (z) { return z && z.volume && z.volume.kind === 'box'; }) : [];
         var front = Zall.filter(function (z) { return /NOSE|NAC|WING|EMP|FDCK/.test(z.code || ''); }).map(function (z) { var b = { min: z.volume.min.slice(), max: z.volume.max.slice(), code: z.code, name: z.name || '', depth: /NOSE|FDCK/.test(z.code) ? 3000 : 1500 }; b.max[0] = Math.min(b.max[0], b.min[0] + b.depth); return b; });
         // v2.3: the surfaces in four groups, each its own danger source (one picture and one worked line each)
-        var birdSrc = BIRD_GROUPS.map(function (g) { var bs = front.filter(function (b) { return BIRD_GROUPS.filter(function (x) { return x.rx.test(b.code); })[0] === g; }); return { id: g.id, label: g.label, boxes: bs, shapes: bs.map(function (b) { return { kind: 'box', min: b.min, max: b.max }; }), test: function (u) { return !!_boxOf(bs, _center(u.bbox)); } }; }).filter(function (g) { return g.boxes.length; });
+        var birdSrc = BIRD_GROUPS.map(function (g) { var bs = front.filter(function (b) { return BIRD_GROUPS.filter(function (x) { return x.rx.test(b.code); })[0] === g; }); return { id: g.id, label: g.label, boxes: bs, shapes: bs.map(function (b) { return { kind: 'box', min: b.min, max: b.max }; }), test: function (u) { return !!_boxHit(bs, u.bbox); } }; }).filter(function (g) { return g.boxes.length; });
         if (front.length) risks.push(_risk({ key: 'bird', praId: 'PRA-006', kind: 'BIRD', title: 'Bird strike', short: 'Bird strike',
             what: 'A bird hits the front of the aircraft: the nose, the wing and tail leading edges or an engine intake. Whatever sits right behind those surfaces can be hit.',
             shapes: front.map(function (b) { return { kind: 'box', min: b.min, max: b.max }; }), units: units, runs: runs,
-            reachFor: function (u) { return _boxOf(front, _center(u.bbox)) ? { id: 'front' } : null; }, zoneOf: zoneOf, topCode: topCode, sources: birdSrc }));
+            reachFor: function (u) { return _boxHit(front, u.bbox) ? { id: 'front' } : null; }, zoneOf: zoneOf, topCode: topCode, sources: birdSrc }));
         // LIGHT: close to the likely attachment points (lightning zones 1A and 1B: nose, wing tips, fin tips, nacelle fronts)
         var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
         Zall.forEach(function (z) { for (var i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], z.volume.min[i]); hi[i] = Math.max(hi[i], z.volume.max[i]); } });
@@ -164,19 +178,77 @@
             LIGHT_GROUPS.forEach(function (g) {
                 var sh = []; lg[g.id].forEach(function (p) { var k = p.join(','); if (seenP[k]) return; seenP[k] = 1; sh.push({ kind: 'sphere', center: p, radius: 3000 }); });
                 if (!sh.length) return; lsh = lsh.concat(sh);
-                lightSrc.push({ id: g.id, label: g.label, shapes: sh, test: function (u) { return !!_nearOf(sh, _center(u.bbox)); } });
+                lightSrc.push({ id: g.id, label: g.label, shapes: sh, test: function (u) { return !!_nearHit(sh, u.bbox); } });
             });
             risks.push(_risk({ key: 'lightning', praId: 'PRA-007', kind: 'LIGHT', title: 'Lightning strike', short: 'Lightning strike',
                 what: 'Lightning attaches at the nose, a wing tip, a fin tip or an engine front and runs through the structure. Units and wiring close to those points get the strongest currents.',
-                shapes: lsh, units: units, runs: runs, reachFor: function (u) { return _nearOf(lsh, _center(u.bbox)) ? { id: 'near' } : null; }, zoneOf: zoneOf, topCode: topCode, sources: lightSrc }));
+                shapes: lsh, units: units, runs: runs, reachFor: function (u) { return _nearHit(lsh, u.bbox) ? { id: 'near' } : null; }, zoneOf: zoneOf, topCode: topCode, sources: lightSrc }));
         }
         // 3 Dec 2026 (Waqas, wire-first item 2): only the particular risks the safety program plan picks (sspp.pra, as applied)
         var pr = _planRisks(); if (pr) risks = risks.filter(function (r) { return pr.indexOf(PLAN_KIND[r.kind] || '') >= 0; });
         var res = { cadId: cadId, risks: risks, byKey: {}, units: units, runs: runs, zoneOf: zoneOf };   // 8 Nov 2026: units, runs and zones for the report
         risks.forEach(function (r) { res.byKey[r.key] = r; });
+        if (HP()) _effects(res);
         _cache = { key: key, res: res };
         return res;
     }
+    // 25 Dec 2026 (Waqas: "we should be identifying the functions that will be impacted ... or asking questions where the
+    // information is not there"; "pre-fed phrases ... borrowed from the FHAs and their respective severities"): what each risk takes
+    // away, event by event, in the FHA's words; the zones it reaches; and one question per failure condition with a protection
+    // worked out on the CAD model. It takes the place of the questions about lanes of one name, which quoted the worst line of the
+    // whole system whatever the lanes did.
+    function _effects(res) {
+        var P = HP(), all = [].concat.apply([], res.risks.filter(function (r) { return r.kind !== 'ROTOR'; }).map(function (r) { return [].concat.apply([], r.sources.map(function (s) { return s.shapes; })); }));
+        res.risks.forEach(function (r) {
+            var Z = null;
+            if (r.kind === 'ROTOR') { r.path = _rotorEffect(r, res); Z = P.zones([r.hits.concat(res.runs.filter(function (x) { return r.sources[0].test(x); }))], res); }
+            else { r.path = P.assess(r, res); Z = r.path.zones; r.questions = P.decisions(r.path).map(function (c) { return P.question(c, r, res, all, _hash); }); }
+            r.path.zones = Z; r.zones = Z.direct.map(function (z) { return z.code; });
+            var w = r.path.conditions[0]; r.worst = w ? { severity: w.severity, fc: w.desc, fcId: w.fcId, sysName: w.sysName || '' } : null;
+        });
+    }
+    // rotor burst: the chance of each failure condition over every release angle and spread, per disc and kind of piece, and the
+    // verdict on the AC 20-128A limit for the whole chance of catastrophe from one piece (not lane set by lane set)
+    function _rotorEffect(r, res) {
+        var out = { events: [], conditions: [], unknown: [], discs: [], verdict: null }, P = root.SLPraModels, H = root.SLHazardEffect, by = {}, unk = {};
+        if (!r.inputsReady) { var e0 = H.effect(r.hits.concat(res.runs.filter(function (x) { return r.sources[0].test(x); }))); out.conditions = []; out.unknown = e0.unknown.map(function (k) { return { key: k, part: _partOf(res, k), events: [] }; }); return out; }
+        r.calc.sweeps.forEach(function (S) {
+            var D = { id: S.id, label: S.label, models: [], sweep: S.sw };
+            S.sw.models.forEach(function (m) {
+                var x = { id: m.model, label: m.label, share: m.hazardRatio, max: m.hazardRatioMax, limit: m.criterion ? m.criterion.value : null, limitText: m.criterion ? m.criterion.text : null, meets: m.meets, note: m.refusedNote, conds: m.byCondition, unknown: m.unknown };
+                D.models.push(x); m.unknown.forEach(function (k) { unk[k] = 1; });
+                m.byCondition.forEach(function (c) { var k = c.level + ':' + c.fcId, q = by[k] = by[k] || { key: k, fcId: c.fcId, desc: c.desc, severity: c.severity, level: c.level, how: c.how, groups: _arr(c.groups).slice(), share: 0 }; if (c.share > q.share) { q.share = c.share; q.disc = S.label; q.model = m.label; } });
+                if (x.limit != null) { if (x.meets === false) out.verdict = 'fails'; else if (x.meets == null && out.verdict !== 'fails') out.verdict = 'unknown'; else if (!out.verdict) out.verdict = 'meets'; }
+            });
+            out.discs.push(D);
+        });
+        out.conditions = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return sevRank(b.severity) - sevRank(a.severity) || (a.level === b.level ? 0 : a.level === 'aircraft' ? -1 : 1) || b.share - a.share; });
+        out.unknown = Object.keys(unk).sort().map(function (k) { return { key: k, part: _partOf(res, k), events: [] }; });
+        r.questions = _rotorQuestions(r, out, res);
+        return out;
+    }
+    function _partOf(res, k) { return res.units.concat(res.runs).filter(function (x) { return root.SLHazardEffect.keyOf(x) === k; })[0] || { name: k, designator: '' }; }
+    // three pieces at once (para 10c(3)(iii)) and the airplane average: worked out when the report or the results screen reads them
+    function multiOf(r, D) { if (D.multi) return D.multi; var P0 = root.SLPraModels, sig = JSON.stringify([P0.rotors().map(function (x) { return [x.id, x.engine, x.discRadius, x.bladeLength]; }), _pc().regulation || _pc().certBasis || null]); if (D.sweep && D.sweep._multi && D.sweep._multi.sig === sig) return (D.multi = D.sweep._multi.v); try { D.multi = root.SLPraModels.multipleFragments(D.id, { sweep: D.sweep }); } catch (e) { D.multi = { ok: false, err: String(e && e.message || e) }; } if (D.sweep) Object.defineProperty(D.sweep, '_multi', { value: { sig: sig, v: D.multi }, configurable: true, enumerable: false }); return D.multi; }
+    function _rotorQuestions(r, E, res) {
+        var Q = [], fail = [], small = {}, P = root.SLPraModels, H = root.SLHazardEffect, CL = ['#2563EB', '#7C3AED', '#0D9488', '#DB2777', '#CA8A04', '#0EA5E9', '#65A30D', '#9A3412'];
+        // the parts in reach that take part in these conditions, one color per group
+        var show = function (conds) { var M = H.model(), g = {}, cn = {}, marks = [], legend = []; conds.forEach(function (c) { _arr(c.groups).forEach(function (i) { g[i] = 1; }); });
+            r.hits.concat([].concat.apply([], Object.keys(r.runParts).map(function (k) { return r.runParts[k].map(function (pid) { var x = r.runHits.filter(function (y) { return y.run === k; })[0]; return { pid: pid, run: k, kind: x && x.kind, bbox: x && x.bbox }; }); }))).forEach(function (x) { var J = H.jobsOf(x).jobs.map(function (t) { return M.jobs[t.replace(/@.*$/, '')]; }).filter(function (j) { return j && g[j.group.id]; })[0]; if (!J || !x.bbox) return; var n = J.group.name; if (!cn[n]) { cn[n] = CL[legend.length % CL.length]; legend.push([cn[n], n]); } marks.push({ min: x.bbox.min, max: x.bbox.max, pids: [x.pid], run: x.run || null, color: cn[n], label: x.name || x.run }); }); return { marks: HP().rings(marks), legend: legend.length ? legend : null }; };
+        E.discs.forEach(function (D) { D.models.forEach(function (m) { if (m.meets === false) fail.push({ D: D, m: m }); if (m.limit == null) m.conds.forEach(function (c) { if (sevRank(c.severity) >= 3 && c.share > 0) small[c.level + ':' + c.fcId] = c; }); }); });
+        var sf = fail.length ? show(fail[0].m.conds.filter(function (c) { return c.severity === 'Catastrophic'; })) : null;
+        var opts = function (what, need) { return [{ id: 'shield', proposed: true, label: 'A shield stops it before it reaches them', status: 'mitigated', mitigation: 'Shield between engine ' + r.engine + ' and ' + what, impact: need + ' Written as a requirement, with its proof as needed evidence.' },
+            { id: 'move', label: 'One of them moves out of the way', status: 'open', mitigation: 'Design change: move or reroute one of ' + what + ' out of the engine ' + r.engine + ' burst area', impact: 'Records a design change. It stays open until the CAD model shows it and the calculation passes.' }]; };
+        if (fail.length) {
+            var f = fail[0], rec = P.rotor(f.D.id), en = rec ? P.fragmentEnergy(rec, f.m.id) : null, J = en && en.energyJ && en.energyJ.value, names = _list(f.m.conds.filter(function (c) { return c.severity === 'Catastrophic'; }).map(function (c) { return c.desc; }));
+            Q.push({ id: r.key + ':ac', rule: 'AC', names: [names], text: 'A burst in engine ' + r.engine + ' is over the AC 20-128A limit: ' + fail.map(function (x) { return x.D.label.replace(/^Engine \S+ /, '') + ', ' + x.m.label.toLowerCase() + ' ' + _pct2(x.m.share) + ' (limit ' + _pct2(x.m.limit) + ')'; }).join('; ') + '. What protects the aircraft?', why: 'One piece can cause: <b>' + U().E(names) + '</b> (Catastrophic).', marks: sf.marks, legend: sf.legend, options: opts('the parts that cause it', J ? 'It has to stop ' + _n(Math.round(J / 1000)) + ' kJ (the piece\'s energy at redline speed).' : 'Its strength follows from the disc mass and speed.') });
+        }
+        var sc = Object.keys(small).map(function (k) { return small[k]; }); sc = sc.filter(function (c) { return c.level === 'aircraft' || !sc.some(function (d) { return d.level === 'aircraft'; }); });
+        var ss = show(sc);
+        if (sc.length) Q.push({ id: r.key + ':small', rule: 'SMALL', names: sc.map(function (c) { return c.desc; }), text: 'Small pieces from a burst in engine ' + r.engine + ' can cause: ' + _list(sc.map(function (c) { return c.desc + ' (' + c.severity + ')'; })) + '. What protects them?', why: 'AC 20-128A asks no number for small pieces (para 10c(5)); it asks for design precautions. ' + sc.map(function (c) { return U().E(c.fcId) + ': ' + _pct2(c.share) + ' of releases'; }).join('; ') + '.', marks: ss.marks, legend: ss.legend, options: opts('the parts small pieces reach', 'Small pieces are light: skin and structure often stop them, shown by test or analysis.') });
+        return Q;
+    }
+    function _pct2(x) { return x > 0 && x < 0.0001 ? 'less than 0.01%' : (Math.round(x * 10000) / 100).toFixed(2) + '%'; }
     // ---- v2.3: the danger sources and their reach tests (one test per source; the risk reaches what any source reaches) ----
     var BIRD_GROUPS = [{ id: 'nose', label: 'Nose and flight deck', rx: /NOSE|FDCK/ }, { id: 'wings', label: 'Wing leading edges', rx: /WING/ }, { id: 'intakes', label: 'Engine intakes', rx: /NAC/ }, { id: 'tail', label: 'Tail leading edges', rx: /EMP/ }];
     var LIGHT_GROUPS = [{ id: 'nose', label: 'Nose' }, { id: 'wingtips', label: 'Wing tips' }, { id: 'tail', label: 'Tail and fin tips' }, { id: 'engines', label: 'Engine fronts' }];
@@ -184,6 +256,12 @@
     function _srcLabel(lab, title) { var t = String(lab || '').replace(new RegExp('^' + String(title || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ',\\s*', 'i'), ''); return t ? t.charAt(0).toUpperCase() + t.slice(1) : String(lab || ''); }
     // the first of a unit's 27 box points (corners, edge midpoints, face centers, center) inside a volume, or null
     function _volPoint(shape, u) { var CZ = C(); if (!CZ || !u || !u.bbox) return null; var c = _center(u.bbox); if (CZ.inShape(shape, c)) return c; var pts = _samples(u.bbox); for (var i = 0; i < pts.length; i++) if (CZ.inShape(shape, pts[i])) return pts[i]; return null; }
+    // 25 Dec 2026: any part of the unit's box inside counts (a bird or a lightning strike counted only a unit whose center was inside)
+    function _boxHit(list, b) { for (var i = 0; i < list.length; i++) { var q = list[i]; if ([0, 1, 2].every(function (j) { return b.max[j] >= q.min[j] && b.min[j] <= q.max[j]; })) return q; } return null; }
+    function _gapTo(b, c) { var q = 0; for (var i = 0; i < 3; i++) { var g = Math.max(b.min[i] - c[i], 0, c[i] - b.max[i]); q += g * g; } return Math.sqrt(q); }
+    // a fire or tire burst volume: any part of the box inside it (27 points on the box were tried before: a long part could pass between them)
+    function _volHit(shape, u) { var P = root.SLHazardPath, h = P && u && u.bbox ? P.boxIn(shape, u.bbox) : null; return h == null ? !!_volPoint(shape, u) : h; }
+    function _nearHit(list, b) { for (var i = 0; i < list.length; i++) if (_gapTo(b, list[i].center) <= list[i].radius) return list[i]; return null; }
     function _boxOf(list, c) { for (var i = 0; i < list.length; i++) { var b = list[i]; if (c[0] >= b.min[0] && c[0] <= b.max[0] && c[1] >= b.min[1] && c[1] <= b.max[1] && c[2] >= b.min[2] && c[2] <= b.max[2]) return b; } return null; }
     function _nearOf(list, c) { for (var i = 0; i < list.length; i++) if (_len(_sub(c, list[i].center)) <= list[i].radius) return list[i]; return null; }
     function _risk(o) {
@@ -325,24 +403,27 @@
     var _sweeps = {};
     function _rotorCalc(r) {
         var P = root.SLPraModels, ready = !!P && r.discs.length > 0 && r.discs.every(rotorReady);
-        r.inputsReady = ready; r.calc = { ready: ready, groups: {}, rotors: [], discs: [] };
-        if (!ready || !r.groups.length) return;
+        r.inputsReady = ready; r.calc = { ready: ready, groups: {}, rotors: [], discs: [], sweeps: [] };
+        if (!ready || (!r.groups.length && !HP())) return;
         var only = {}; r.groups.forEach(function (g) { g.members.forEach(function (m) { m.forEach(function (pid) { only[String(pid)] = 1; }); }); });
+        if (HP()) { r.hits.forEach(function (u) { only[String(u.pid)] = 1; }); Object.keys(r.runParts).forEach(function (k) { r.runParts[k].forEach(function (p) { only[String(p)] = 1; }); }); }
         var models = r.frags.map(function (f) { return f.id; });
         var crit = {}; r.frags.forEach(function (f) { crit[f.id] = f.criterion ? 1 / Number(f.criterion.split(' in ')[1]) : null; });
         r.discs.forEach(function (d) {
-            var id = rotorId(d), rec = P.rotor(id), k = JSON.stringify([id, rec.center, rec.axis, rec.discRadius, rec.bladeLength, rec.fragmentAxialWidthMm, rec.rotation, models, Object.keys(only).sort()]);
+            var id = rotorId(d), rec = P.rotor(id), k = JSON.stringify([id, rec.center, rec.axis, rec.discRadius, rec.bladeLength, rec.fragmentAxialWidthMm, rec.rotation, models, Object.keys(only).sort(), _fxSig(), _pc().praPhaseFactors || null, rec.riskFactor || null, rec.shields || null]);
             var sw = _sweeps[k] || (_sweeps[k] = P.sweep(id, { models: models, only: only }));
             r.calc.rotors.push({ id: id, label: rec.label, ok: !!(sw && sw.ok), err: sw && sw.err });
             if (!sw || !sw.ok) return;
+            r.calc.sweeps.push({ id: id, label: rec.label, sw: sw });
             // v2.3: what the sweep used for this disc, kept for the report's calculations (the sweep's own numbers, not a second method)
             var D = { id: id, pid: d.pid, name: d.name, designator: d.designator, label: rec.label, models: {} };
             sw.models.forEach(function (m) { D.models[m.model] = { label: m.label, spread: m.spreadDeg && m.spreadDeg.value, rCg: m.rCgMm && m.rCgMm.value, halfWidth: m.halfWidthMm && m.halfWidthMm.value, maxDim: m.maxDimensionMm && m.maxDimensionMm.value, faw: m.fragmentAxialWidthMm && m.fragmentAxialWidthMm.value }; });
             r.calc.discs.push(D);
-            sw.models.forEach(function (m) {
+            if (r.groups.length) sw.models.forEach(function (m) {
+                var sets = (m.intervals || []).map(function (iv) { var set = {}; (iv.pids || []).forEach(function (p) { set[String(p)] = 1; }); return set; });
                 r.groups.forEach(function (g) {
                     var deg = 0, ivs = [];
-                    (m.intervals || []).forEach(function (iv) { var set = {}; (iv.pids || []).forEach(function (p) { set[String(p)] = 1; }); if (g.members.every(function (mem) { return mem.some(function (p) { return set[String(p)]; }); })) { deg += iv.width; ivs.push([iv.from, iv.to]); } });
+                    (m.intervals || []).forEach(function (iv, ii) { var set = sets[ii]; if (g.members.every(function (mem) { return mem.some(function (p) { return set[String(p)]; }); })) { deg += iv.width; ivs.push([iv.from, iv.to]); } });
                     var G = r.calc.groups[g.key] || (r.calc.groups[g.key] = { names: g.names, worst: g.worst, models: {}, byDisc: {} });
                     var cur = G.models[m.model], share = deg / 360, ranges = mergeRanges(ivs);
                     (G.byDisc[id] = G.byDisc[id] || {})[m.model] = { share: share, deg: deg, ranges: ranges };
@@ -416,6 +497,7 @@
             if (r.worst && (!worst || sevRank(r.worst.severity) > sevRank(worst.severity))) worst = r.worst;
             var rs = riskStatus(r); st.open += rs.open; if (rs.state === 'todo') st.todo++; if (rs.state === 'done') st.signed++;
             if (r.calc && r.calc.ready) (row.praCalc = row.praCalc || {})[r.key] = _calcLines(r).map(function (l) { return { lanes: l.names, status: l.status, text: l.text }; });
+            if (HP() && r.path && r.path.discs) r.path.discs.forEach(function (D) { D.models.forEach(function (m) { if (m.limit != null) lines.push('  AC 20-128A, ' + D.label + ', ' + m.label + ': chance of catastrophe ' + _pct2(m.share) + ', limit ' + _pct2(m.limit) + ': ' + (m.meets === false ? 'over' : m.meets ? 'within' : 'not known')); }); });
             lines.push(r.title + ': reaches ' + r.hits.length + ' units of ' + r.systems.length + ' systems' + (r.runs.length ? ' and ' + r.runs.length + ' harness, tube and duct runs' : ''));
             _calcLines(r).forEach(function (l) { lines.push('  AC 20-128A, ' + l.text); if (l.status === 'meets' || l.status === 'clear') { var m = 'Within AC 20-128A for ' + l.names.join(', ') + ' (' + r.title + ')'; if (mit.indexOf(m) < 0) mit.push(m); } });
             if (r.kind === 'ROTOR' && !r.inputsReady) lines.push('  The disc numbers are not in yet: the AC 20-128A calculation has not run.');
@@ -466,8 +548,16 @@
         return '<div class="slap-q">The tool has worked out what each particular risk can reach on the CAD model.</div>' +
             '<div class="slap-why">For every risk it found the parts in the danger area and what losing them would cause, and kept only the choices an engineer has to make: ' + tot.q + ' questions across ' + res.risks.length + ' risks.</div>' +
             U().picture({ outline: _outline(), volumes: [].concat.apply([], res.risks.map(function (r) { return r.shapes; })) }, { legend: [['rgba(220,38,38,.35)', 'danger areas']] }) +
+            (HP() ? HP().askHtml(_allUnknown(res), 'SLPraAuto.ui.job') : '') +
             '<div class="slap-why">Each particular risk has its own tab above, with its questions here and its section of the report on the right. Pick a risk to open its tab.</div>' +
             '<div class="slap-nav">' + (first ? '<button type="button" class="slap-btn p" data-pra-start="1" onclick="SLPraAuto.ui.risk(' + U().E(JSON.stringify(first.key)) + ')">Start with ' + U().E(first.title) + '</button>' : '<span class="slap-pill ok">Every risk is signed</span>') + '</div>';
+    }
+    function _allUnknown(res) { var o = {}; res.risks.forEach(function (r) { _arr(r.path && r.path.unknown).forEach(function (u) { if (!o[u.key]) o[u.key] = u; }); }); return Object.keys(o).sort().map(function (k) { return o[k]; }); }
+    // the verdict first: the whole chance of catastrophe from one piece against the AC limit, per disc and kind of piece
+    function _rotorVerdictHtml(r) {
+        if (!r.path || !r.path.discs || !r.path.discs.length) return ''; var E = U().E, v = r.path.verdict;
+        return '<div class="slap-why" data-pra-verdict="' + E(v || '') + '"><b>' + ({ meets: 'Within the AC 20-128A limits.', fails: 'Over an AC 20-128A limit.', unknown: 'No verdict yet: the job of a part in the path is not known.' }[v] || '') + '</b> The chance that one piece causes a catastrophe, whatever it hits:</div>' +
+            '<table class="slap-tbl"><tr><th>Disc</th><th>Piece</th><th>Chance of catastrophe</th><th>Limit</th><th>Result</th></tr>' + [].concat.apply([], r.path.discs.map(function (D) { return D.models.filter(function (m) { return m.limit != null; }).map(function (m) { return '<tr><td>' + E(D.label) + '</td><td>' + E(m.label) + '</td><td><b>' + _pct2(m.share) + '</b>' + (m.max > m.share + 1e-9 ? ' (at most ' + _pct2(m.max) + ' if every part of unknown job counts)' : '') + '</td><td>' + _pct2(m.limit) + '</td><td>' + U().pill(m.meets === false ? 'open' : m.meets ? 'ok' : 'todo', m.meets === false ? 'Over' : m.meets ? 'Within' : 'Not known') + '</td></tr>'; }); })).join('') + '</table>';
     }
     function _riskHtml(res, r) {
         var st = riskStatus(r), n = r.questions.length, step = Math.max(0, Math.min(state.step, n + 1));
@@ -478,9 +568,10 @@
         if (r.kind === 'ROTOR' && (!r.inputsReady || state.editInputs === r.key)) return head + _inputsHtml(r);
         if (step === 0) {
             var bySys = {}; r.hits.forEach(function (u) { var k = u.sysName || 'Not in this project'; (bySys[k] = bySys[k] || []).push(u); });
-            return head + '<div class="slap-q">What could happen</div><div class="slap-why">' + U().E(r.what) + ' On the CAD model it reaches ' + r.hits.length + ' units of ' + r.systems.length + ' systems' + (r.runs.length ? ' and ' + r.runs.length + ' harness, tube and duct runs' : '') + '. ' + (r.worst ? 'The worst it can cause: <b>' + U().E(r.worst.fc) + '</b> (' + U().E(r.worst.severity) + ').' : '') + '</div>' +
+            return head + '<div class="slap-q">What could happen</div><div class="slap-why">' + U().E(r.what) + ' On the CAD model it reaches ' + r.hits.length + ' units of ' + r.systems.length + ' systems' + (r.runs.length ? ' and ' + r.runs.length + ' harness, tube and duct runs' : '') + '. ' + (r.worst ? 'The worst one event can cause: <b>' + U().E(r.worst.fc) + '</b> (' + U().E(r.worst.severity) + ').' : '') + '</div>' +
                 U().picture(Object.assign({}, base, { marks: r.hits.map(function (u) { return { min: u.bbox.min, max: u.bbox.max, pids: [u.pid], color: '#2563EB', label: label(u) }; }) }), { legend: [['rgba(220,38,38,.35)', 'danger area'], ['#2563EB', 'units it reaches']] }) +
-                '<table class="slap-tbl"><tr><th>System</th><th>Units reached</th></tr>' + Object.keys(bySys).sort().map(function (k) { return '<tr><td>' + U().E(k) + '</td><td>' + bySys[k].map(function (u) { return U().E(label(u)); }).join(', ') + '</td></tr>'; }).join('') + '</table>' +
+                (HP() && r.path ? (r.kind === 'ROTOR' ? _rotorVerdictHtml(r) : '') + HP().resultHtml(r.path) + HP().askHtml(r.path.unknown, 'SLPraAuto.ui.job') : '') +
+                '<details class="slap-fold"' + (HP() ? '' : ' open') + '><summary>Units it reaches, by system (' + r.hits.length + ')</summary><table class="slap-tbl"><tr><th>System</th><th>Units reached</th></tr>' + Object.keys(bySys).sort().map(function (k) { return '<tr><td>' + U().E(k) + '</td><td>' + bySys[k].map(function (u) { return U().E(label(u)); }).join(', ') + '</td></tr>'; }).join('') + '</table></details>' +
                 (r.kind === 'ROTOR' ? _resultsHtml(r) : '') +
                 '<div class="slap-nav"><button type="button" class="slap-btn p" onclick="SLPraAuto.ui.step(1)">' + (n ? 'Next: ' + n + ' question' + (n === 1 ? '' : 's') : 'Next') + '</button></div>';
         }
@@ -538,7 +629,7 @@
         return res.risks.map(function (r) {
             var f = U().figure({ outline: _outline(), volumes: r.shapes, marks: r.hits.map(function (u) { return { min: u.bbox.min, max: u.bbox.max, color: '#2563EB' }; }) }, { width: 460 });
             if (!f) return null; var svg = f.svg, w = f.w, h = f.h;
-            return { title: r.title, caption: r.title + (r.praId ? ' (' + r.praId + ')' : '') + ': the danger areas (red) and the ' + r.hits.length + ' units they reach (blue), from the CAD model', svg: svg, w: w, h: h };
+            return { shot: { kind: 'pra', riskKey: r.key }, title: r.title, caption: r.title + (r.praId ? ' (' + r.praId + ')' : '') + ': the danger areas (red) and the ' + r.hits.length + ' units they reach (blue), from the CAD model', svg: svg, w: w, h: h };
         }).filter(Boolean);
     }
     // ==== the PRA report (8 Nov 2026): one section per particular risk, built from the live model ====================
@@ -711,6 +802,7 @@
         _arr(dm.zoneNotes).forEach(function (zn) { zn.systems.forEach(function (sid) { line('z:' + zn.zone, 's:' + sid); }); });
         knock.forEach(function (k) { var fromId = direct.find(function (sid) { var s0 = _sys(sid); return _sysName(sid) === k.from || (s0 && s0.name === k.from); }); if (fromId) line('s:' + fromId, 'k:' + k.id); });
         _arr(dm.breaches).forEach(function (b) { var rule = _arr((_pc() || {}).macModels).find(function (r) { return r && r.id === b.ruleId; }); var mem = rule ? (typeof macRuleMembers === 'function' ? macRuleMembers(rule).concat(macRuleSystems(rule)) : [].concat.apply([], _arr(rule.clauses).map(function (cl) { return _arr(cl.of); }))) : []; b.fcs.forEach(function (f) { mem.forEach(function (sid) { if (pos['s:' + sid]) line('s:' + sid, 'fc:' + f.fcId); else if (pos['k:' + sid]) line('k:' + sid, 'fc:' + f.fcId); }); }); });
+        _arr(dm.fcEdges).forEach(function (e) { line('s:' + e[0], 'fc:' + e[1]); });
         var title = 'What one ' + String(row.threat || 'event').toLowerCase() + ' takes out (' + row.praId + ')';
         // v1.x 9 Nov 2026: drawn by the shared column diagram (squared connectors in their own lanes, never through a box)
         var heads = ['ZONES', 'LOST DIRECTLY', 'KNOCK-ON', 'FAILURE CONDITIONS'], fl = F.flow('pra', { title: title, sub: 'Zones it reaches, the systems lost directly and as a knock-on, and the failure conditions that trip. Click a box for more.', cols: colsN.map(function (n, i) { return { head: heads[i], nodes: n }; }).filter(function (c) { return c.nodes.length; }), edges: edges });
@@ -750,7 +842,7 @@
     function _kindOf(rs) { return rs.length ? rs[0].kind : 'GENERIC'; }
     function _bySystem(units) { var m = {}; units.forEach(function (u) { var k = u.sysId ? _sysName(u.sysId) : (u.sysName || 'Not linked to a system'); (m[k] = m[k] || []).push(label(u)); }); return Object.keys(m).sort().map(function (k) { return { system: k, units: m[k] }; }); }
     var QUESTION = {
-        ROTOR: 'If a spinning disc in any engine breaks and its pieces escape the engine case, can the aircraft still fly and land safely? In numbers: for every set of lanes of one job within reach, what share of the possible release angles lets a single piece reach them all, and is that share within the AC 20-128A limits?',
+        ROTOR: 'If a spinning disc in any engine breaks and its pieces escape the engine case, can the aircraft still fly and land safely? In numbers: what share of the possible releases ends in a catastrophe, whatever the piece hits, and is that share within the AC 20-128A limits?',
         TIRE: 'If a tire bursts on any main bogie, on the ground or as the gear comes up, do its pieces leave enough of every system needed to fly and land safely?',
         FIRE: 'If this fire starts, does what it reaches leave enough of every system needed to fly and land safely?',
         BIRD: 'If a bird hits any forward-facing surface, does what sits right behind it leave enough of every system needed to fly and land safely?',
@@ -762,24 +854,30 @@
         var P = function (t) { return { k: 'p', text: t }; }, k = _kindOf(rs), b = [];
         if (k === 'ROTOR') {
             var fr = rs[0].frags || FRAG.filter(function (f) { return !f.optional; });
-            b.push(P('**How the danger area is built.** The tool finds each engine\'s spinning discs on the CAD model (the parts named as fan, compressor or turbine discs) and takes each disc\'s position, spin axis and size from it. The engineer checks those numbers and adds what only the engine maker knows. Around every disc it draws one burst band for each kind of piece AC 20-128A asks for: a thin slice either side of the disc\'s plane, as wide as that piece\'s spread angle (' + fr.map(function (f) { return _fragLabel(f).toLowerCase() + ' ±' + _spreadOf(f.id) + '°'; }).join(', ') + '), reaching out ' + _n(RANGE / 1000) + ' m, past the far side of the aircraft. Each engine is one danger source: its discs\' bands together.'));
-            b.push(P('**How a part is judged to be reached.** A unit, or a harness, tube or duct run, counts as reached when any of 27 points on its box (the 8 corners, the 12 edge midpoints, the 6 face centers and the center) lies inside a band of one of the engine\'s discs: the angle between the disc\'s plane and the line from the disc center to the point is no more than the spread, and the point is within ' + _n(RANGE / 1000) + ' m. Each part is listed under the narrowest band that reaches it.'));
+            b.push(P('**How the danger area is built.** The tool finds each engine\'s spinning discs on the CAD model (the parts named as fan, compressor or turbine discs) and takes each disc\'s position, spin axis and size from it. The engineer checks those numbers and adds what only the engine maker knows. Around every disc it draws one burst band for each kind of piece AC 20-128A asks for: a thin slice either side of the disc\'s plane, as wide as that piece\'s spread angle (' + fr.map(function (f) { return _fragLabel(f).toLowerCase() + ' ±' + _spreadOf(f.id) + '°'; }).join(', ') + '), reaching to the far side of the aircraft. Each engine is one danger source: its discs\' bands together.'));
+            b.push(P('**How a part is judged to be reached.** A unit, or a harness, tube or duct run, counts as reached when any part of its box lies inside a band of one of the engine\'s discs: the angle between the disc\'s plane and the line from the disc center to that part is no more than the spread. There is no limit on the distance: the piece is taken as having unlimited energy. Each part is listed under the narrowest band that reaches it.'));
             b.push(P('**How the hazard ratio is worked out.** For each set of lanes of one job an engine can reach (two generators, hydraulic lines A and B), the tool runs the release angle sweep of the PRA panel on the CAD Model page for every disc. A piece lets go at each angle around the disc, its center flies off along the tangent in the direction of spin, and its path is as wide as the piece. The part outlines are laid onto the disc\'s plane, and the sweep finds exactly the ranges of release angles at which one piece crosses every lane of the set. The share of the full turn those ranges cover is the hazard ratio; the worst disc of the engine counts. No credit is taken for a piece passing above or below a part inside its band.'));
         } else if (k === 'TIRE') {
             b.push(P('**How the danger area is built.** Each main bogie has a tire burst volume drawn on the CAD Model page: a sphere around the bogie. It stands for the space the tire and wheel debris of AMC 25.734 can reach (tread pieces thrown out, a flange segment, a flailing tread strip, the burst blast in the wheel well). The tool takes each volume as drawn; it does not trace those debris models piece by piece, so the size of each volume is the engineer\'s judgment, to be checked against them. Each bogie is one danger source.'));
-            b.push(P('**How a part is judged to be reached.** A unit, or a harness, tube or duct run, counts as reached when its box center or any of 27 points on its box (the 8 corners, the 12 edge midpoints, the 6 face centers and the center) lies inside a bogie\'s volume.'));
+            b.push(P('**How a part is judged to be reached.** A unit, or a harness, tube or duct run, counts as reached when any part of its box lies inside a bogie\'s volume.'));
         } else if (k === 'FIRE') {
             b.push(P('**How the danger area is built.** The fire volume drawn on the CAD Model page (a box) stands for the space the fire, its heat and its smoke can reach. Everything inside it is taken as lost; nothing is credited for fire protection inside the volume.'));
-            b.push(P('**How a part is judged to be reached.** A unit, or a harness, tube or duct run, counts as reached when its box center or any of 27 points on its box (the 8 corners, the 12 edge midpoints, the 6 face centers and the center) lies inside the volume.'));
+            b.push(P('**How a part is judged to be reached.** A unit, or a harness, tube or duct run, counts as reached when any part of its box lies inside the volume.'));
         } else if (k === 'BIRD') {
             b.push(P('**How the danger area is built.** The forward-facing surfaces are read from the zone list and grouped as the nose and flight deck, the wing leading edges, the engine intakes and the tail leading edges. Behind each surface the tool takes a slab from the front face of its zone back 3,000 mm (nose and flight deck, where the skin is struck head on) or 1,500 mm (the others): what sits in that slab is what a bird coming through the skin can reach. Each group of surfaces is one danger source.'));
-            b.push(P('**How a part is judged to be reached.** A unit, or a harness, tube or duct run, counts as reached when the center of its box lies inside one of the slabs.'));
+            b.push(P('**How a part is judged to be reached.** A unit, or a harness, tube or duct run, counts as reached when any part of its box lies inside one of the slabs.'));
+            if (HP()) b.push(P('**What one bird takes.** One bird hits one spot. What it drives in is taken to spread no farther sideways than it goes in (the depth of the slab): a cautious assumption of this tool, not a figure of the rules. Every spot that reaches a different set of parts is worked out on its own, so parts far apart on one surface are never counted as lost to the same bird.'));
         } else if (k === 'LIGHT') {
             b.push(P('**How the danger area is built.** Lightning first attaches at the aircraft\'s extremities, which the lightning zoning practice treats as the initial attachment zones: the nose, the wing tips, the tail and fin tips, and the engine fronts. The tool puts an attachment point at each of those extremities of the zone boxes and draws a sphere of 3,000 mm around it, where the current and its magnetic field are strongest. Each group of attachment points is one danger source.'));
-            b.push(P('**How a part is judged to be reached.** A unit, or a harness, tube or duct run, counts as reached when the center of its box is within 3,000 mm of an attachment point.'));
+            b.push(P('**How a part is judged to be reached.** A unit, or a harness, tube or duct run, counts as reached when any part of its box is within 3,000 mm of an attachment point. That distance is this tool\'s cautious assumption: no current or voltage is worked out. One strike is taken at one attachment point at a time.'));
         } else {
             b.push(P('**How the danger area is built.** The tool has no geometric model for this kind of risk on the CAD model. The zones recorded for it (Edit changes them) are taken as reached as a whole.'));
             b.push(P('**How a part is judged to be reached.** Every unit housed in those zones and every harness, tube and duct run routed through them counts as reached. That is the worst case: nothing in the zones is credited as surviving.'));
+        }
+        if (HP() && rs.length) {
+            b.push(P('**From a part to the FHA.** Each part hit is read as the job it does (a member of a group on the MAC page, such as the left elevator of the elevator surfaces). A group that loses its members is all lost or partly lost by the way it is built, and each of those states is linked to a line of the system FHA. The MAC rules say which lost groups cause which aircraft failure condition, and the fault trees whose events are tied to the same items are read as well. The wording and the severity are the FHA\'s own. A part whose job the project does not give is listed as not known and never counted as safe.'));
+            if (k === 'ROTOR') b.push(P('**The chance of a catastrophe.** The limit of AC 20-128A is on one piece and everything it hits. So for every release angle, and every angle within the spread, the tool takes all the parts that one piece meets, reads what losing them together causes, and adds up the angles that end in a catastrophic failure condition (Appendix 1, 6.5 to 6.9). Where a part of unknown job is met the result is given as a range, its upper end with every such part taken as catastrophic: the limit counts as met only when the upper end is within it.'));
+            else b.push(P('**Protection.** A wall between two zones is credited only with its material on record and a verified requirement on it. For each hazardous or catastrophic condition the tool proposes the least move that takes one lane out of reach (3 m at most, inside the aircraft, clear of the other danger areas), and reads the effect again without it; where no move works it says what a shield has to stand.'));
         }
         b.push(P(FROM_PARTS));
         return b;
@@ -817,7 +915,7 @@
     // the formulas a rotor burst uses, in words and symbols
     function rotorFormulas(r) {
         var F = function (a, b, c) { return { Quantity: a, 'In words': b, 'In symbols': c }; };
-        return [F('Inside a band', 'The angle between the disc\'s plane and the line from the disc center to a point of the part is no more than the spread, within the fragment range', 'asin(|w · a| / |w|) ≤ s and |w| ≤ ' + _n(RANGE) + ' mm (w: disc center to the point, a: spin axis, s: spread)'),
+        return [F('Inside a band', 'The angle between the disc\'s plane and the line from the disc center to a point of the part is no more than the spread', 'asin(|w · a| / |w|) ≤ s (w: disc center to the point, a: spin axis, s: spread)'),
             F('Center of a one-third disc piece', 'The center of a 120° slice of radius R + b/3', 'r = 2 (R + b/3) sin 60° / (3 × π/3)'),
             F('Path width of a one-third disc piece', 'Twice the farthest distance from that center to the edge of the slice', 'w = 2 max(r, √((R + b/3)² + r² − 2 (R + b/3) r cos 60°))'),
             F('Intermediate piece', 'Its center at the blade roots; its path as wide as the piece, a third of the bladed radius', 'r = R, w = (R + b) / 3'),
@@ -920,12 +1018,14 @@
     }
     // the deciding point for a unit and a danger source of the other kinds (the same tests the risk uses)
     function _why(r, s, u) {
-        if (r.kind === 'TIRE' || r.kind === 'FIRE') { var p = s.volume ? _volPoint(s.volume, u) : null; if (!p) return null; var sh = s.volume; return sh.kind === 'sphere' ? 'the point ' + _xyz(p) + ' of its box is ' + _n(_len(_sub(p, sh.center))) + ' mm from the center, within the ' + _n(sh.radius) + ' mm radius' : 'the point ' + _xyz(p) + ' of its box lies inside x ' + _n(sh.min[0]) + ' to ' + _n(sh.max[0]) + ', y ' + _n(sh.min[1]) + ' to ' + _n(sh.max[1]) + ', z ' + _n(sh.min[2]) + ' to ' + _n(sh.max[2]) + ' mm'; }
+        if (r.kind === 'TIRE' || r.kind === 'FIRE') { var sh = s.volume; if (!sh || !_volHit(sh, u)) return null; var p = _nearPt(sh, u.bbox); return sh.kind === 'sphere' ? 'the point ' + _xyz(p) + ' of its box is ' + _n(_len(_sub(p, sh.center))) + ' mm from the center, within the ' + _n(sh.radius) + ' mm radius' : 'the point ' + _xyz(p) + ' of its box lies inside x ' + _n(sh.min[0]) + ' to ' + _n(sh.max[0]) + ', y ' + _n(sh.min[1]) + ' to ' + _n(sh.max[1]) + ', z ' + _n(sh.min[2]) + ' to ' + _n(sh.max[2]) + ' mm'; }
         var c = _center(u.bbox);
-        if (r.kind === 'BIRD') { var bx = _boxOf(s.boxes || [], c); return bx ? 'the center of its box, ' + _xyz(c) + ', lies inside the slab behind ' + bx.code + (bx.name ? ' ' + bx.name : '') + ' (x ' + _n(bx.min[0]) + ' to ' + _n(bx.max[0]) + ' mm, ' + _n(bx.depth) + ' mm deep)' : null; }
-        if (r.kind === 'LIGHT') { var sp = _nearOf(s.shapes || [], c); return sp ? 'the center of its box, ' + _xyz(c) + ', is ' + _n(_len(_sub(c, sp.center))) + ' mm from the attachment point at ' + _xyz(sp.center) + ', within ' + _n(sp.radius) + ' mm' : null; }
+        if (r.kind === 'BIRD') { var bx = _boxHit(s.boxes || [], u.bbox); return bx ? 'its box, centered at ' + _xyz(c) + ', reaches into the slab behind ' + bx.code + (bx.name ? ' ' + bx.name : '') + ' (x ' + _n(bx.min[0]) + ' to ' + _n(bx.max[0]) + ' mm, ' + _n(bx.depth) + ' mm deep)' : null; }
+        if (r.kind === 'LIGHT') { var sp = _nearHit(s.shapes || [], u.bbox); return sp ? 'the nearest point of its box, centered at ' + _xyz(c) + ', is ' + _n(_gapTo(u.bbox, sp.center)) + ' mm from the attachment point at ' + _xyz(sp.center) + ', within ' + _n(sp.radius) + ' mm' : null; }
         return null;
     }
+    // the point of the box nearest the middle of the volume
+    function _nearPt(sh, b) { var c = sh.kind === 'sphere' ? sh.center : [0, 1, 2].map(function (i) { return (sh.min[i] + sh.max[i]) / 2; }); return [0, 1, 2].map(function (i) { return Math.max(b.min[i], Math.min(b.max[i], c[i])); }); }
     function _srcShapeWords(r, s) {
         if (r.kind === 'BIRD') return _list((s.boxes || []).map(function (b) { return b.code; }).filter(function (c, i, a) { return a.indexOf(c) === i; })) + ': slabs ' + _list((s.boxes || []).map(function (b) { return _n(b.depth); }).filter(function (c, i, a) { return a.indexOf(c) === i; })) + ' mm deep behind the front face';
         return (s.shapes || []).map(function (sh) { return sh.kind === 'sphere' ? 'sphere of radius ' + _n(sh.radius) + ' mm around ' + _xyz(sh.center) : 'box x ' + _n(sh.min[0]) + ' to ' + _n(sh.max[0]) + ', y ' + _n(sh.min[1]) + ' to ' + _n(sh.max[1]) + ', z ' + _n(sh.min[2]) + ' to ' + _n(sh.max[2]) + ' mm'; }).join('; ');
@@ -960,12 +1060,28 @@
         var t = (r.kind === 'ROTOR' ? r.title : r.title + ', ' + lcName(s.label)) + ': the danger area (red) and the units it reaches (blue), on the CAD model';
         return { k: 'fig', name: 'area-' + r.key + '-' + s.id, title: t, svg: svg, w: f.w, h: f.h, lead: '{N} shows where it reaches on the CAD model.' };
     }
+    // the whole chance of catastrophe from one piece, three pieces at once, and the airplane average (AC 20-128A Appendix 1)
+    function rotorVerdictBlocks(rs, praId) {
+        var P = function (t) { return { k: 'p', text: t }; }, b = [], rows = [], cr = [], mr = [], R = rs.filter(function (r) { return r.path && r.path.discs && r.path.discs.length; }); if (!R.length) return b;
+        R.forEach(function (r) { r.path.discs.forEach(function (D) {
+            D.models.forEach(function (m) { rows.push({ Disc: D.label, Piece: m.label, 'Chance of catastrophe': _pct2(m.share), 'At most, unknown parts counted': _pct2(m.max), Limit: m.limit != null ? _pct2(m.limit) + ' (' + m.limitText + ')' : 'None asked (para 10c(5))', Result: m.limit == null ? 'For the design precautions' : m.meets === false ? 'Over the limit' : m.meets ? 'Within the limit' : 'Not known' });
+                m.conds.filter(function (c) { return sevRank(c.severity) >= 3; }).forEach(function (c) { cr.push({ Disc: D.label, Piece: m.label, 'Failure condition': c.fcId + ' ' + c.desc, Severity: c.severity, 'Share of releases': _pct2(c.share), Because: _arr(c.how).join('; ') }); }); });
+            var M = multiOf(r, D); mr.push({ Disc: D.label, 'Chance of catastrophe': M.ok ? _pct2(M.probability) + (M.probabilityMax > M.probability + 1e-9 ? ' to ' + _pct2(M.probabilityMax) : '') : 'Not worked out: ' + (M.err || ''), Limit: M.ok ? _pct2(M.criterion.value) + ' (' + M.criterion.text + ')' : '', Result: !M.ok ? 'Not known' : M.meets === false ? 'Over the limit' : M.meets ? 'Within the limit' : 'Not known' }); }); });
+        b.push({ k: 'part', level: 2, text: '4.1 The chance of a catastrophe from one piece' });
+        b.push({ k: 'table', name: 'acv-' + praId, title: 'The chance that one released piece causes a catastrophe, against the AC 20-128A limits', rows: rows, lead: '{N} gives the result for each disc and kind of piece: the share of releases, over every angle and the whole spread, that end in a catastrophic failure condition whatever the piece hits.' });
+        if (cr.length) b.push({ k: 'table', name: 'acfc-' + praId, title: 'The hazardous and catastrophic failure conditions one piece can cause', rows: cr, lead: '{N} names them, with the share of releases that cause each.' });
+        b.push({ k: 'table', name: 'ac3-' + praId, title: 'Three one-third disc pieces at once (AC 20-128A para 10c(3)(iii))', rows: mr, lead: '{N} gives the chance that three pieces flying in three independent directions cause a catastrophe. It applies to systems whose channels all have a part within one rotor diameter of the engine.' });
+        var A = null; try { var SW = {}; _arr((compute() || {}).risks).forEach(function (r) { if (r.calc) _arr(r.calc.sweeps).forEach(function (s) { SW[s.id] = s.sw; }); }); A = root.SLPraModels.averageRisk({ sweeps: SW }); } catch (_) {}
+        if (A && A.models) b.push(P('**The average over the airplane (Appendix 1, 6.11 and Table 1).** ' + A.models.map(function (m) { return m.label + ': ' + (m.airplaneAverage == null ? 'not worked out yet (' + _arr(m.problems).filter(function (x, i, a) { return a.indexOf(x) === i; }).join('; ') + ')' : _pct2(m.airplaneAverage) + ' against ' + m.criterion.text + (m.meetsAverage === false ? ', over' : m.meetsAverage ? ', within' : ', not known')); }).join('. ') + '. Each single disc above is held to the average\'s limit itself, which is stricter than the twice the limit Table 1 allows one disc.'));
+        return b;
+    }
     function calcBlocks(row, rs, ctx) {
         var b = [], res = compute(), k = _kindOf(rs);
         if (!rs.length) { b.push({ k: 'p', text: '**No danger area is computed for this risk.** The tool has no geometric model for this kind of risk on the CAD model, so nothing here is a number: the assessment is qualitative. Every zone recorded for it is taken as lost as a whole (all the equipment housed there and everything routed through it), the worst case; section 5 lists what that covers and section 6 what it takes out.' }); return b; }
         if (k === 'ROTOR') {
             b.push({ k: 'table', name: 'formulas-' + row.praId, title: 'The formulas the rotor burst calculations use', rows: rotorFormulas(rs[0]), lead: '{N} gives each formula in words and in symbols (R: disc radius to the blade roots, b: blade length, both from the disc numbers below).' });
-            rs.forEach(function (r, i) { b = b.concat(rotorCalcBlocks(r, row, i + 1, srcFigure(r, (r.sources || [])[0] || { id: 'engine' }, ctx.C, res))); });
+            var off = HP() && rs.some(function (r) { return r.path && r.path.discs && r.path.discs.length; }) ? 1 : 0; if (off) b = b.concat(rotorVerdictBlocks(rs, row.praId));
+            rs.forEach(function (r, i) { b = b.concat(rotorCalcBlocks(r, row, i + 1 + off, srcFigure(r, (r.sources || [])[0] || { id: 'engine' }, ctx.C, res))); });
             return b;
         }
         rs.forEach(function (r) { b = b.concat(volumeCalcBlocks(r, res, function (s) { return srcFigure(r, s, ctx.C, res); })); });
@@ -977,7 +1093,7 @@
         var tripped = dm ? _arr(dm.tripped) : [], worst = null;
         tripped.forEach(function (f) { if (!worst || sevRank(f.severity) > sevRank(worst.severity)) worst = f; });
         if (!dm || !zones.length) b.push(P('**What it takes out.** Not worked out until the zones it reaches are recorded.'));
-        else b.push(P('**What it takes out.** ' + (dm.directSystems.length ? _list(dm.directSystems.map(_sysName)) + (dm.knockOn.length ? ', and as a knock-on ' + _list(dm.knockOn.map(function (k) { return _nd(k.name) || _sysName(k.id); })) : '') + '.' : 'No system: nothing in its zones is traced to one.') + (worst ? ' The worst outcome is ' + fcLabel(worst.fcId) + ' (' + (SEV_WORD[worst.severity] || String(worst.severity || '').toLowerCase()) + ').' : ' No failure condition trips.')));
+        else b.push(P('**What it takes out.** ' + (dm.directSystems.length ? _list(dm.directSystems.map(_sysName)) + (dm.knockOn.length ? ', and as a knock-on ' + _list(dm.knockOn.map(function (k) { return _nd(k.name) || _sysName(k.id); })) : '') + '.' : 'No system: nothing in its zones is traced to one.') + (worst ? ' The worst outcome is ' + fcLabel(worst.fcId) + ' (' + (SEV_WORD[worst.severity] || String(worst.severity || '').toLowerCase()) + ').' : (dm.path ? ' No aircraft failure condition is reached by one event.' : ' No failure condition trips.'))));
         var cat = tripped.filter(function (f) { return f.severity === 'Catastrophic'; }), ret = dm ? _arr(dm.retention) : [], notCarried = ret.filter(function (x) { return x.state !== 'accepted'; });
         // lanes and the engines (or none) they are named for, gathered so each set of lanes is named once
         var bag = function () { var m = {}, order = []; return { add: function (k, eng) { if (!m[k]) { m[k] = []; order.push(k); } if (eng && m[k].indexOf(eng) < 0) m[k].push(eng); }, list: function () { return order.map(function (k) { var e = m[k].sort(function (x, y) { return Number(x) - Number(y); }); return k + (e.length ? ' (engine' + (e.length > 1 ? 's ' : ' ') + _list(e) + ')' : ''); }); }, size: function () { return order.length; } }; };
@@ -986,6 +1102,7 @@
         var csfl = csflOf(row);
         if (csfl) b.push(P('**Continued safe flight and landing.** ' + _stop(csfl)));
         else if (!dm || !zones.length) b.push(P('**Continued safe flight and landing.** Not shown yet: the zones it reaches are not recorded.'));
+        else if (dm.path && dm.within) b.push(P('**Continued safe flight and landing.** Within the limits of AC 20-128A: ' + (cat.length ? _list(cat.map(function (f) { return fcLabel(f.fcId); })) + ' can follow, with a chance the guidance accepts for every disc and kind of piece (section 4.1).' : 'no catastrophic failure condition is reached.')));
         else if (!cat.length && !over.size()) b.push(P('**Continued safe flight and landing.** Kept: no catastrophic failure condition trips' + (worst ? '; the worst outcome is ' + (SEV_WORD[worst.severity] || '') + '.' : '.')));
         else if (!notCarried.length && !over.size()) b.push(P('**Continued safe flight and landing.** Kept with protection: ' + _list(cat.map(function (f) { return fcLabel(f.fcId); })) + ' can follow, and each is carried by an accepted zonal disposition.'));
         else b.push(P('**Continued safe flight and landing.** Not shown yet: ' + (notCarried.length ? _list(notCarried.map(function (x) { return fcLabel(x.fcId); })) + ' can follow and ' + (notCarried.length === 1 ? 'has' : 'have') + ' no accepted zonal disposition yet' : '') + (notCarried.length && over.size() ? '; and ' : '') + (over.size() ? 'one piece can reach ' + over.list().join('; ') + ' more often than AC 20-128A allows' : '') + '.'));
@@ -1003,7 +1120,8 @@
         if (toChoose.size()) open.push('A choice of protection (shield, move' + (rs.some(function (r) { return r.kind !== 'ROTOR'; }) ? ' or accept' : '') + ') for the lanes one event reaches together: ' + toChoose.list().join('; '));
         if (changes.size()) open.push('Design changes still to be shown on the CAD model: ' + changes.list().join('; '));
         if (over.size() && !toChoose.size() && !changes.size() && !chosen.size()) open.push('A shield or a move for the lanes over the AC 20-128A limit: ' + over.list().join('; '));
-        if (notCarried.length) open.push('An accepted zonal disposition for ' + _list(notCarried.map(function (x) { return fcLabel(x.fcId); })));
+        if (dm && dm.unknown) open.push('What ' + (dm.unknown === 1 ? 'one part does' : 'some parts do') + ' (section 6, not known)');
+        if (notCarried.length && !(dm && dm.within)) open.push('An accepted zonal disposition for ' + _list(notCarried.map(function (x) { return fcLabel(x.fcId); })));
         b.push(P('**What protects it.** ' + (prot.length ? prot.join('. ') + '.' : 'Nothing beyond the mitigation above is recorded yet.')));
         b.push(P('**What remains open.** ' + (open.length ? open.join('. ') + '.' : 'Nothing: every choice is made and every catastrophic outcome is carried.')));
         if (row.minimization) b.push(P('**Why the remaining outcome is as small as it can be.** ' + row.minimization));
@@ -1019,6 +1137,21 @@
         var made = null;
         return { id: row.praId, title: row.praId + ' ' + (row.threat || ''), tabLabel: { id: row.praId, name: row.threat || '' },
             get blocks() { if (!made) made = _sectionFull(row, ctx).blocks; return made; } };
+    }
+    // the same shape the availability cascade gives (praDynamicModel), filled with what one event really takes away, for the parts
+    // of the section that follow it: retention and the summary. The cascade takes every zone the risk touches as lost whole.
+    function _pathDm(dm, rs) {
+        var by = {}, S = {}, ret = {}; rs.forEach(function (r) { r.path.conditions.forEach(function (c) { if (c.level === 'aircraft' && (!by[c.fcId] || sevRank(c.severity) > sevRank(by[c.fcId].severity))) by[c.fcId] = { fcId: c.fcId, severity: c.severity, desc: c.desc }; }); r.systems.forEach(function (s) { S[s] = 1; }); });
+        _arr(dm && dm.retention).forEach(function (x) { ret[x.fcId] = x; });
+        var T = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return sevRank(b.severity) - sevRank(a.severity); });
+        // the diagram: zones where a function is hit, the systems those functions belong to, and what follows
+        var G = {}, ed = {}, zn = {}, M = root.SLHazardEffect.model(); M.groups.forEach(function (g) { G[g.id] = g; });
+        rs.forEach(function (r) { r.path.conditions.forEach(function (c) { if (c.level === 'aircraft' && by[c.fcId]) _arr(c.groups).forEach(function (i) { if (G[i] && G[i].sysId) (ed[G[i].sysId] = ed[G[i].sysId] || {})[c.fcId] = 1; }); }); });
+        rs.forEach(function (r) { r.path.zones.direct.forEach(function (z) { z.functions.forEach(function (f) { if (f.sysId && ed[f.sysId]) (zn[z.code] = zn[z.code] || {})[f.sysId] = 1; }); }); });
+        S = {}; Object.keys(ed).forEach(function (s) { S[s] = 1; });
+        return { path: true, zones: Object.keys(zn).sort(), zoneNotes: Object.keys(zn).sort().map(function (z) { return { zone: z, systems: Object.keys(zn[z]).sort() }; }), fcEdges: [].concat.apply([], Object.keys(ed).sort().map(function (s) { return Object.keys(ed[s]).map(function (f) { return [s, f]; }); })), tripped: T, directSystems: Object.keys(S).sort(), knockOn: [], downSystems: Object.keys(S).sort(), breaches: [],
+            within: rs.every(function (r) { return r.kind === 'ROTOR' && r.path.verdict === 'meets'; }), unknown: rs.reduce(function (n, r) { return n + _arr(r.path.unknown).length; }, 0),
+            retention: T.filter(function (c) { return c.severity === 'Catastrophic'; }).map(function (c) { return ret[c.fcId] || { fcId: c.fcId, state: 'none' }; }) };
     }
     function _sectionFull(row, ctx) {
         var rs = _risksOf(row.praId), zones = zonesOf(row, rs), dm = _dyn(row.praId), b = [];
@@ -1040,8 +1173,11 @@
         // 5. results: what it reaches
         b.push({ k: 'part', text: '5. Results: what it reaches' });
         b.push({ k: 'part', level: 2, text: '5.1 Zones it reaches' });
+        var on = HP() && rs.length && rs.every(function (r) { return r.path; });
         b.push(P(zones.length ? _list(zones.map(zoneLabel)) + '.' : 'No zone is recorded for this risk yet: use Edit to tick the zones it reaches.'));
+        if (on) rs.forEach(function (r) { b = b.concat(HP().blocks(r.path, r.key, r.title.toLowerCase())); });
         b.push({ k: 'part', level: 2, text: '5.2 Equipment in those zones' });
+        if (on) b.push(P('Everything housed in those zones or routed through them, hit or not; what is hit is in 5.1.'));
         var eq = [];
         zones.forEach(function (z) { equipmentOf(z).forEach(function (e) {
             if (rs.length) { eq.push({ Zone: zoneLabel(z), System: e.system, 'Housed in the zone': e.housed.join('; ') || 'None', 'Routed through it': e.routed.join('; ') || 'None' }); return; }
@@ -1057,7 +1193,13 @@
         else b.push(P('No function is traced to the equipment in these zones yet.'));
         // 6. results: what is lost
         b.push({ k: 'part', text: '6. Results: what is lost' });
-        if (!dm || !zones.length) b.push(P('Nothing is worked out until the zones are recorded.'));
+        if (on) {
+            rs.forEach(function (r) { if (r.kind === 'ROTOR' && !r.inputsReady) { b.push(P('**' + r.title + '.** Not worked out until its disc numbers are in (section 4).')); return; } if (rs.length > 1) b.push(P('**' + r.title + '**')); b = b.concat(HP().lossBlocks(r.path, r.key, r.kind === 'ROTOR' ? 'one piece from the ' + r.title.toLowerCase() : 'one ' + r.title.toLowerCase())); });
+            b.push(P('**Systems hit.** ' + (function () { var S = {}; rs.forEach(function (r) { r.systems.forEach(function (s) { S[s] = 1; }); }); return Object.keys(S).length ? _list(Object.keys(S).sort().map(_sysName)) + '.' : 'None: nothing hit is linked to a system.'; })()));
+            if (dm && _arr(dm.knockOn).length) b.push(P('**Systems that depend on what is in these zones.** ' + _list(dm.knockOn.map(function (k) { return (_nd(k.name) || _sysName(k.id)) + ' (through ' + (_nd(k.from) || 'the cascade') + ')'; })) + '.'));
+            dm = _pathDm(dm, rs); var lp = lossFigure(row, dm, ctx.C); if (lp) b.push(lp);
+        }
+        else if (!dm || !zones.length) b.push(P('Nothing is worked out until the zones are recorded.'));
         else {
             var down = _arr(dm.downSystems);
             b.push(P('**Systems lost directly.** ' + (dm.directSystems.length ? _list(dm.directSystems.map(_sysName)) + '.' : 'None: nothing in these zones is traced to a system.')));
@@ -1074,7 +1216,7 @@
         var seenQ = {};
         rs.forEach(function (r) {
             if (r.kind === 'ROTOR' && !r.inputsReady) { b.push(P('Not decided yet: nothing is asked for ' + r.title.toLowerCase() + ' until its disc numbers are in and the hazard ratio is worked out (section 4).')); return; }
-            if (!r.questions.length) b.push(P(r.kind === 'ROTOR' ? 'Nothing to choose for ' + r.title.toLowerCase() + ': every set of lanes in reach is within the AC 20-128A limits or never reached together (section 4).' : 'Nothing to choose for ' + r.title.toLowerCase() + ': no two lanes of one job are reached together.'));
+            if (!r.questions.length) b.push(P(r.kind === 'ROTOR' ? (HP() && r.path && r.path.verdict === 'unknown') ? 'No verdict yet for ' + r.title.toLowerCase() + ': the job of a part in the path is not known (section 6).' : 'Nothing to choose for ' + r.title.toLowerCase() + ': every set of lanes in reach is within the AC 20-128A limits or never reached together (section 4).' : 'Nothing to choose for ' + r.title.toLowerCase() + (HP() ? ': no single event reaches a hazardous or catastrophic failure condition.' : ': no two lanes of one job are reached together.')));
             r.questions.forEach(function (q) {
                 if (seenQ[q.id]) return; seenQ[q.id] = 1;
                 var o = optionOf(q);
@@ -1085,6 +1227,7 @@
         b.push({ k: 'part', text: '8. Retention of catastrophic outcomes' });
         var ret = dm ? _arr(dm.retention) : [];
         if (!ret.length) b.push(P('No catastrophic outcome is reached by this risk on the model.'));
+        if (dm && dm.within) b.push(P('The chance of each catastrophic outcome below is within the limits AC 20-128A accepts (section 4.1).'));
         ret.forEach(function (x) { b.push(P(fcLabel(x.fcId) + ': ' + retentionWords(x.state) + '.')); });
         // 9. conclusion
         b.push({ k: 'part', text: '9. Summary of results' });   // v2.6: what the tool works out; the conclusion itself is the engineer's (part 12)
@@ -1223,6 +1366,7 @@
         },
         step: function (n) { state.step = n; render(); },
         pick: function (qid, opt) { answer(qid, opt); forget(); var F = frame(); if (F) F.answered(qid); },
+        job: function (key, v) { var P = root.SLHazardPath; if (!P) return; if (P.setJob(key, v).ok) { _cache = null; forget(); if (ZA() && ZA().forget) ZA().forget(); render(); } },
         sign: function (key) { sign(key); forget(); render(); },
         next: function () { var res = compute(); if (!res) return; var i = res.risks.findIndex(function (r) { return r.key === state.risk; }); var nx = res.risks.slice(i + 1).concat(res.risks.slice(0, i + 1)).find(function (r) { return riskStatus(r).state !== 'done'; }); ui.risk(nx ? nx.key : null); },
         report: report,
