@@ -1230,8 +1230,8 @@
         } catch (_) {}
         _licensedThenMfaThenLift(sb, session, function () { _syncThenLift(); });
       } else {
-        _awayAtOpen = 0;   // nothing was restored
         const offlineEmail = _desktopOfflineRestore();
+        _awayAtOpen = 0;   // nothing was restored: from here a SIGNED_IN is the person signing in
         if (offlineEmail) {
           try { console.info('[auth-gate] desktop: stored login for ' + offlineEmail + ' opens the app offline; will refresh when the network returns'); } catch (_) {}
           try { if (typeof window.setSignupEmail === 'function') window.setSignupEmail(offlineEmail); } catch (_) {}
