@@ -53,7 +53,7 @@ vm.createContext(ctx);
 vm.runInContext(fnSrc(H, 'ftaNodeWarnings') + '\n' + fnSrc(H, 'formatNodeActualLine'), ctx);
 const NW = (n, r) => vm.runInContext('ftaNodeWarnings', ctx)(n, r);
 const keys = (n, r) => NW(n, r).map(w => w.key).join(',');
-check('a leaf held at the strictest allocation', keys({ type: 'basic', _sharedStrictest: { instances: 3, fromPageName: 'T2' } }) === 'shared-strictest' && /across 3 trees \(from T2\)/.test(NW({ type: 'basic', _sharedStrictest: { instances: 3, fromPageName: 'T2' } })[0].text));
+check('a leaf held at the strictest allocation', keys({ type: 'basic', _sharedStrictest: { instances: 3, fromPageName: 'T2' } }) === 'shared-strictest' && /Used in 3 places: held at the most conservative allocation \(from T2\)/.test(NW({ type: 'basic', _sharedStrictest: { instances: 3, fromPageName: 'T2' } })[0].text));
 check('a leaf stricter than achievable names both numbers', keys({ type: 'basic', _feasibilityViolation: { achievable: 1e-6, allocated: 1e-9, delta: 1000 } }) === 'feasibility' && /P=1\.00E-6.*P=1\.00E-9.*1000\.0 times/.test(NW({ type: 'basic', _feasibilityViolation: { achievable: 1e-6, allocated: 1e-9, delta: 1000 } })[0].text));
 check('a gate with every note it has, not just the first', keys({ type: 'gate', gateType: 'PAND', _probCompromised: true, _dynStatic: { mode: 'bound', reason: 'x' } }) === 'independence,dyn-pand-bound');
 check('the top event over its target is a warning with the numbers and the %', (() => { const w = NW({ type: 'gate', gateType: 'OR', probability: 6e-10, _bddActualProb: 6.6e-10 }, true); return w.length === 1 && w[0].key === 'actual-over' && w[0].sev === 'warn' && /P=6\.60E-10 against the target P=6\.00E-10 \(10% over\)/.test(w[0].text); })());

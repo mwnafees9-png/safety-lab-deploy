@@ -1088,14 +1088,96 @@ function _slSharedStrictestRound() {
     if (_slStrictestBusy) return null;
     if (typeof slSharedStrictestPass !== 'function' || typeof slClearSharedStrictest !== 'function') return null;
     const pages = _slRootAllocationPages();
-    if (pages.length < 2) return null;                        // nothing to share between
+    if (!pages.length) return null;
     _slStrictestBusy = true;
+    // 25 Dec 2026: this round IS the allocation of the project. Opening a tree shows it (calculateAllProbabilities) and no longer
+    // works its own out. Before, opening a tree with a repeated event reshuffled its budgets and then summed every other tree
+    // bottom up over the top of theirs, so one event had two numbers until the next full round (12 of the 28 shared events of
+    // the Aeolus, 47 of the Petrel's 190, depending on which tree had been opened last).
+    const caps = new Map();
     try {
+      let res = null;
+      for (let c = 0; c < 12; c++) {
+        res = _slSettleShared(pages, caps);
+        const more = _slCloseCaps(pages, caps);
+        if (res) res.closing = caps.size;
+        if (!more) break;
+        if (c === 11 && res) res.settled = false;
+      }
+      try { if (typeof window !== 'undefined') window._slStrictestUnsettled = !!(res && res.settled === false); } catch (_) {}
+      _slRoundMemo = { key: _slRoundKey(), res: res, ids: new Set(_slAllocationOrder(pages).map(function (p) { return p.id; })) };
+      return res;
+    } catch (e) {
+        _slRoundMemo = { key: null, res: null, ids: null };   // nothing settled: the open tree is worked out by itself, never shown half done
+        try { console.warn('[allocation] the project round stopped', e); } catch (_) {}
+        return null;
+    } finally { _slStrictestBusy = false; }
+}
+// 25 Dec 2026: "never over-allocate" for a tree whose own logic makes the exact total differ from its gate-by-gate split (a repeated
+// event under an AND, an FDEP, a NOT, a common cause group that counts). The close used to run on the open tree only, on its
+// nodes, shared ones included. It is worked out here for every tree, once the shared budgets have settled, and handed back as
+// limits on the tree's own events: what is held by another tree is left alone, the rest share what remains by importance (the
+// 56.46 rule), scaled so the exact total ends at or under the target. The limits go through the same hold as every shared
+// budget, so the events have the same number everywhere and their siblings take up the room.
+function _slCloseCaps(pages, caps) {
+    if (typeof computeExactProbability !== 'function' || typeof _allocNeedsExactClose !== 'function') return false;
+    let added = false;
+    // every tree, a tree reached through a transfer included: each has to meet the budget it is given (what stands on its top)
+    _slAllocationOrder(pages).forEach(function (p) {
+        const root = p.root;
+        delete root._exactCloseRefused;
+        let plan = null; try { plan = _allocCcfPlan(root); } catch (_) { plan = null; }
+        if (!_allocNeedsExactClose(root) && !(plan && plan.counted.length)) return;
+        const target = root.probability;
+        if (!(target > 0)) return;
+        const vars = new Map(), seen = new Set([p.id]);
+        (function walk(n, d) {
+            if (!n || d > 400) return;
+            const to = n.transferOutTo || (n.gateType === 'TRANSFER' ? n.linkedPageId : null);
+            if (to) { if (!seen.has(to)) { seen.add(to); const q = ftaPages.find(function (x) { return x && x.id === to; }); if (q && q.root) walk(q.root, d + 1); } return; }
+            if (n.type !== 'gate') { if (!slIsSetEvent(n)) { const lid = n.logicalId != null ? n.logicalId : n.id; if (!vars.has(lid)) vars.set(lid, []); vars.get(lid).push(n); } return; }
+            (n.children || n._children || []).forEach(function (c) { walk(c, d + 1); });
+        })(root, 0);
+        if (!vars.size) return;
+        const keep = []; vars.forEach(function (ns) { ns.forEach(function (n) { keep.push([n, n.probability]); }); });
+        try {
+            _withAllocCcfView(root, function () {
+                const cur = new Map(), fixed = new Set();
+                vars.forEach(function (ns, lid) { cur.set(lid, Math.min.apply(null, ns.map(function (n) { return n.probability; }))); if (ns.some(function (n) { return n._sharedStrictest && !n._sharedStrictest.own && !n._sharedStrictest.closed; })) fixed.add(lid); });
+                const at = function (v) { vars.forEach(function (ns, lid) { ns.forEach(function (n) { n.probability = v(lid); }); }); const e = computeExactProbability(root); return e && isFinite(e.prob) ? e.prob : 0; };
+                if (at(function (l) { return cur.get(l); }) <= target * (1 + 1e-6)) return;
+                // what the held events take on their own; if that alone is too much, everything is scaled
+                let free = new Set(Array.from(vars.keys()).filter(function (l) { return !fixed.has(l); }));
+                if (!free.size || at(function (l) { return fixed.has(l) ? cur.get(l) : 0; }) >= target) free = new Set(vars.keys());
+                const base = new Map(cur);
+                if (free.size <= 30 && typeof _computeBirnbaumPerVariable === 'function') {
+                    at(function (l) { return cur.get(l); });
+                    const B = _computeBirnbaumPerVariable(root, vars);
+                    if (B) free.forEach(function (l) { const b = B.get(l) || 0; if (b > 0) base.set(l, Math.min(0.9999, target / free.size / b)); });
+                }
+                const v = function (k) { return function (l) { return free.has(l) ? Math.min(0.9999, base.get(l) * k) : cur.get(l); }; };
+                let lo = 0, hi = 1;
+                while (at(v(hi)) <= target && hi < 1e9) { lo = hi; hi *= 4; }
+                for (let i = 0; i < 60; i++) { const m = 0.5 * (lo + hi), q = at(v(m)); if (q <= target) { lo = m; if ((target - q) / target < 1e-4) break; } else hi = m; }
+                free.forEach(function (l) {
+                    const n = vars.get(l)[0], q = v(lo)(l); if (!(q > 0)) return;
+                    const key = (typeof window !== 'undefined' && window.SLFcTrees && window.SLFcTrees.keyOf && window.SLFcTrees.keyOf(n)) || l, had = caps.get(key);
+                    if (!had || q < had.p * (1 - 1e-9)) { caps.set(key, { p: q, page: p }); added = true; }
+                });
+            }, plan);
+        } catch (e) {
+            if (!(e && (e.name === 'BDDExplosionError' || e.name === 'CircularTransferError'))) throw e;
+            if (e.name === 'BDDExplosionError') root._exactCloseRefused = true;   // the warning pill says so; the repeated event is still one number
+        } finally { keep.forEach(function (x) { x[0].probability = x[1]; }); }
+    });
+    return added;
+}
+function _slSettleShared(pages, caps) {
         const order = _slAllocationOrder(pages);
         slClearSharedStrictest();
         const memo = new Map();
         _slAllocateTrees(pages, order, memo);                 // natural apportionment
-        let res = slSharedStrictestPass();
+        let res = slSharedStrictestPass(null, { caps: caps });
         // 17 Dec 2026: one pass was not enough. Holding a node at its strictest changes what its tree hands the nodes under
         // it, so a node shared further down could be held at a number read before that change (the emergency bus at 1e-6
         // while its own tree could give it 2.5e-9). The round repeats: allocate under the holds, read every instance again,
@@ -1115,17 +1197,13 @@ function _slSharedStrictestRound() {
             const held = new Set();
             ftaPages.forEach(function (pg) { if (!pg || !pg.root) return; (function w(n) { if (!n) return; if (n._sharedStrictest && !n._sharedStrictest.own) held.add(n); (n.children || n._children || []).forEach(w); })(pg.root); });
             slClearSharedStrictest();
-            res = slSharedStrictestPass(held, { prev: used, tol: TOL, dir: res.dir, byLid: res.byLid });
+            res = slSharedStrictestPass(held, { prev: used, tol: TOL, dir: res.dir, byLid: res.byLid, caps: caps });
             if (!res) break;
             used = res.used;
             if (res.settled) break;
         }
         if (res) { res.passes = k + 1; if (!res.settled && k >= GUARD) res.settled = false; }
-        try { if (typeof window !== 'undefined') window._slStrictestUnsettled = !!(res && res.settled === false); } catch (_) {}
-        _slRoundMemo = { key: _slRoundKey(), res: res };
         return res;
-    } catch (_) { return null; }
-    finally { _slStrictestBusy = false; }
 }
 try { window._slSharedStrictestRound = _slSharedStrictestRound; } catch (_) {}
 // 19 Dec 2026: the round only needs to run when something it reads has changed. It reads the trees, their targets and the
@@ -1133,13 +1211,40 @@ try { window._slSharedStrictestRound = _slSharedStrictestRound; } catch (_) {}
 // rule. A recalculation with none of those changed (opening a tree, selecting a node, redrawing) keeps the holds it has, so
 // the round's cost (about 0.4 s on the Petrel's 334 trees, which have to settle together) is paid once per edit, not on
 // every redraw. A direct call (a budget decision signed, a test) always runs it.
-let _slRoundMemo = { key: null, res: null };
+// 25 Dec 2026: what the round reads of the trees, and the budgets it left on their events, as one number. The open tree is no
+// longer worked out on every call, so an edit that recalculates before it is saved, or anything that writes over an event's
+// budget, has to be seen here and not only through SLDataChange. A few milliseconds on the largest demo.
+function _slAllocFp() {
+    let h = 5381, count = 0;
+    const add = function (v) { const t = (v == null) ? '' : (typeof v === 'object') ? JSON.stringify(v) : String(v); for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) | 0; h = ((h * 33) ^ 124) | 0; };
+    // nine digits: opening a tree works the weights out again and moves the last digit, which is no change
+    const num = function (v) { add((typeof v === 'number' && isFinite(v)) ? v.toPrecision(9) : v); };
+    const weighted = !!(typeof ftaConfig !== 'undefined' && ftaConfig && ftaConfig.apportion === 'weighted');
+    (ftaPages || []).forEach(function (p) {
+        if (!p || !p.root || p.verifies || p.mode === 'bottom-up') return;
+        add(p.id); add(p.missionProfileId);
+        (function w(n, d) {
+            if (!n || d > 400) return;
+            count++; add(d); add(n.id); add(n.logicalId); add(n.type); 
+            if (n.type === 'gate') { add(n.gateType); add(n.votingK); add(n.transferOutTo || (n.gateType === 'TRANSFER' ? n.linkedPageId : '')); add(n.dalIndependence); if (n._dalCompromised) add('c'); if (n.prescribedRate) add(n.prescribedProb); }
+            else { num(n.probability); if (n.ccfGroup) { add(n.ccfGroup); add(n.beta); add(n.gamma); add(n.delta); add(n.ccfModel); } }
+            if (n.externalSource) add(n.externalSource); if (n.sysNode) add(n.sysNode); if (n.apxBudget != null) add(n.apxBudget);
+            if (n._pasteOrigin) { add(n._pasteOrigin.snapshotProb); add(n._pasteOverrideProb); add(n._pasteOriginDismissed); }
+            // the share each input gets, not the weight as written: one with none yet counts as an even share, and opening the tree writes that in
+            const kids = n.children || n._children || [];
+            if (weighted && kids.length > 1) { const ws = kids.map(function (c) { return _apportionWeight(c, kids.length, 'weighted'); }), sum = ws.reduce(function (a, b) { return a + b; }, 0) || 1; ws.forEach(function (x) { num(x / sum); }); }
+            kids.forEach(function (c) { w(c, d + 1); });
+        })(p.root, 0);
+    });
+    return count + ':' + (h >>> 0);
+}
+let _slRoundMemo = { key: null, res: null, ids: null };
 function _slRoundKey() {
     try {
         const dc = (typeof window !== 'undefined') ? window.SLDataChange : null;
         if (!dc || typeof dc.gen !== 'function') return null;
         const roots = _slRootAllocationPages();
-        return dc.gen() + '|' + ((typeof ftaConfig !== 'undefined' && ftaConfig && ftaConfig.apportion) || '') + '|' + roots.map(function (p) { return p.id + ':' + p.targetP; }).join(',');
+        return dc.gen() + '|' + _slAllocFp() + '|' + ((typeof ftaConfig !== 'undefined' && ftaConfig && ftaConfig.apportion) || '') + '|' + roots.map(function (p) { return p.id + ':' + p.targetP; }).join(',');
     } catch (_) { return null; }
 }
 function _slSharedStrictestRoundIfChanged() {
@@ -1300,7 +1405,7 @@ function _slApplyExactTops() {
     if (typeof computeExactProbability !== 'function' || typeof ftaPages === 'undefined' || !Array.isArray(ftaPages)) return;
     const activePage = ftaPages.find(p => p && p.id === activeFTAPageId) || null;
     // Display normalization of intermediate gates on the open page (Phase 56.44), unchanged.
-    if (activePage && activePage.root && typeof _hasRepeatedLogicalIds === 'function' && _hasRepeatedLogicalIds(activePage.root)) {
+    if (activePage && activePage.root && !_slAllocationRolePageIds().has(activePage.id) /* 25 Dec 2026: a budget is not replaced by a sum */ && typeof _hasRepeatedLogicalIds === 'function' && _hasRepeatedLogicalIds(activePage.root)) {
         if (typeof _flagGatesWithSharedSubtreeEvents === 'function') _flagGatesWithSharedSubtreeEvents(activePage.root);
         if (typeof _normalizeIntermediateGatesForSharedEvents === 'function') _normalizeIntermediateGatesForSharedEvents(activePage.root);
     }
@@ -1366,7 +1471,10 @@ function calculateAllProbabilities() {
             // averaged rate × total mission hours). This gives BE leaves the correct
             // operational-rate headroom for hazards that only matter during specific phases.
             const tc = _computeTopAllocatorContext();
-            allocateTopDown(rootPage.root, tc.topProbAtExposure, ftaConfig.apportion, new Set());
+            // 25 Dec 2026: a tree of the project's allocation already holds its numbers (the round above): they are shown, not
+            // worked out again. Only a tree the round does not cover (no target of its own yet) is allocated here, by itself.
+            const inRound = !!(_slRoundMemo && _slRoundMemo.ids && _slRoundMemo.ids.has(rootPage.id));
+            if (!inRound) allocateTopDown(rootPage.root, tc.topProbAtExposure, ftaConfig.apportion, new Set());
             // Phase 56.18c — recompute gate effective probabilities with caps.
             _recomputeEffectiveWithExternalCaps(rootPage.root);
             // 19 Dec 2026: and in every tree this one hands a budget to. The pass stops at a transfer (17 Dec), and the trees
@@ -1381,14 +1489,14 @@ function calculateAllProbabilities() {
             // Falls back to Phase 56.41 strictest-propagation when BDD isn't
             // available (computeExactProbability undefined).
             let rebalanced = false;
-            delete rootPage.root._exactCloseRefused;
+            if (!inRound) delete rootPage.root._exactCloseRefused;
             // 27 Oct 2026: not only a repeated event: an FDEP or a NOT gate also make the exact total
             // differ from the split (_allocNeedsExactClose). 28 Oct 2026: and a common cause group whose
             // members meet at an AND gate with no independence claim, or a compromised one (_allocCcfPlan);
             // the close then runs in the allocation view, which leaves out the groups that do not count.
             const _ccfPlan = _allocCcfPlan(rootPage.root);
             _markAllocCcf(rootPage.root, _ccfPlan);
-            if (typeof _allocNeedsExactClose === 'function'
+            if (!inRound && typeof _allocNeedsExactClose === 'function'
                 && (_allocNeedsExactClose(rootPage.root) || _ccfPlan.counted.length > 0)
                 && typeof mcsAwareRebalance === 'function'
                 && typeof computeExactProbability === 'function') _withAllocCcfView(rootPage.root, () => {
@@ -1412,10 +1520,16 @@ function calculateAllProbabilities() {
                     if (e.name === 'BDDExplosionError') rootPage.root._exactCloseRefused = true;   // 27 Oct 2026: the warning pill says so (a circle says so itself, fta_loops.js)
                 }
             }, _ccfPlan);
-            if (!rebalanced) {
+            // the gates of the trees just allocated here, and of no other: a budget is never summed from below (17 Dec 2026)
+            const mine = inRound ? [] : _slAllocationOrder([rootPage]);
+            if (inRound) {
+                // a tree whose exact total differs from its gate-by-gate one shows its target on top; the exact total is beside it
+                if (typeof _allocNeedsExactClose === 'function' && (_allocNeedsExactClose(rootPage.root) || _ccfPlan.counted.length > 0)) rootPage.root.probability = tc.topProbAtExposure;
+            }
+            else if (!rebalanced) {
                 const touched = _propagateStrictestAcrossSharedEvents(rootPage.root);
                 if (touched > 0) {
-                    ftaPages.forEach(page => { if (page.root) calcBottomUp(page.root, new Set()); });
+                    mine.forEach(page => { if (page.root) calcBottomUp(page.root, new Set()); });
                 }
             } else {
                 // mcsAwareRebalance already set every leaf probability + lambda.
@@ -1427,7 +1541,7 @@ function calculateAllProbabilities() {
                 // restore it after — the BDD-exact override (further down) will
                 // surface the true reconstruction on _bddActualProb.
                 const targetTop = tc.topProbAtExposure;
-                ftaPages.forEach(page => { if (page.root) calcBottomUp(page.root, new Set()); });
+                mine.forEach(page => { if (page.root) calcBottomUp(page.root, new Set()); });
                 if (typeof targetTop === 'number' && isFinite(targetTop)) {
                     rootPage.root.probability = targetTop;
                     delete rootPage.root.lambda;   // Phase 61 — allocation trees are probability-only

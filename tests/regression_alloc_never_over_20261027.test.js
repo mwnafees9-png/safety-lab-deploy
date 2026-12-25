@@ -106,7 +106,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    res.push({name,mode:ftaConfig.mode,target:r.probability,actual:r._bddActualProb,exact:ex,ratio:(typeof ex==='number'&&r.probability)?(ex/r.probability):null});
   }
   return res;});
-        const CLOSE = ['S3_OR_of_ANDs_sharedA', 'S4_AND_of_ORs_sharedA', 'S5_AND_sharedBoth', 'S12_deep_shared', 'S17_FDEP', 'S18_NOT', 'S19_big_shared'];
+        // 25 Dec 2026: the FDEP case is at or under, not closed tight: a budget is split by the gates and only ever tightened by the close, so each event has one number in every tree
+        const CLOSE = ['S3_OR_of_ANDs_sharedA', 'S4_AND_of_ORs_sharedA', 'S5_AND_sharedBoth', 'S12_deep_shared', 'S18_NOT', 'S19_big_shared'];
         check('the sweep ran every case on a top-down tree', out.length >= 15 && out.every(o => o.mode === 'top-down' && typeof o.exact === 'number'), JSON.stringify(out.filter(o => o.err || typeof o.exact !== 'number')).slice(0, 200));
         out.forEach(o => {
             check(o.name + ': at or under its target', typeof o.ratio === 'number' && o.ratio <= 1 + 1e-9, String(o.ratio));

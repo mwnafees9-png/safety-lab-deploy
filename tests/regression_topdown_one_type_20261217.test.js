@@ -63,7 +63,7 @@ check('[S] a node held earlier in the round stays held, naming its source tree',
 check('[C] a branch whose inputs are all held is held at what they can take', /function _slBranchCapacity\(/.test(Q) && /capB < natB \* 0\.9999/.test(Q));
 check('[C] a number typed in the CoFFE holds nothing', /function slApxCap\(node\) \{ return null; \}/.test(Q));
 check('[C] the CoFFE has four screens and no budget or independence input', /steps: \['Failure condition', 'Name what can happen', 'Answer the quick questions', 'Check and send'\]/.test(C) && !/function setBudget\(|function setIndep\(|function stepFeeds\(|data-apx-xc="bud\|/.test(C));
-check('pins: fta_quant_modules 66.41, helpers_modules 3.83, event_reuse 1.6, apx_coffe 2.1', ['fta_quant_modules.js?v=66.41"', 'helpers_modules.js?v=3.83"', 'event_reuse.js?v=1.6"', 'apx_coffe.js?v=2.1"'].every(x => IDX.indexOf(x) > 0));
+check('pins: fta_quant_modules 66.42, helpers_modules 3.84, event_reuse 1.7, apx_coffe 2.1', ['fta_quant_modules.js?v=66.42"', 'helpers_modules.js?v=3.84"', 'event_reuse.js?v=1.7"', 'apx_coffe.js?v=2.1"'].every(x => IDX.indexOf(x) > 0));
 check('no em dash in this suite', fs.readFileSync(__filename, 'utf8').indexOf('\u2014') < 0);
 
 // ---- in the real app ---------------------------------------------------------------------------------------------------

@@ -4109,9 +4109,9 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- 2 Nov 2026 (items 50, 29): fmes_merge.js (SLFmesMerge): FMES effects that say the same thing, merged on Accept within one detection; type_codes.js (SLTypeCodes): your own part types, events share their rate and model -->
     <script src="fmes_merge.js?v=1.0" defer></script>
     <script src="type_codes.js?v=1.0" defer></script>
-    <script src="fta_quant_modules.js?v=66.41" defer></script>
+    <script src="fta_quant_modules.js?v=66.42" defer></script>
     <!-- P2 batch 2 — FTA/golden-thread view layer + data operations layer, moved verbatim from safety_lab.js. Pure runtime declarations; load anywhere before the monolith. -->
-    <script src="event_reuse.js?v=1.6" defer></script>
+    <script src="event_reuse.js?v=1.7" defer></script>
     <!-- Phase 66.29 — MAC as minimum acceptable CAPABILITY, and the three lanes one
          declaration implies (total loss / partial loss / malfunction). Pure derivation;
          loaded before its consumers. -->
@@ -4125,7 +4125,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
          boundary rule, and derived display text. Pure; loaded before its consumers. -->
     <script src="node_identity.js?v=1.1" defer></script>
     <script src="node_identity_ui.js?v=1.6" defer></script>
-    <script src="fta_view_modules.js?v=66.63" defer></script>
+    <script src="fta_view_modules.js?v=66.64" defer></script>
     <!-- 13 Oct 2026 (fix G) — SLFtaEdit: the fault tree built by hand (toolbox, drawn connections, unattached nodes, canvas λ/P, model link, overview map) and the ONE change path (SLFtaEdit.applyEdit). After fta_view_modules.js. -->
     <script src="fta_canvas_edit.js?v=1.2" defer></script>
     <!-- 27 Oct 2026 (customer report): fta_warn_pill.js (SLFtaWarn): the fault tree canvas's warning pill and the properties box warnings. After fta_view_modules.js. -->
@@ -4147,7 +4147,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- P2 batch 4 — bulk runtime-helper layer (125 machine-validated segments, 426 functions), moved verbatim from safety_lab.js. NOTE: contains two historical _stableStringify defs in original order — later one wins, same as in the monolith. -->
     <!-- 12 Nov 2026 (live team data): content_guard.js (SLContentGuard) is the one rule every writer asks before a save: would this remove a large part of the project? -->
     <script src="content_guard.js?v=1.0" defer></script>
-    <script src="helpers_modules.js?v=3.83" defer></script>
+    <script src="helpers_modules.js?v=3.84" defer></script>
     <script src="cloud_writer.js?v=1.5" defer></script>
     <script src="severity_axes.js?v=1.36" defer></script>
     <!-- 5 Sep 2026 — levers 2 + 3: escapes per phase; aircraft / crew levels derived from the MAC and the Task Analysis. -->
@@ -4298,7 +4298,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="ffs_module.js?v=1.32" defer></script>
     <!-- Phase D gap 1 (§3.5) — ASA working surface: deterministic triage + measured MF&MS re-run (born modular; upgrades the ASA F.4 gate). -->
     <script src="asa_triage.js?v=1.15" defer></script>
-    <script src="idp_seed_trees.js?v=1.8" defer></script>
+    <script src="idp_seed_trees.js?v=1.9" defer></script>
     <!-- Golden Thread integrity sweep + link bindings (born modular). -->
     <script src="gt_integrity.js?v=1.9" defer></script>
     <!-- App Q output-set harness. MUST load after gt_integrity.js: it wraps
@@ -4587,7 +4587,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="fha_phase_cover.js?v=1.1" defer></script>
     <script src="fc_tree_flow.js?v=1.05" defer></script>
     <!-- 24 Oct 2026: fc_auto_trees.js (SLFcTrees): every Major-or-worse failure condition the 1309 chart sends to a quantitative analysis (or whose chart is not answered) gets its PASA or PSSA tree, its top event filled in; a system tree takes the stricter of the aircraft allocation and its class target. After fc_tree_flow.js. -->
-    <script src="fc_auto_trees.js?v=2.2" defer></script>
+    <script src="fc_auto_trees.js?v=2.3" defer></script>
     <!-- 30 Oct 2026: fc_link.js (SLFcLink): a PASA or PSSA tree's link always comes from the failure condition it was made for; picking another condition opens that condition's own tree (no question); hand-built trees live in Standalone; old wrong links are fixed quietly with a change-log note; ANEM gets each condition's FCIM mode and fills the empty tree. After fc_auto_trees.js. -->
     <script src="fc_link.js?v=2.0" defer></script>
     <!-- 8 Nov 2026 (live student data): fta_dedupe.js (SLFtaDedupe) cleans up duplicate auto trees once per project load, before the first sweep (copies with nothing extra are kept aside in projectConfig.retiredDuplicateTrees, extra events merged into the original, real work left flagged for review). stale_revive.js (SLStaleRevive) relinks rows marked stale when their function or failure condition comes back (asks when the name changed) and clears aircraft trees a system change wrongly flagged obsolete. After fc_auto_trees.js, rename_guard.js and safety_lab.js; fta_dedupe.js before stale_revive.js. -->

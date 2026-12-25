@@ -1599,15 +1599,9 @@ function slRenderEventReuse() {
         if (info && info.held) {
             const h = info.held;
             html += '<div style="color:#b45309;"><b>&#9888; Held at the strictest allocation:</b> P=' +
-                    esc(Number(h.prob).toExponential(3)) + ' (&asymp;' + esc(Number(h.rate).toExponential(2)) + '/FH)' +
-                    ' &mdash; this tree would have apportioned ' + esc(Number(h.naturalProb).toExponential(3)) +
-                    '. The stricter requirement comes from <b>' + esc(h.fromPageName) + '</b> (' + h.instances +
-                    ' instances across the model). <span style="color:var(--color-text-tertiary);">One physical item carries one requirement; the released budget goes to this gate&rsquo;s other children.</span></div>';
-        }
-        if (info && info.conflict) {
-            html += '<div style="color:#b45309;"><b>&#9888; Shared across trees with DIFFERENT exposure models</b> (' +
-                    esc(info.conflict.modes.join(', ')) + ') &mdash; the budgets are not comparable, so no strictest requirement ' +
-                    'has been applied. Reconcile the exposure model, or model these as separate events.</div>';
+                    esc(Number(h.prob).toExponential(3)) + ' per flight' +
+                    ' &mdash; this place would have been given ' + esc(Number(h.naturalProb).toExponential(3)) +
+                    '. The stricter requirement comes from <b>' + esc(h.fromPageName) + '</b> (' + h.instances + (h.instances === 1 ? ' place' : ' places') + ' in the project). <span style="color:var(--color-text-tertiary);">One physical item carries one requirement; the released budget goes to this gate&rsquo;s other children.</span></div>';
         }
     } catch (_) {}
     try {

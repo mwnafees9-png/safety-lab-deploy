@@ -1,4 +1,5 @@
 // ============================================================================
+// idp_seed_trees.js, v1.9 (25 Dec 2026): note() also speaks for the other trees when their exposure counts more than the linked row (SLFcTrees.exposureNote).
 // idp_seed_trees.js, v1.8 (25 Dec 2026, night): THE TOOL'S OWN NUMBERS ARE NOT AN ENGINEER'S EDIT.
 // Found on the live site after v1.7 shipped. "Has anyone edited this tree" compared the whole tree with its birth, its
 // probabilities included, and the app works out the budgets of every tree the first time it is calculated. So every tree
@@ -435,7 +436,8 @@
 
     // ---- what the tree on screen has to say about itself: one line above the canvas --------------------------------
     function note(p) {
-        if (!p || String(p.id).indexOf('idp-pg-') !== 0) return null;
+        if (p && String(p.id).indexOf('idp-pg-') !== 0) { var T0 = _fcT(); try { if (typeof ftaConfig !== 'undefined' && ftaConfig && ftaConfig.exposureSource === 'manual') return null; return T0 && T0.exposureNote ? T0.exposureNote(p) : null; } catch (_) { return null; } }   // any other tree: only what its exposure counts (typed in by hand: that is the engineer's)
+        if (!p) return null;
         var tm = p._idpTime ? 'Its exposure now counts ' + p._idpTime.now + '; before 25 Dec 2026 it counted ' + (p._idpTime.was || 'less') + ' only, so the probability came out too low. ' : '';
         if (p._idpStale) return { kind: 'stale', text: tm + 'This tree was edited, so its events were not changed: ' + p._idpStale + '.' };
         var L = Array.isArray(p._idpLeftOut) ? p._idpLeftOut : [], out = [];
@@ -450,7 +452,7 @@
         if (!N || !tb || !tb.parentNode) { if (bar) bar.remove(); return; }
         if (!bar) { bar = document.createElement('div'); bar.id = 'sl-idp-note'; bar.className = 'sl-int-banner'; tb.parentNode.insertBefore(bar, tb); }
         bar.textContent = ''; var pill = document.createElement('span'); pill.className = 'sl-int-pill'; pill.textContent = N.kind === 'stale' ? 'Needs your decision' : N.kind === 'rebuilt' ? 'Rebuilt' : N.kind === 'time' ? 'Exposure corrected' : 'Phases'; var tx = document.createElement('span'); tx.textContent = N.text; bar.appendChild(pill); bar.appendChild(tx);
-        if (N.kind === 'rebuilt' || N.kind === 'time') { var b = document.createElement('button'); b.type = 'button'; b.className = 'action-btn'; b.textContent = 'OK, hide this'; b.onclick = function () { delete p._idpNote; delete p._idpTime; try { if (typeof scheduleAutosave === 'function') scheduleAutosave(); } catch (_) {} afterRender(); }; bar.appendChild(b); }
+        if (N.kind === 'rebuilt' || N.kind === 'time') { var b = document.createElement('button'); b.type = 'button'; b.className = 'action-btn'; b.textContent = 'OK, hide this'; b.onclick = function () { delete p._idpNote; delete p._idpTime; if (N.phases) p._fcTimeSeen = N.phases; try { if (typeof scheduleAutosave === 'function') scheduleAutosave(); } catch (_) {} afterRender(); }; bar.appendChild(b); }
     }
     function status() {
         var pages = _pages() || [];

@@ -243,49 +243,19 @@
     // construction: the cap can only REDUCE a child below its natural apportionment,
     // so every top target still closes exactly as before.
     //
-    // THE CURRENCY IS A RATE, NOT A PROBABILITY. What is invariant about a shared
-    // event is its rate; P depends on the window it is exposed over. Verification
-    // already works this way — one λ, re-derived into P per context. Allocation now
-    // mirrors it: compare instances on their window-normalised rate equivalent
-    // (-ln(1-P)/t, the "≈1.0E-9/FH" figure the canvas already prints), take the
-    // strictest, then render each destination tree's own P from it. Transporting a
-    // raw P instead would apply one tree's window to another tree's budget — for a
-    // takeoff-phase FC at 0.05 h against a 3 h mission tree that is a 60x error.
-    //
-    // MIXED EXPOSURE MODES ARE FLAGGED, NEVER RESOLVED. If one instance is
-    // continuous and another is latent on a test interval, their rate equivalents are
-    // not like-for-like. The pass records a conflict for the engineer instead of
-    // silently picking a winner — the same rule as an unreviewed interdependence cell.
+    // ONE ALLOCATION, CARRIED AS IT IS (25 Dec 2026, Waqas): "same event in multiple fault trees must have 1 allocation coming
+    // from their most conservative instance, that allocation cannot be re normalized again to exposure time, leverage that to
+    // reduce the allocations for its siblings" (it relaxes them). The number is the budget per flight. Until today the pass
+    // compared instances on a rate and turned the strictest back into a probability with each instance's own exposure time, so
+    // an event with an exposure time entered by hand in one tree got a second number; two instances on different exposure or
+    // repair settings were left with their own numbers as a "conflict"; and an event standing twice in ONE tree was left out.
+    // All three are one group now, held at the smallest budget any place gives it. The settings themselves still count where
+    // they belong, in the verification tree, which works each instance's probability out of the part's one failure rate.
     //
     // LIVE, NOT A RATCHET. Marks are cleared and recomputed on every pass, so
     // relaxing the strict tree lifts the cap and the loose trees re-tighten.
-    //
-    // KNOWN LIMIT, stated rather than hidden: exposure is read via
-    // _nodeExposureTime(node, ftaConfig.exposureTime), so per-NODE modes (latent
-    // dormancy, manual, active-phase) are honoured exactly, but a per-PAGE mission
-    // profile is not re-resolved for pages other than the active one. Every Aeolus
-    // tree is 3 h today, so this is future work, not a live defect.
     // ========================================================================
-    function _instExposure(node) {
-        try {
-            if (typeof _nodeExposureTime === 'function') {
-                const t = _nodeExposureTime(node, (typeof ftaConfig !== 'undefined' && ftaConfig && ftaConfig.exposureTime) || 1);
-                if (isFinite(t) && t > 0) return t;
-            }
-        } catch (_) {}
-        return (typeof ftaConfig !== 'undefined' && ftaConfig && ftaConfig.exposureTime) || 1;
-    }
-    function _rateOf(p, t) {
-        if (!(p > 0) || !(p < 1) || !(t > 0)) return null;
-        return -Math.log1p(-p) / t;
-    }
-    function _probOf(rate, t) {
-        if (!(rate > 0) || !(t > 0)) return null;
-        return -Math.expm1(-rate * t);
-    }
-    function _modeKey(n) {
-        return (n && n.exposureMode ? n.exposureMode : 'continuous') + '/' + (n && n.repairModel ? n.repairModel : 'unmaintained');
-    }
+    function _budgetOf(p) { return (typeof p === 'number' && p > 0 && p < 1) ? p : null; }
 
     // Clear every mark. Called at the start of a round so the pass can never ratchet.
     function slClearSharedStrictest() {
@@ -293,7 +263,7 @@
             if (!page || !page.root) return;
             _walk(page.root, function (n) {
                 if (n && n._sharedStrictest) delete n._sharedStrictest;
-                if (n && n._sharedStrictestConflict) delete n._sharedStrictestConflict;
+                if (n && n._sharedStrictestConflict) delete n._sharedStrictestConflict;   // saved by an older build
             });
         });
     }
@@ -316,7 +286,8 @@
         opts = opts || {};
         const prev = (opts.prev && opts.prev.get) ? opts.prev : null;
         const tol = (typeof opts.tol === 'number' && opts.tol > 0) ? opts.tol : 0;
-        const out = { capped: 0, conflicts: 0, groups: [], used: new Map(), dir: new Map(), maxDelta: 0, settled: true };
+        const out = { capped: 0, conflicts: 0,   /* no longer possible: kept for readers */
+            groups: [], used: new Map(), dir: new Map(), maxDelta: 0, settled: true };
         const wasHeld = function (n) { return !!(prevHeld && prevHeld.has && prevHeld.has(n)); };
         // the groups: the trees do not change shape during a round, so the round hands back the map the first pass built
         const byLid = (opts.byLid && opts.byLid.forEach) ? opts.byLid : new Map();
@@ -347,35 +318,23 @@
         // first: the strictest each shared group's trees give it now
         const found = [];
         byLid.forEach(function (arr, lid) {
-            if (arr.length < 2) return;
-            const distinctPages = new Set(arr.map(function (e) { return e.page.id; }));
-            if (distinctPages.size < 2) return;                    // repeats inside ONE tree are the existing common-mode case
-
-            // mixed exposure models are not comparable — flag, do not resolve
-            const modes = new Set(arr.map(function (e) { return _modeKey(e.node); }));
-            if (modes.size > 1) {
-                const detail = {
-                    lid: lid, modes: Array.from(modes),
-                    pages: arr.map(function (e) { return e.page.name || e.page.id; })
-                };
-                arr.forEach(function (e) { e.node._sharedStrictestConflict = detail; });
-                out.conflicts++;
-                return;
-            }
+            // a limit from closing a tree on its exact total (fta_quant_modules.js, _slCloseCaps) holds a node standing once too
+            const cap = (opts.caps && opts.caps.get) ? opts.caps.get(lid) : null;
+            if (arr.length < 2 && !cap) return;
 
             let best = null;
             arr.forEach(function (e) {
-                const t = _instExposure(e.node);
-                const r = _rateOf(valOf(e.node), t);
+                const r = _budgetOf(valOf(e.node));
                 if (r == null) return;
                 // ties: an instance that is there on its own merit is the source, not one held there earlier in the round
                 if (!best || r < best.rate * (1 - 1e-9) || (r <= best.rate * (1 + 1e-9) && wasHeld(best.node) && !wasHeld(e.node))) best = { rate: r, from: e.page, node: e.node };
             });
+            if (cap && (!best || cap.p < best.rate * (1 - 1e-9))) best = { rate: cap.p, from: cap.page, node: null, closed: true };
             if (!best || !(best.rate > 0)) return;
             const last = prev ? prev.get(lid) : undefined;
             if (typeof last === 'number' && last > 0) { const _d = Math.abs(Math.log(best.rate / last)); if (_d > out.maxDelta) { out.maxDelta = _d; out.maxLid = lid; } }
             else if (prev) out.maxDelta = Infinity;               // a group the last pass did not hold
-            found.push({ lid: lid, arr: arr, best: best, last: last });
+            found.push({ lid: lid, arr: arr, best: best, last: last, trees: new Set(arr.map(function (e) { return e.page.id; })).size });
         });
         // then: hold them. Settled (or no last pass to settle against): the exact strictest. Still moving: halfway, in log
         // terms, between the last hold and the strictest now.
@@ -395,27 +354,23 @@
             out.shared = (out.shared || 0) + 1;
             const group = { lid: f.lid, rate: rate, fromPageId: best.from ? best.from.id : null, marked: 0 };
             arr.forEach(function (e) {
-                const t = _instExposure(e.node);
-                const own = _rateOf(valOf(e.node), t);
+                const own = _budgetOf(valOf(e.node));
                 // 11 Nov 2026: an instance already AT the strictest is held there too (own: true). The gates now rebalance by
                 // themselves (allocateTopDown), and without this the strictest instance could be loosened in its own tree
                 // by a sibling held there, leaving one node with two numbers. It is not counted as capped or shown as held.
                 if (e.node === best.node || own == null || (!(own > rate * 1.0001) && !wasHeld(e.node))) {
-                    const p0 = _probOf(rate, t);
-                    if (p0 != null && p0 > 0) e.node._sharedStrictest = { lid: f.lid, rate: rate, prob: p0, naturalProb: valOf(e.node), fromPageId: best.from.id, fromPageName: best.from.name || best.from.id, instances: arr.length, exposure: t, own: true };
+                    e.node._sharedStrictest = { lid: f.lid, prob: rate, naturalProb: valOf(e.node), fromPageId: best.from.id, fromPageName: best.from.name || best.from.id, instances: arr.length, trees: f.trees, own: true };
                     return;
                 }
-                const p = _probOf(rate, t);
-                if (p == null || !(p > 0)) return;
                 e.node._sharedStrictest = {
                     lid: f.lid,
-                    rate: rate,
-                    prob: p,
+                    prob: rate,
                     naturalProb: valOf(e.node),
                     fromPageId: best.from.id,
                     fromPageName: best.from.name || best.from.id,
                     instances: arr.length,
-                    exposure: t
+                    trees: f.trees,
+                    closed: best.closed || undefined
                 };
                 out.capped++; group.marked++;
             });
@@ -424,8 +379,7 @@
         return out;
     }
 
-    // What the allocator reads. Returns the capped probability for THIS instance,
-    // in THIS tree's window, or null.
+    // What the allocator reads: the one budget this event has, or null.
     function slSharedStrictestTarget(node, heldOnly) {
         const m = node && node._sharedStrictest;
         if (!m) return null;
@@ -440,7 +394,6 @@
     // What the UI reads, for provenance.
     function slSharedStrictestInfo(node) {
         if (!node) return null;
-        if (node._sharedStrictestConflict) return { conflict: node._sharedStrictestConflict };
         if (node._sharedStrictest && !node._sharedStrictest.own) return { held: node._sharedStrictest };
         return null;
     }

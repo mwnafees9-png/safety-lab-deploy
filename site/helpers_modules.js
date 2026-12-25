@@ -4776,15 +4776,12 @@ function ftaNodeWarnings(node, isRoot) {
     const leaf = node.type !== 'gate';
     const fmt = v => (v && isFinite(v)) ? Number(v).toExponential(2).toUpperCase() : '0';
     if (leaf && node._sharedStrictest && !node._sharedStrictest.own) {
+        const h = node._sharedStrictest, from = h.fromPageName || 'another tree';
         out.push({ key: 'shared-strictest', sev: 'warn',
-            title: 'Held at the strictest allocation shared with another tree',
-            text: 'Held at the strictest allocation across ' + node._sharedStrictest.instances +
-                  ' trees (from ' + (node._sharedStrictest.fromPageName || 'another tree') + ')' });
-    }
-    if (leaf && node._sharedStrictestConflict) {
-        out.push({ key: 'shared-conflict', sev: 'warn',
-            title: 'Shared across trees with different exposure models',
-            text: 'Shared across trees with different exposure models: no strictest requirement applied' });
+            title: 'Held at its one allocation, the most conservative one',
+            text: h.closed ? 'Held so that "' + from + '", where an event is used more than once, meets its target'
+                : h.trees === 1 ? 'Used ' + h.instances + ' times in this tree: held at the most conservative allocation of the ' + h.instances
+                : 'Used in ' + h.instances + ' places: held at the most conservative allocation (from ' + from + ')' });
     }
     if (leaf && node._feasibilityViolation) {
         const v = node._feasibilityViolation;

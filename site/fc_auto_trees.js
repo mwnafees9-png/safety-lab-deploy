@@ -60,7 +60,7 @@
 // ============================================================================
 (function (root) {
     'use strict';
-    var VERSION = '2.2';   // 2.2 3 Dec 2026: the safety program plan's quantification line (sspp.quant) and no aircraft tree without a PASA   // 2.1 11 Nov 2026: a node's class limit is worked out over the flight of the tree it is in;   // 2.0 11 Nov 2026: no inputs built here, a system failure condition is one shared node linked by the engineer;   // 1.9 10 Nov 2026: an SFHA row feeding several aircraft failure conditions gets its branch on each; 1.8 8 Nov 2026: one tree per failure condition, in any state (see "ONE TREE" below).
+    var VERSION = '2.3';   // 2.2 3 Dec 2026: the safety program plan's quantification line (sspp.quant) and no aircraft tree without a PASA   // 2.1 11 Nov 2026: a node's class limit is worked out over the flight of the tree it is in;   // 2.0 11 Nov 2026: no inputs built here, a system failure condition is one shared node linked by the engineer;   // 1.9 10 Nov 2026: an SFHA row feeding several aircraft failure conditions gets its branch on each; 1.8 8 Nov 2026: one tree per failure condition, in any state (see "ONE TREE" below).
     // 1.5 30 Oct 2026: makeTree in the API (fc_link.js opens a picked condition's tree).
     // 1.4 26 Oct 2026: a tree whose failure condition was marked not applicable in the FCIM is asked about in those words
     var MAJOR = 3;
@@ -449,16 +449,32 @@
         _links(page).forEach(function (l) { var r = _call('_resolveLinkedFha', l); if (r && out.indexOf(r) < 0) out.push(r); });
         return out;
     }
-    // every phase of the linked rows that carry the worst classification (several such rows: their phases add up)
-    function governingPhases(page) {
-        if (!page) return '';
-        var rows = _rowsOf(page); if (!rows.length) return '';
-        var w = 0; rows.forEach(function (r) { w = Math.max(w, _rank(r.severity)); });
+    // The phases a tree's exposure is added up over: every phase in which its failure condition is at its worst, each once.
+    // 25 Dec 2026 (v2.3; Waqas: "only relevant flight phase failures should be there and their exposure times accumulated"):
+    // a tree linked by hand, or by the MAC compiler, to ONE row of a condition written as several counted that row's phases
+    // only (FC-08 of the Aeolus: the landing, not the takeoff), so its exposure and every probability worked out from it came
+    // out too low. Linked to a row of the worst class, it counts all the worst rows now. Linked to a milder row on purpose, it
+    // is about that row and counts it alone. A baselined tree keeps the time it was baselined with, and says what waits.
+    function _phasesOf(rows) {
         var seen = {}, list = [];
-        rows.filter(function (r) { return _rank(r.severity) === w; }).forEach(function (r) {
-            String(r.phases || '').split(/[,;\n]+/).forEach(function (t) { var s = t.trim(); if (s && !seen[s.toLowerCase()]) { seen[s.toLowerCase()] = 1; list.push(s); } });
-        });
+        rows.forEach(function (r) { String(r.phases || '').split(/[,;\n]+/).forEach(function (t) { var s = t.trim(); if (s && !seen[s.toLowerCase()]) { seen[s.toLowerCase()] = 1; list.push(s); } }); });
         return list.join(', ');
+    }
+    function _worstLinked(page) { var rows = _rowsOf(page), w = 0; rows.forEach(function (r) { w = Math.max(w, _rank(r.severity)); }); return rows.filter(function (r) { return _rank(r.severity) === w; }); }
+    function _worstAll(page) {
+        var mine = _worstLinked(page), out = mine.slice();
+        mine.forEach(function (r) { if (!r.fcId) return; var g = groupOf(r); if (g && _rank(g.gov.severity) === _rank(r.severity)) g.worst.forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); }); });
+        return out;
+    }
+    function _baselined(page) { try { var L = root.slLockState, s = typeof L === 'function' ? L(page.treeLevel === 'system' ? 'system' : 'ac', page.systemId || '') : null; return !!(s && s.kind === 'baseline'); } catch (_) { return false; } }
+    function governingPhases(page) { return page ? _phasesOf(_baselined(page) ? _worstLinked(page) : _worstAll(page)) : ''; }
+    // what a tree says when its exposure counts more than the row it is linked to; '' when there is nothing to say
+    function exposureNote(page) {
+        if (!page || !page.root) return null;
+        var was = _phasesOf(_worstLinked(page)), now = _phasesOf(_worstAll(page)); if (was === now || page._fcTimeSeen === now) return null;
+        var id = _worstLinked(page).map(function (r) { return r.fcId; }).filter(Boolean)[0] || 'its failure condition';
+        if (_baselined(page)) return { kind: 'stale', phases: now, text: 'This tree is baselined, so its exposure is as it was: it counts ' + was + ' only. ' + id + ' is at its worst in ' + now + ', so the exposure, and the probabilities worked out from it, are too low. Reopen it with a problem report to correct them.' };
+        return { kind: 'time', phases: now, text: 'Its exposure counts ' + now + ': every phase in which ' + id + ' is at its worst, not only the row it is linked to (' + was + '). Before 25 Dec 2026 only that row was counted, so the probabilities came out too low. Budgets do not change.' };
     }
     // an aircraft tree allocated on a copy (memoised while nothing changes): its transfers are not followed, so no
     // other tree is written to.
@@ -687,7 +703,7 @@
 
     var api = { VERSION: VERSION, groups: groups, route: route,
         governingRows: governingRows, governingOf: governingOf, isGoverning: isGoverning, groupOf: groupOf, byFcId: byFcId, copiesNote: copiesNote, ROUTE_WORDS: ROUTE_WORDS, characterized: characterized, needsChart: needsChart, treeFor: treeFor,
-        sweep: sweep, tick: tick, baseId: baseId, syncFlags: syncFlags, flagsOutOfStep: flagsOutOfStep, effectiveTarget: effectiveTarget, shares: shares, governingPhases: governingPhases, shapeFp: shapeFp,
+        sweep: sweep, tick: tick, baseId: baseId, syncFlags: syncFlags, flagsOutOfStep: flagsOutOfStep, effectiveTarget: effectiveTarget, shares: shares, governingPhases: governingPhases, exposureNote: exposureNote, shapeFp: shapeFp,
         // v2.0: the shared node of a system failure condition
         link: link, unlink: unlink, linked: linked, built: built, candidates: candidates, ceiling: ceiling, isSysNode: isSysNode, nodeKey: nodeKey, entryOfLid: entryOfLid, nodeName: nodeName, migrate: migrate, traced: _traced, adoptInto: adoptInto, keyOf: keyOf,
         // 30 Oct 2026 (fc_link.js): the tree for a condition picked by hand that has none yet

@@ -15,11 +15,10 @@
  * action; a budget that got HARDER does." Section [1] locks the new contract.
  *
  * WHY THE CAP IS SAFE: it can only REDUCE a child below its natural
- * apportionment, so no top target is ever made harder by the share. WHY THE CURRENCY IS A RATE: what is invariant about a
- * shared event is its rate; P depends on the window. Verification already re-derives P
- * per context from one λ — allocation now mirrors that. Transporting a raw P instead
- * applies one tree's window to another tree's budget (a takeoff-phase FC at 0.05 h
- * against a 3 h mission tree is a 60x error).
+ * apportionment, so no top target is ever made harder by the share.
+ *
+ * 25 Dec 2026: the allocation is carried as it is, never through an exposure time (sections 2, 3), and covers an event that
+ * stands twice in one tree (section 5). The smallest budget is at or under what every place needs, so no tree is left short.
  *
  * Run:  node tests/regression_shared_strictest.test.js
  */
@@ -149,59 +148,39 @@ console.log('\n[1] The strict tree keeps its budget; the loose tree adopts it');
     JSON.stringify(sharedB._externalAllocation));
 }
 
-console.log('\n[2] The comparison is per FLIGHT HOUR, not raw probability');
+// 25 Dec 2026, Waqas: "same event in multiple fault trees must have 1 allocation coming from their most conservative instance,
+// that allocation cannot be re normalized again to exposure time, leverage that to reduce the allocations for its siblings" (it
+// relaxes them). Sections 2 and 3 tested the opposite until then: a rate turned back into each tree's own exposure time, and no
+// allocation at all when the exposure settings differed.
+console.log('\n[2] Different exposure or repair settings: still one event, one allocation');
 {
-  // Same shared event, but the strict instance is a LATENT dormant failure exposed over
-  // 1000 h while the loose instance is continuous over 3 h. Raw P says 1e-7 < 1e-6 so the
-  // latent instance "wins" — but per FH it is 1e-10/FH vs 3.3e-7/FH, a different story.
   const pages = project();
   pages[0].targetP = 2e-7;
-  pages[0].root.children[0].exposureMode = 'latent';
-  pages[0].root.children[0].dormancyInterval = 1000;
+  pages[0].root.children[0].exposureMode = 'latent'; pages[0].root.children[0].dormancyInterval = 1000;
+  pages[1].root.children[0].repairModel = 'periodic';
   const { RU, allocateTopDown } = build(pages, 3);
-  allocateTopDown(pages[0].root, 2e-7, 'weighted');
-  allocateTopDown(pages[1].root, 2e-6, 'weighted');
-  const pA = pages[0].root.children[0].probability, pB = pages[1].root.children[0].probability;
-  const rA = rate(pA, 1000), rB = rate(pB, 3);
-  check('raw P would pick the latent instance', pA < pB, pA.toExponential(2) + ' < ' + pB.toExponential(2));
-  check('per FH the CONTINUOUS instance is not even close to it', rA < rB, rA.toExponential(2) + ' vs ' + rB.toExponential(2));
-  // exposure MODES differ, so the pass must refuse rather than pick
+  allocateTopDown(pages[0].root, 2e-7, 'weighted'); allocateTopDown(pages[1].root, 2e-6, 'weighted');
   const res = RU.strictestPass();
-  check('mixed exposure models are flagged, never resolved', res.conflicts === 1 && res.capped === 0, JSON.stringify(res));
-  check('both instances carry the conflict for the engineer',
-    !!pages[0].root.children[0]._sharedStrictestConflict && !!pages[1].root.children[0]._sharedStrictestConflict);
-  check('no cap was applied to either', !pages[0].root.children[0]._sharedStrictest && !pages[1].root.children[0]._sharedStrictest);
+  allocateTopDown(pages[0].root, 2e-7, 'weighted'); allocateTopDown(pages[1].root, 2e-6, 'weighted');
+  const A = pages[0].root.children[0], B = pages[1].root.children[0];
+  check('both carry the most conservative one, 1e-7', res.capped === 1 && near(A.probability, 1e-7, 1e-3) && near(B.probability, A.probability, 1e-9), [A.probability, B.probability].join(' '));
+  check('nothing is left as a "conflict"', !A._sharedStrictestConflict && !B._sharedStrictestConflict && res.conflicts === 0);
+  check('the other tree\'s sibling takes up the room', near(pages[1].root.children[1].probability, 2e-6 - B.probability, 1e-3));
 }
 
-console.log('\n[3] Same exposure MODE, different windows — the RATE decides, not raw P');
+console.log('\n[3] An exposure time of its own never changes the allocation');
 {
-  // The real case: a takeoff-restricted failure condition (0.05 h window) against a full
-  // 3 h mission tree. Raw P says the takeoff instance is stricter; per flight hour it is
-  // 20x LOOSER. Transporting raw P here would write a requirement the strict tree never
-  // asked for — the 60x error this design exists to avoid.
   const pages = project();
-  pages[0].targetP = 2e-7;                                   // takeoff tree
-  pages[0].root.children[0].exposureMode = 'manual'; pages[0].root.children[0].exposureTime = 0.05;
-  pages[1].root.children[0].exposureMode = 'manual'; pages[1].root.children[0].exposureTime = 3;
+  pages[0].targetP = 2e-7;
+  pages[0].root.children[0].exposureMode = 'manual'; pages[0].root.children[0].exposureTime = 3;
+  pages[1].root.children[0].exposureMode = 'manual'; pages[1].root.children[0].exposureTime = 0.05;
   const { RU, allocateTopDown } = build(pages, 3);
-  allocateTopDown(pages[0].root, 2e-7, 'weighted');
+  allocateTopDown(pages[0].root, 2e-7, 'weighted'); allocateTopDown(pages[1].root, 2e-6, 'weighted');
+  RU.strictestPass();
   allocateTopDown(pages[1].root, 2e-6, 'weighted');
   const A = pages[0].root.children[0], B = pages[1].root.children[0];
-  const rA = rate(A.probability, 0.05), rB = rate(B.probability, 3);
-  check('raw P says the takeoff instance is stricter', A.probability < B.probability,
-    A.probability.toExponential(2) + ' < ' + B.probability.toExponential(2));
-  check('per FH it is the LOOSER of the two', rA > rB, rA.toExponential(2) + ' vs ' + rB.toExponential(2));
-  const res = RU.strictestPass();
-  check('the pass follows the RATE — it caps the takeoff instance, not the mission one',
-    res.capped === 1 && isHeld(A) && !isHeld(B) && !!(B._sharedStrictest && B._sharedStrictest.own),   // 11 Nov 2026: the strictest instance is held at its own value (own), never shown as capped
-    'capped=' + res.capped + ' onTakeoff=' + isHeld(A) + ' onMission=' + isHeld(B));
-  const held = A._sharedStrictest;
-  check('the cap is rendered into THIS tree\'s window, not copied as a raw P',
-    held && near(held.prob, -Math.expm1(-held.rate * 0.05), 1e-6),
-    held ? (held.prob.toExponential(3) + ' = rate ' + held.rate.toExponential(3) + ' over 0.05 h') : 'none');
-  check('...which is a DIFFERENT number from the source instance\'s probability',
-    held && Math.abs(held.prob - B.probability) > 1e-12,
-    held ? (held.prob.toExponential(3) + ' vs source ' + B.probability.toExponential(3)) : 'none');
+  check('the number is carried as it is: 1e-7 in both (it was 1.7e-9 in the 0.05 h tree)', near(B.probability, A.probability, 1e-9) && near(B.probability, 1e-7, 1e-3), B.probability.toExponential(3));
+  check('no rate is kept with it', isHeld(B) && B._sharedStrictest.rate === undefined && B._sharedStrictest.exposure === undefined);
 }
 
 console.log('\n[4] It is live, not a ratchet');
@@ -236,14 +215,16 @@ console.log('\n[5] Scope — what the pass must NOT touch');
   check('a verification twin is never capped by the allocation pass',
     !pages[2].root.children[0]._sharedStrictest);
 
-  // repeats INSIDE one tree are the existing common-mode case, not this one
-  const solo = [{ id: 'pgC', name: 'one tree', targetP: 2e-6, root:
-    { id: 4, type: 'gate', gateType: 'OR', children: [ev(41, 999, 50), ev(42, 999, 50)] } }];
-  const two = build(solo, 3);
-  two.allocateTopDown(solo[0].root, 2e-6, 'weighted');
-  const r2 = two.RU.strictestPass();
-  check('two instances in the SAME tree are left to the existing common-mode logic',
-    r2.capped === 0, JSON.stringify(r2));
+  // 25 Dec 2026: twice in ONE tree is the same event too (the Petrel's air data tree had it at 2.9e-5 and at 6.9e-2)
+  const solo = [{ id: 'pgC', name: 'one tree', targetP: 1e-6, root: { id: 4, type: 'gate', gateType: 'OR', children: [
+    { id: 5, type: 'gate', gateType: 'AND', children: [ev(41, 999, 50), ev(43, 43, 50)] }, { id: 6, type: 'gate', gateType: 'AND', children: [ev(42, 999, 50), ev(44, 44, 50), ev(45, 45, 50)] }] } }];
+  const one = build(solo, 3);
+  one.allocateTopDown(solo[0].root, 1e-6, 'weighted');
+  const g = solo[0].root.children, was = [g[0].children[0].probability, g[1].children[0].probability, g[1].children[1].probability];
+  const r2 = one.RU.strictestPass();
+  one.allocateTopDown(solo[0].root, 1e-6, 'weighted');
+  check('twice in the same tree: one allocation, the smaller of the two', r2.capped === 1 && was[0] < was[1] && near(g[1].children[0].probability, was[0], 1e-6) && near(g[0].children[0].probability, was[0], 1e-6), JSON.stringify(was));
+  check('...and its siblings there are relaxed, the gate still on its budget', g[1].children[1].probability > was[2] * 1.5 && near(g[1].children.reduce((a, c) => a * c.probability, 1), g[1].probability, 1e-6));
 }
 
 console.log('\n[6] Wiring — the cap rides the existing external-cap channel');
@@ -267,11 +248,9 @@ console.log('\n[6] Wiring — the cap rides the existing external-cap channel');
   check('reentrancy is guarded', /_slStrictestBusy/.test(quant));
   const view = read('fta_view_modules.js');
   check('the panel explains the held number and names the source tree',
-    /Held at the strictest allocation/.test(view) && /this tree would have apportioned/.test(view));
-  check('the mixed-exposure conflict is surfaced to the engineer',
-    /DIFFERENT exposure models/.test(view));
+    /Held at the strictest allocation/.test(view) && /this place would have been given/.test(view));
   const helpers = read('helpers_modules.js');
-  check('the canvas says so too', /Held at the strictest allocation across/.test(helpers));
+  check('the canvas says so too', /held at the most conservative allocation \(from /.test(helpers));
 }
 
 console.log('\n' + (fail === 0 ? 'ALL GREEN — ' + pass + ' checks' : fail + ' FAILED, ' + pass + ' passed'));

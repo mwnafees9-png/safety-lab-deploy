@@ -85,6 +85,6 @@ const ev = (w) => w.ftaPages[0].root.children.map((c) => [c.externalSource ? c.e
             await ctx.close(); }
         await br.close(); srv.close();
     }
-    check('S1 pin, header and no em dash in what the person reads', fs.readFileSync(path.join(SITE, 'index.html'), 'utf8').indexOf('idp_seed_trees.js?v=1.8') > 0 && /^\/\/ =+\n\/\/ idp_seed_trees\.js, v1\.8/.test(SRC) && !/[\u2014\u2013]/.test(SRC.slice(SRC.indexOf('    function note(p) {'), SRC.indexOf('    function afterRender() {'))));
+    check('S1 pin, header and no em dash in what the person reads', fs.readFileSync(path.join(SITE, 'index.html'), 'utf8').indexOf('idp_seed_trees.js?v=1.9') > 0 && /^\/\/ =+\n\/\/ idp_seed_trees\.js, v1\.9/.test(SRC) && !/[\u2014\u2013]/.test(SRC.slice(SRC.indexOf('    function note(p) {'), SRC.indexOf('    function afterRender() {'))));
     console.log('\n' + pass + ' passed, ' + fail + ' failed' + (MUT ? '  (mutation: ' + MUT + ')' : '')); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log('  FAIL  crashed: ' + (e && e.stack || e)); process.exit(1); });
