@@ -19,7 +19,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), http = req
 let pass = 0, fail = 0; const check = (n, c, d) => { if (c) { pass++; console.log('  PASS  ' + n); } else { fail++; console.log('  FAIL  ' + n + (d !== undefined ? '  -- ' + (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 900) : '')); } };
 let SRC = fs.readFileSync(path.join(SITE, 'idp_seed_trees.js'), 'utf8');
 const M = { perrow: ["var k = r.fcId ? 'fc:' + String(r.fcId).trim() : 'row:' + r.internalId;", "var k = 'row:' + r.internalId;"], ownworst: ["var P = _treePhases(fc), L = {}, order = [];", "var P = [], L = {}, order = [];"],
-    onelink: ["linkedFhaIds: _links(fc),", "linkedFhaIds: [fc.internalId],"], anyrow: ["if (a > b || (a === b && _hours(x.p) > _hours(top.p))) top = x;", ""], rewrite: ["if (_rootFp(pg.root) === pg._idpRootFp) {\n                    if (byRule", "if (true) {\n                    if (byRule"] };
+    onelink: ["linkedFhaIds: _links(fc),", "linkedFhaIds: [fc.internalId],"], anyrow: ["if (a > b || (a === b && _hours(x.p) > _hours(top.p))) top = x;", ""], rewrite: ["if (!_edited(pg)) {", "if (true) {"] };
 if (MUT) { if (!M[MUT] || SRC.split(M[MUT][0]).length !== 2) { console.log('  FAIL  mutation anchor ' + MUT); process.exit(1); } SRC = SRC.replace(M[MUT][0], M[MUT][1]); }
 
 const HOURS = { Taxi: 0.2, Takeoff: 0.1, Climb: 0.5, Cruise: 6, Descent: 0.5, Approach: 0.2, Landing: 0.1 };
@@ -85,6 +85,6 @@ const ev = (w) => w.ftaPages[0].root.children.map((c) => [c.externalSource ? c.e
             await ctx.close(); }
         await br.close(); srv.close();
     }
-    check('S1 pin, header and no em dash in what the person reads', fs.readFileSync(path.join(SITE, 'index.html'), 'utf8').indexOf('idp_seed_trees.js?v=1.7') > 0 && /^\/\/ =+\n\/\/ idp_seed_trees\.js, v1\.7/.test(SRC) && !/[\u2014\u2013]/.test(SRC.slice(SRC.indexOf('    function note(p) {'), SRC.indexOf('    function afterRender() {'))));
+    check('S1 pin, header and no em dash in what the person reads', fs.readFileSync(path.join(SITE, 'index.html'), 'utf8').indexOf('idp_seed_trees.js?v=1.8') > 0 && /^\/\/ =+\n\/\/ idp_seed_trees\.js, v1\.8/.test(SRC) && !/[\u2014\u2013]/.test(SRC.slice(SRC.indexOf('    function note(p) {'), SRC.indexOf('    function afterRender() {'))));
     console.log('\n' + pass + ' passed, ' + fail + ' failed' + (MUT ? '  (mutation: ' + MUT + ')' : '')); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log('  FAIL  crashed: ' + (e && e.stack || e)); process.exit(1); });

@@ -1,4 +1,16 @@
-## 25 Dec 2026 (later): SAVES SEND WHAT CHANGED, NOT THE WHOLE PROJECT; A TEAMMATE'S EDIT IS NO LONGER UNDONE FOR 15 SECONDS; EACH SYSTEM FAILURE CONDITION ONCE IN A TREE, WITH ALL ITS PHASES' TIME. BUILT AND TESTED, NOT SHIPPED.
+## 25 Dec 2026 (night): THE TOOL'S OWN NUMBERS ARE NOT AN ENGINEER'S EDIT; A SWEEP USES UP NOTHING. BUILT AND TESTED, NOT SHIPPED.
+
+**Why.** The live check of the build below. Saving works: the log is in use, the Aeolus went from 16 MB to 1.2 MB, no timeouts. But its 17 trees to be rebuilt were all flagged "this tree was edited" and none was rebuilt, and with nobody at the keyboard the project saved again about every 7 seconds.
+
+**The fault (idp_seed_trees.js 1.7, both).** "Edited" compared the whole tree with its birth, probabilities included, and the app writes those itself the first time a tree is calculated. And every sweep made a whole new tree for each flagged tree to compare with: 78 ids used up, a change, a save, the next sweep. The v1.7 test built its trees and never calculated them, so it could not see either.
+
+**Now (1.8).** An edit is a changed name, link, gate or shape, or a field only an engineer fills in; a field the file does not know counts as the engineer's. A tree is rebuilt in place: the page, the top gate and the events that stay keep their ids, so the verification tree follows and comments and budget decisions stay attached (v1.7 swapped the page for a new one). A tree in a baselined aircraft area, or one a teammate holds, is not written. Looking uses up no ids.
+
+**Tests.** regression_idp_untouched_20261225 (13, 5 mutations): the Aeolus as an older build saved it, calculated, opened in the real app: 17 rebuilt, FC-26 8 events to 4, electrical target 2.5 x 10^-10, verification tree in step, then quiet for 40 s. The idp, verification, shared event and saving suites pass.
+
+**Open.** A change to any project setting still sends all the settings again for older builds (whole.projectConfig, about 0.4 MB compressed for the Aeolus). Waqas's rule for shared events (25 Dec: one allocation, from the most conservative instance, never rescaled to an exposure time, its siblings take the room) holds for all 224 shared events between trees in the demos; three gaps are briefed and wait for his go: exposure times entered by hand, mixed exposure types, and one event twice in ONE tree (Petrel air data tree: 2.9E-5 and 6.9E-2).
+
+## 25 Dec 2026 (later): SAVES SEND WHAT CHANGED, NOT THE WHOLE PROJECT; A TEAMMATE'S EDIT IS NO LONGER UNDONE FOR 15 SECONDS; EACH SYSTEM FAILURE CONDITION ONCE IN A TREE, WITH ALL ITS PHASES' TIME. SHIPPED TO THE WEB (25 Dec, about 1:55 AM MT, commit dbd9aab), LIVE CHECK BELOW.
 
 **Why.** Testing the PRA and ZSA release on the live site showed "Not saved for your team". Waqas on the trees: "why are we building two fault trees, rather than building one for the most conservative phase/s of a failure condition?"; "only relevant flight phase failures should be there and their exposure times accumulated"; "ok so that is a real error"; "yes go for it please".
 

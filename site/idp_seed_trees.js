@@ -1,4 +1,16 @@
 // ============================================================================
+// idp_seed_trees.js, v1.8 (25 Dec 2026, night): THE TOOL'S OWN NUMBERS ARE NOT AN ENGINEER'S EDIT.
+// Found on the live site after v1.7 shipped. "Has anyone edited this tree" compared the whole tree with its birth, its
+// probabilities included, and the app works out the budgets of every tree the first time it is calculated. So every tree
+// anyone had opened counted as edited: the 17 Aeolus trees were flagged "this tree was edited" and not one was rebuilt.
+//   edited           (_edited) the names, links, gates and shape differ from birth, or an event carries something only an
+//                    engineer enters (a rate, a prescribed value, an exposure of its own, an uneven weight, a note...). The
+//                    fields the app writes itself (TOOL) never count. An unknown field counts as the engineer's.
+//   rebuilt in place (_adopt) the page, the top gate and every event that stays keep their ids, so the verification tree,
+//                    comments and budget decisions stay attached. Before, the page was swapped for a new one.
+//   baselined        a tree in an area that is baselined, or held by a teammate, is not written at all.
+//   no idle writes   a plan of the tree takes no ids. v1.7 made a whole new tree to compare with, on every sweep, for every
+//                    flagged tree: 78 ids a sweep on the Aeolus, which is a change, which starts a save and the next sweep.
 // idp_seed_trees.js, v1.7 (25 Dec 2026): EACH SYSTEM FAILURE CONDITION ONCE, FOR THE PHASES THE TREE IS ABOUT.
 // Waqas: "why are we building two fault trees, rather than building one for the most conservative phase/s of a failure
 // condition?"; "only relevant flight phase failures should be there and their exposure times accumulated". The 26 Oct ruling
@@ -221,6 +233,55 @@
     function _rootFp(root) {
         try { return JSON.stringify(root, _SHAPE_KEYS); } catch (_) { return ''; }
     }
+    // ---- has an engineer worked on this tree? (v1.8) -----------------------------------------------------------------
+    function _kidsOf(n) { return n.children || n._children || []; }
+    function _shape(n) { var x = n.externalSource; return [n.type || '', n.gateType || '', n.name || '', x ? (x.kind || '') + ':' + (x.targetId || '') : '', _kidsOf(n).map(_shape)]; }
+    // what the app writes on a node by itself; in a top-down tree the probability is the budget it works out
+    var TOOL = {}; ['id', 'logicalId', 'displayId', 'name', 'type', 'gateType', 'children', 'externalSource', 'probability', 'weight', 'allocatedDAL', 'isDALCarrier', 'descBoxHeight', 'x', 'y', 'depth'].forEach(function (k) { TOOL[k] = 1; });
+    var BLANK = { inputMode: 'lambda', exposureMode: 'continuous', repairModel: 'unmaintained' };   // the defaults some builds write out
+    function _entered(n, k) {
+        var v = n[k];
+        if (k === '_pasteOrigin') return !!v;
+        if (TOOL[k] || k.charAt(0) === '_') return false;
+        if (v == null || v === '' || v === false || v === 0 || v === BLANK[k]) return false;
+        return !(typeof v === 'object' && !Object.keys(v).length);
+    }
+    function _edited(pg) {
+        var born = null; try { born = JSON.parse(pg._idpRootFp); } catch (_) {}
+        if (!born || JSON.stringify(_shape(born)) !== JSON.stringify(_shape(pg.root))) return true;
+        if ((pg.mode || 'top-down') !== 'top-down') return true;   // worked bottom-up: its numbers are entered
+        var hit = false;
+        (function w(n) {
+            if (hit || !n) return;
+            if (Object.keys(n).some(function (k) { return _entered(n, k); })) { hit = true; return; }
+            var ws = _kidsOf(n).map(function (c) { return c.weight; }).filter(function (v) { return v != null; });
+            if (ws.some(function (v) { return Math.abs(v - ws[0]) > 1e-6 * Math.abs(ws[0]); })) { hit = true; return; }
+            _kidsOf(n).forEach(w);
+        })(pg.root);
+        return hit;
+    }
+    // an aircraft tree is part of the aircraft area: baselined, or held by a teammate, it is not written
+    function _locked() { try { var s = (typeof window !== 'undefined' && typeof window.slLockState === 'function') ? window.slLockState('ac', '') : null; return !!(s && s.editable === false); } catch (_) { return false; } }
+    // the page takes the planned tree in place: whatever stands for the same thing keeps its node and its ids
+    function _adopt(pg, plan, fc, contribs) {
+        var old = _kidsOf(pg.root).slice(), used = [], same = {};
+        // the rows of one system failure condition are one event, whichever of them the old event was linked to
+        contribs.forEach(function (sid) { _tracedRows(sid, fc).forEach(function (r) { same['SYS_' + r.internalId] = r.fcId ? sid + '|' + String(r.fcId).trim() : 'row:' + r.internalId; }); });
+        function key(n) { var t = n.externalSource && n.externalSource.targetId; return t ? (same[t] || t) : 'name:' + String(n.name || '').split(' (')[0]; }
+        function take(k) {
+            var l = old.filter(function (o) { return used.indexOf(o) < 0 && key(o) === key(k); }), t = k.externalSource && k.externalSource.targetId;
+            return l.filter(function (o) { return t && o.externalSource && o.externalSource.targetId === t; })[0] || l[0] || null;
+        }
+        var kids = plan.root.children.map(function (k) {
+            var o = take(k); if (!o) return _mint(k);
+            used.push(o); ['name', 'type', 'externalSource', '_idpPhases', '_idpRows'].forEach(function (f) { if (k[f] === undefined) delete o[f]; else o[f] = k[f]; });
+            delete o.weight; return o;
+        });
+        pg.root.name = plan.root.name; pg.root.children = kids; delete pg.root._children;
+        if (/^MF&MS · .* — seeded$/.test(pg.name || '')) pg.name = plan.name;   // a name the engineer gave the page stays
+        ['linkedFhaIds', '_idpFp', '_idpRootFp', '_idpLeftOut'].forEach(function (f) { pg[f] = plan[f]; });
+        delete pg._idpStale; delete pg._idpNote;
+    }
 
     // The same MF&MS-page match the ASA triage uses — plus our own seeds.
     // any row of fc's failure condition covered by a real MF&MS page
@@ -238,6 +299,8 @@
         });
     }
 
+    // a plan has no ids (nothing is used up by looking); _mint gives them out when the tree is really made
+    function _mint(n) { n.id = internalIdCounter++; n.logicalId = internalIdCounter; (n.children || []).forEach(_mint); return n; }
     function _buildRoot(fc, contribs) {
         var kids = [];
         contribs.slice().sort().forEach(function (sid) {
@@ -246,7 +309,7 @@
                 E.events.forEach(function (e) {
                     var r = e.row;
                     kids.push({
-                        id: internalIdCounter++, logicalId: internalIdCounter,
+                        id: null, logicalId: null,
                         displayId: '', name: _sysName(sid) + ' — ' + (r.fcDesc || r.fcId || ('SFHA #' + r.internalId)),
                         type: 'basic', probability: 0, lambda: 0, children: [],
                         externalSource: { kind: 'fha', targetId: 'SYS_' + r.internalId },
@@ -256,7 +319,7 @@
                 });
             } else {
                 kids.push({
-                    id: internalIdCounter++, logicalId: internalIdCounter,
+                    id: null, logicalId: null,
                     displayId: '', name: 'Contribution — ' + _sysName(sid) + ' ' + (E.left.length ? '(its failure conditions traced here are all in other flight phases)' : '(no system FC traced to this condition yet)'),
                     type: 'undeveloped', probability: 0, children: [],
                     _idpProvenance: 'seeded'
@@ -264,7 +327,7 @@
             }
         });
         return {
-            id: internalIdCounter++, logicalId: internalIdCounter,
+            id: null, logicalId: null,
             displayId: 'IDP-TOP',
             name: (fc.fcId ? fc.fcId + ' — ' : '') + (fc.fcDesc || fc.condition || fc.failureCondition || 'aircraft-level condition'),
             type: 'gate', gateType: 'OR', probability: 0, children: kids,
@@ -310,21 +373,22 @@
             var multi = contribs.length >= 2;
             if (multi) live[pid] = 1;
             if (multi && !_hasForeignMfms(fc)) {
-                if (idx === -1) { pages.push(_seedPage(fc, contribs)); if (_ctx && _ctx.pageIdx) _ctx.pageIdx.set(pid, pages.length - 1); seeded++; return; }
+                if (idx === -1) { var made = _seedPage(fc, contribs); _mint(made.root); pages.push(made); if (_ctx && _ctx.pageIdx) _ctx.pageIdx.set(pid, pages.length - 1); seeded++; return; }
                 var pg = pages[idx];
+                if (_locked()) { kept++; return; }
                 if (!pg.root) { kept++; return; }   // 8 Nov 2026: its nodes have not arrived yet (shared session): wait, judge nothing
                 var links = _links(fc), had = Array.isArray(pg.linkedFhaIds) ? pg.linkedFhaIds : [pg.linkedFhaId];
                 if (links.map(String).sort().join() !== had.map(String).sort().join()) {
                     var before = _timeOf(pg), one = links.length < 2; pg.linkedFhaIds = links; var after = _timeOf(pg);
-                    if (!one && after.hours > before.hours + 1e-9) { relinked.push(pg.name + ' (' + before.phases + ' to ' + after.phases + ')'); pg._idpTime = { at: new Date().toISOString(), was: before.phases, now: after.phases }; } else pg._idpTime = pg._idpTime || undefined;
+                    if (!one && after.hours > before.hours + 1e-9) { relinked.push(pg.name + ' (' + before.phases + ' to ' + after.phases + ')'); pg._idpTime = { at: new Date().toISOString(), was: before.phases, now: after.phases }; }
                 }
                 var fpNow = _idpFp(fc, contribs), byRule = pg._idpFp === _idpFp1(fc, contribs);   // byRule: the facts are the same, only the v1.7 rule is new
                 if (pg._idpFp === fpNow) { delete pg._idpStale; kept++; return; }
                 var fresh = _seedPage(fc, contribs), was = _leaves(pg.root), now = _leaves(fresh.root);
-                if (_rootFp(pg.root) === pg._idpRootFp) {
-                    if (byRule && was !== now) { fresh._idpNote = { at: new Date().toISOString(), was: was, now: now }; rebuilt.push(pg.name + ' (' + was + ' events to ' + now + ')'); }
-                    if (pg._idpTime) fresh._idpTime = pg._idpTime;
-                    pages[idx] = fresh; regenerated++; return;
+                if (!_edited(pg)) {
+                    _adopt(pg, fresh, fc, contribs);
+                    if (byRule && was !== now) { pg._idpNote = { at: new Date().toISOString(), was: was, now: now }; rebuilt.push(pg.name + ' (' + was + ' events to ' + now + ')'); }
+                    regenerated++; return;
                 }
                 if (byRule) {
                     // an edited tree: say which of its events the rule takes out, and change nothing
@@ -341,8 +405,8 @@
             // Not multi-system any more (or covered by a real MF&MS page).
             if (idx !== -1) {
                 var p2 = pages[idx];
-                if (!p2.root) return;   // 8 Nov 2026: nodes pending: wait
-                if (_rootFp(p2.root) === p2._idpRootFp) { pages.splice(idx, 1); if (_ctx) _ctx.pageIdx = null; removed++; }
+                if (!p2.root || _locked()) return;   // 8 Nov 2026: nodes pending: wait
+                if (!_edited(p2)) { pages.splice(idx, 1); if (_ctx) _ctx.pageIdx = null; removed++; }
                 else if (!multi) { p2._idpStale = 'condition is no longer multi-system per the interdependence table'; stale++; }
                 else { p2._idpStale = 'a real MF&MS page now covers this condition'; stale++; }
             }
