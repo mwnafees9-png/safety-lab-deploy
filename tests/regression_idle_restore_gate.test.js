@@ -72,9 +72,11 @@ console.log('\n[idle] the restored-login path consults it, and only that path');
 {
   const i = src.indexOf('const { data: { session } } = await sb.auth.getSession();');
   const restored = strip(src.slice(i, i + 2200));
-  check('the getSession() branch calls _idleAbandonedSince', /_idleAbandonedSince\(\)/.test(restored));
+  // 25 Dec 2026: read once, before the listener that could write "now" over it (regression_gate_stays_up_20261225)
+  check('the time away is read before the sign-in listener is installed', before(strip(src), 'let _awayAtOpen = (_isRecovery || _potentialRecovery) ? 0 : _idleAbandonedSince();', 'sb.auth.onAuthStateChange('));
+  check('the getSession() branch decides on it', /const _away = _awayAtOpen;/.test(restored));
   check('it decides BEFORE the license/MFA step-up and the lift',
-        before(restored, '_idleAbandonedSince()', '_licensedThenMfaThenLift('),   // 6 Sep 2026: the lift path is wrapped by the license-covers-account check
+        before(restored, 'const _away = _awayAtOpen;', '_licensedThenMfaThenLift('),   // 6 Sep 2026: the lift path is wrapped by the license-covers-account check
         'an abandoned session must not be asked for a second factor on top of a first it no longer holds');
   check('a stale session is signed out LOCALLY, never globally',
         /signOut\(\{ scope: 'local' \}\)/.test(restored),

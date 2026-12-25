@@ -466,6 +466,7 @@
   }
   function onIdleTimeout() {
     disarmIdleTimeout();
+    _newTurn();
     _idleLockMessage = 'Signed out after 20 minutes of inactivity. Please sign in again.';
     try { renderGate(); } catch (_) {}                                                          // lock immediately, don't wait on the network
     // Phase 66.12 — LOCAL scope. supabase-js v2 defaults signOut() to 'global',
@@ -849,6 +850,14 @@
     }
   }
 
+  // 25 Dec 2026 — THE SIGN-IN PAGE CAME DOWN AGAIN AFTER A REFUSED LOGIN. supabase-js announces a RESTORED login as
+  // SIGNED_IN, so its way in (license, second factor, license row: seconds) was already running when init() refused the
+  // same login for having been away. The sign-in page went up, and the late step took it down: the project stood on the
+  // screen, readable, with nobody signed in. Now every sign-out starts a new turn, and a way in that began in an earlier
+  // turn may not lift. A person's own sign-in raises SIGNED_IN after it, in the new turn.
+  let _turn = 0;
+  function _newTurn() { _turn++; }
+
   function liftGate() {
     document.removeEventListener('keydown', escGuard, true);
     document.documentElement.classList.remove('sl-auth-gate-blocked');
@@ -900,7 +909,9 @@
       return { ok: false, reason: plain };
     } catch (_) { return { ok: true }; }
   }
-  async function _licensedThenMfaThenLift(sb, session, onLift) {
+  async function _licensedThenMfaThenLift(sb, session, onLiftNow) {
+    const turn = _turn;
+    const onLift = function () { if (turn !== _turn) { try { console.info('[auth-gate] a sign-in that has since been signed out does not open the app'); } catch (_) {} return; } return onLiftNow(); };
     const cover = await _licenseCoversAccount(session);
     if (!cover.ok) {
       _idleLockMessage = 'You signed in as ' + ((session && session.user && session.user.email) || 'this account') + ', but ' + cover.reason.replace(/^This license does not cover this account: /, 'this install\'s license does not cover it: ');
@@ -1122,11 +1133,15 @@
     // first AI click after sign-in never lands in the gap.
     function _syncThenLift() {
       let done = false;
-      const lift = function () { if (done) return; done = true; try { liftGate(); } catch (_) {} };
+      const turn = _turn;
+      const lift = function () { if (done || turn !== _turn) return; done = true; try { liftGate(); } catch (_) {} };
       try { _syncLicenseTokenFromSupabase().then(lift, lift); } catch (_) { lift(); }
       setTimeout(lift, 6000);
     }
 
+    // How long this browser had been away, read before anything here can write "now" over it. A restored login is refused
+    // below; until that is done its SIGNED_IN is not a sign-in. A link or a provider coming back (?code=) is a fresh one.
+    let _awayAtOpen = (_isRecovery || _potentialRecovery) ? 0 : _idleAbandonedSince();
     sb.auth.onAuthStateChange((event, session) => {
       try { console.log('[auth-gate] auth event:', event, 'recovery-active:', _passwordRecoveryActive, 'potentialRecovery:', _potentialRecovery); } catch (_) {}
       if (event === 'PASSWORD_RECOVERY') {
@@ -1137,6 +1152,7 @@
       if (event === 'SIGNED_IN' && session && session.user && session.user.email) {
         // If recovery is already known active, never lift on SIGNED_IN.
         if (_passwordRecoveryActive) return;
+        if (_awayAtOpen > 0) return;
         // If the URL had a recovery-shaped signal, wait briefly for
         // PASSWORD_RECOVERY before deciding. Supabase emits SIGNED_IN before
         // PASSWORD_RECOVERY for reset flows, so a small delay catches it.
@@ -1160,6 +1176,7 @@
         });
       } else if (event === 'SIGNED_OUT') {
         _passwordRecoveryActive = false;
+        _newTurn();
         try { if (window.SLLicenseToken) window.SLLicenseToken.clear(); } catch(_){}
         renderGate();
       }
@@ -1195,12 +1212,15 @@
         // lifts the gate and starts a fresh clock, exactly as a new sign-in
         // should. The check runs BEFORE the MFA step so an abandoned session is
         // never asked for a second factor on top of a first it no longer holds.
-        const _away = _idleAbandonedSince();
+        const _away = _awayAtOpen;
         if (_away > 0) {
           const _mins = Math.max(20, Math.round(_away / 60000));
           _idleLockMessage = 'You were away for ' + (_mins >= 120 ? Math.round(_mins / 60) + ' hours' : _mins + ' minutes') + ', so you were signed out. Please sign in again.';
           try { console.info('[auth-gate] restored login refused: last activity ' + _mins + ' min ago (limit ' + (IDLE_MS / 60000) + ')'); } catch (_) {}
+          _newTurn();
+          renderGate();   // at once: signing out can take seconds, and the project must not be readable meanwhile
           try { await sb.auth.signOut({ scope: 'local' }); } catch (_) { try { await sb.auth.signOut(); } catch (__) {} }
+          _awayAtOpen = 0;   // refused: from here a SIGNED_IN is the person signing in
           renderGate();
           return;
         }
@@ -1210,6 +1230,7 @@
         } catch (_) {}
         _licensedThenMfaThenLift(sb, session, function () { _syncThenLift(); });
       } else {
+        _awayAtOpen = 0;   // nothing was restored
         const offlineEmail = _desktopOfflineRestore();
         if (offlineEmail) {
           try { console.info('[auth-gate] desktop: stored login for ' + offlineEmail + ' opens the app offline; will refresh when the network returns'); } catch (_) {}
@@ -1221,6 +1242,7 @@
         renderGate();
       }
     } catch (err) {
+      _awayAtOpen = 0;
       console.error('[auth-gate] init', err);
       const offlineEmail = _desktopOfflineRestore();
       if (offlineEmail) { try { if (typeof window.setSignupEmail === 'function') window.setSignupEmail(offlineEmail); } catch (_) {} _syncThenLift(); return; }

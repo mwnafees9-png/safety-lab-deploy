@@ -1,4 +1,14 @@
-## 25 Dec 2026 (night): THE TOOL'S OWN NUMBERS ARE NOT AN ENGINEER'S EDIT; A SWEEP USES UP NOTHING. BUILT AND TESTED, NOT SHIPPED.
+## 25 Dec 2026 (night, 2): A REFUSED LOGIN LEAVES THE SIGN-IN PAGE UP. BUILT AND TESTED, NOT SHIPPED.
+
+**Why.** Seen on the live site: 30 minutes after the last use the saved login was refused and signed out, as ruled (20 minutes, 6 Sep), and then the project stood on the screen, readable, with nobody signed in. Only this browser's own copy: the server gave nothing.
+
+**The fault (auth_gate.js, there since the 6 Sep rule).** supabase-js announces a saved login as SIGNED_IN too. That way in was still waiting for the license row when init() refused the same login and put the sign-in page up; it finished later and took the page down.
+
+**Now (62.82).** Every sign-out starts a new turn, and a way in begun in an earlier turn may not lift the page: that also covers signing out in another tab while a sign-in is still finishing. The time away is read once, before anything can write "now" over it. The page goes up before the sign-out is sent, not after. Desktop unchanged (it stays signed in).
+
+**Tests.** regression_gate_stays_up_20261225 (10, 2 mutations; 62.81 fails 4). regression_idle_restore_gate reads the new line; three pins moved. regression_storage_full fails now and then on the live version too (timing).
+
+## 25 Dec 2026 (night): THE TOOL'S OWN NUMBERS ARE NOT AN ENGINEER'S EDIT; A SWEEP USES UP NOTHING. SHIPPED TO THE WEB (25 Dec, 2:15 AM MT, commit 63c0167). LIVE: 17 of 17 trees rebuilt, none flagged, FC-26 has 4 events, electrical target 2.5 x 10^-10, its verification tree in step. Quiet while signed in, and two people at once: not yet checked live.
 
 **Why.** The live check of the build below. Saving works: the log is in use, the Aeolus went from 16 MB to 1.2 MB, no timeouts. But its 17 trees to be rebuilt were all flagged "this tree was edited" and none was rebuilt, and with nobody at the keyboard the project saved again about every 7 seconds.
 
