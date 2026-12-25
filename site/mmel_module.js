@@ -346,6 +346,7 @@
     window.mmelDelete = mmelDelete;
     window.mmelDerive = mmelDerive;
     window.mmelAnalyze = mmelAnalyze;
+    window.mmelProtection = _protection;   // 25 Dec 2026: the RAM Autopilot asks the fault trees before an item may be out at departure
     window._mmelStore = _store;
     window._mmelProtection = _protection;
     window._mmelQuantitative = _quantitative;

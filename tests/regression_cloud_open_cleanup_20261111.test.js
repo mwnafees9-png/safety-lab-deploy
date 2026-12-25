@@ -148,7 +148,7 @@ const NOSYNC = () => { try { localStorage.setItem('SLA_CRDT', '0'); } catch (_) 
     // ===== [P] pins and load order ========================================================================================
     const html = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'), at = s => html.indexOf(s);
     check('[P] pins: load_repair.js 1.0 before fta_dedupe.js 1.2 and stale_revive.js 1.1, after data_ops_modules.js and helpers_modules.js', at('load_repair.js?v=1.0') > 0 && at('load_repair.js?v=1.0') < at('fta_dedupe.js?v=1.2') && at('fta_dedupe.js?v=1.2') < at('stale_revive.js?v=1.1') && at('load_repair.js?v=1.0') > at('data_ops_modules.js?v=') && at('load_repair.js?v=1.0') > at('helpers_modules.js?v='));
-    check('[P] pins: crdt_sync.js 3.2, cloud_writer.js 1.5, save_state.js 3.9 (12 Nov 2026: the stale copy guards; 3.1 an announced removal; 3.9, 14 Dec: the Petrel demo loader is a known loader)', at('crdt_sync.js?v=3.2') > 0 && at('cloud_writer.js?v=1.5') > 0 && at('save_state.js?v=3.9') > 0);
+    check('[P] pins: crdt_sync.js 3.2, cloud_writer.js 1.5, save_state.js 3.9 (12 Nov 2026: the stale copy guards; 3.1 an announced removal; 3.9, 14 Dec: the Petrel demo loader is a known loader)', at('crdt_sync.js?v=3.3') > 0 && at('cloud_writer.js?v=1.5') > 0 && at('save_state.js?v=3.9') > 0);
     const crdt = fs.readFileSync(path.join(SITE, 'crdt_sync.js'), 'utf8');
     check('[P] the live shared copy\'s save has no silent way out left', crdt.indexOf('if (res && res.error) return;') < 0 && crdt.indexOf('.catch(function () {});\n      } catch (_) {}\n    }, 5000);') < 0);
     if (!pw) { console.log('  SKIP  Playwright is not installed here: the browser part did not run'); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0); }
@@ -299,8 +299,8 @@ const NOSYNC = () => { try { localStorage.setItem('SLA_CRDT', '0'); } catch (_) 
         await tick(4000);
         const tries = cloud.count('upsert:project_crdt') - n0;
         check('[S] it is tried again on its own, with nobody editing (three more attempts or more in four seconds)', tries >= 3, tries);
-        const loggedN = await jrCount('save-failed'), attempts = await pg.evaluate(() => window.SafetyLabCRDT.saveState().fails);
-        check('[S] the failure is in the change log: at once, then every fifth attempt, never once per attempt', logged1 === 1 && attempts >= 5 && loggedN === 1 + Math.floor(attempts / 5), { first: logged1, attempts: attempts, logged: loggedN });
+        const fails = () => pg.evaluate(() => window.SafetyLabCRDT.saveState().fails), before = await fails(), loggedN = await jrCount('save-failed'), attempts = await fails();   // an attempt can land between the readings: 25 Dec 2026
+        check('[S] the failure is in the change log: at once, then every fifth attempt, never once per attempt', logged1 === 1 && attempts >= 5 && [before, attempts].some(a => loggedN === 1 + Math.floor(a / 5)), { first: logged1, attempts: attempts, logged: loggedN });
         delete cloud.fail['update:project_documents']; delete cloud.fail['select:project_documents'];
         delete cloud.fail['upsert:project_crdt'];
         const back = await until(async () => (await look(pg)).team === null, 10000);

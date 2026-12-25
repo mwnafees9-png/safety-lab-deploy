@@ -30,8 +30,10 @@
 // (program_plan.js doctrine); an expected lane holding work is turned off with a signed tailoring entry naming the answer.
 (function (root) {
     'use strict';
-    var VERSION = '3.3';   // 3.3 4 Dec 2026: the certification basis page is retired into the SSPP (box 5, Certification basis: the basis in force, its warnings, a custom basis, the classification and target tables); a basis applied from the plan refreshes the FHA targets, AutoReq's DALs and the FTA target and top-down allocation (refreshBasisConsumers)   // 3.2 4 Dec 2026: Program Planning's plan content moves into the SSPP (panel 5 and the plan document): analyses, systems, tools and interfaces, depth of analysis, tailored checklist items, ID numbering; the preview fit is SLAutopilotUI.fitPreview, shared with the report Autopilots   // 3.1 4 Dec 2026: the full-length preview allows for the text-size zoom (it stopped short at 90%) and refits when the text size, theme or menu style changes   // 3.0 4 Dec 2026: the plan preview runs the full length of the screen   // 2.9 4 Dec 2026: the cards, the plan and every answer no longer read where each objective stands (only the status report does); a click went from about 1.1 s to about 0.15 s on the HL1 demo   // 2.8 4 Dec 2026: the plan cards keep their chips and Open button lined up at the bottom of the card   // 2.7 3 Dec 2026: the plan drives the tool: the PASA, its methods page, the requirement levels and kinds, quantification, budgets and DAL rules (plan_policy.js), with a warning before work is hidden   // 2.6 30 Nov 2026: the SSPP closes the gaps found when it was graded, as a plan, against the ARP4754B checklist (fifteen planning choices, the feedback, assumption and other-plan flows, three diagrams)   // 2.5 23 Nov 2026: dates come from SLAutopilotUI.now, so a built-in demo is dated as filled   // 2.4 10 Nov 2026: each section can carry "How this will be done", written or drafted with the AI once its questions are answered;
+    // 4.0 25 Dec 2026: the RAM and HF plans ask how programs differ and draw the handoffs each answer makes; every analysis in every plan has its scope and its milestones; each plan carries its Gantt chart; gate reviews at each milestone (plan_questions.js, plan_schedule.js).
+    var VERSION = '4.0';   // 3.3 4 Dec 2026: the certification basis page is retired into the SSPP (box 5, Certification basis: the basis in force, its warnings, a custom basis, the classification and target tables); a basis applied from the plan refreshes the FHA targets, AutoReq's DALs and the FTA target and top-down allocation (refreshBasisConsumers)   // 3.2 4 Dec 2026: Program Planning's plan content moves into the SSPP (panel 5 and the plan document): analyses, systems, tools and interfaces, depth of analysis, tailored checklist items, ID numbering; the preview fit is SLAutopilotUI.fitPreview, shared with the report Autopilots   // 3.1 4 Dec 2026: the full-length preview allows for the text-size zoom (it stopped short at 90%) and refits when the text size, theme or menu style changes   // 3.0 4 Dec 2026: the plan preview runs the full length of the screen   // 2.9 4 Dec 2026: the cards, the plan and every answer no longer read where each objective stands (only the status report does); a click went from about 1.1 s to about 0.15 s on the HL1 demo   // 2.8 4 Dec 2026: the plan cards keep their chips and Open button lined up at the bottom of the card   // 2.7 3 Dec 2026: the plan drives the tool: the PASA, its methods page, the requirement levels and kinds, quantification, budgets and DAL rules (plan_policy.js), with a warning before work is hidden   // 2.6 30 Nov 2026: the SSPP closes the gaps found when it was graded, as a plan, against the ARP4754B checklist (fifteen planning choices, the feedback, assumption and other-plan flows, three diagrams)   // 2.5 23 Nov 2026: dates come from SLAutopilotUI.now, so a built-in demo is dated as filled   // 2.4 10 Nov 2026: each section can carry "How this will be done", written or drafted with the AI once its questions are answered;
     function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    var PQ = root.SLPlanQuestions || (typeof require === 'function' ? require('./plan_questions.js') : null), SCH = root.SLPlanSchedule || (typeof require === 'function' ? require('./plan_schedule.js') : null);
     function U() { return root.SLAutopilotUI || null; }
     function PP() { return root.PROGRAM_PLAN || null; }
     function g(name) { try { return root.SLEnv && root.SLEnv.get ? root.SLEnv.get(name) : undefined; } catch (_) { return undefined; } }
@@ -243,9 +245,12 @@
     var reg = function () { return regNow(); };
     var isFixedOrRotor = function () { return ['Part 25', 'Part 23', 'Part 27', 'Part 29', 'SC-VTOL', 'Custom'].indexOf(reg()) >= 0; };
 
-    var SSPP_SECS = ['Scope and purpose', 'Certification basis and safety objectives', 'How the safety program is organized', 'Safety responsibilities', 'The safety assessment process and its methods', 'Common cause analyses', 'Development assurance', 'Tools', 'Tailoring', 'Configuration management and records'];
-    var HFP_SECS = ['Scope and purpose', 'The crew and the operation', 'The human factors work through the design cycle', 'Workload and crew error', 'Evaluations and who does them', 'Minimum flight crew', 'Crew actions the safety analysis counts on', 'Development assurance', 'Records and changes to this plan'];
-    var RAMP_SECS = ['Scope and purpose', 'Reliability prediction and data sources', 'Allocation and growth', 'Failure reporting', 'Maintainability and testability', 'Scheduled maintenance and dispatch', 'Other reliability analyses', 'Development assurance', 'Records and changes to this plan'];
+    var SEC_SCOPE = 'Scope and schedule of each analysis', SEC_WHICH = 'Which analyses the program will run', SEC_REPAIR = 'Repair, dispatch and scheduled maintenance';
+    var SSPP_SECS = ['Scope and purpose', 'Certification basis and safety objectives', 'How the safety program is organized', 'Safety responsibilities', 'The safety assessment process and its methods', 'Common cause analyses', SEC_SCOPE, 'Development assurance', 'Tools', 'Tailoring', 'Configuration management and records'];
+    var HFP_SECS = ['Scope and purpose', 'Who speaks for the crew', 'The crew and the operation', 'The human factors work through the design cycle', 'Workload and crew error', 'Evaluations and who does them', 'Minimum flight crew', 'Crew actions the safety analysis counts on', 'What happens in service', SEC_SCOPE, 'Development assurance', 'Records and changes to this plan'];
+    var RAMP_SECS = ['Scope and purpose', 'What is promised, and to whom', 'Who does the work', 'Reliability prediction and data sources', SEC_REPAIR, 'Failure reporting', SEC_WHICH, SEC_SCOPE, 'Development assurance', 'Records and changes to this plan'];
+    // a section written by hand or with the AI under its older name is still found under the new one
+    var SEC_WAS = {}; SEC_WAS['ramp|' + SEC_REPAIR] = ['Scheduled maintenance and dispatch']; SEC_WAS['ramp|' + SEC_WHICH] = ['Allocation and growth', 'Maintainability and testability', 'Other reliability analyses'];
 
     var SSPP_QS = [
         // Scope and purpose
@@ -515,9 +520,9 @@
         Q('hfp.mfc', 'Minimum flight crew', 'How will the minimum crew be decided?', [['appd', 'The workload functions and factors of Appendix D, then the simulator', ''], ['similar', 'By comparison with a certified aircraft, with the differences analyzed', '']],
             { appd: 'The minimum flight crew will be decided from the workload functions and factors of Appendix D, worked through for each flight phase, and confirmed in the simulator.', similar: 'The minimum flight crew will be decided by comparison with a certified aircraft of the same crew, with each difference in workload analyzed.' },
             { da: ['A8-1'], tools: ['hfa-auto'], when: function () { return hfOn() && A('hfp.crew') !== 'none'; } }),
-        Q('hfp.credit', 'Crew actions the safety analysis counts on', 'When the safety analysis counts on a crew action, how will it be recorded?', [['asm', 'As a human factors assumption, validated before it counts', ''], ['note', 'As a note on the failure condition', '']],
-            { asm: 'Each crew action the safety analysis counts on will be recorded as a human factors assumption, linked to its crew task, and will count only once it is validated in the evaluations.', note: 'Each crew action the safety analysis counts on will be noted on its failure condition.' },
-            { da: ['A4-2'], tools: ['assumptions', 'hfa-auto'], when: hfOn }),
+        Q('hfp.credit', 'Crew actions the safety analysis counts on', 'When the safety analysis counts on a crew action, how will it be recorded?', [['asm', 'As a human factors assumption, validated before it counts', ''], ['note', 'As a note on the failure condition', '']].concat(PQ.CREDIT.map(function (c) { return [c[0], c[1], '']; })),
+            { asm: 'Each crew action the safety analysis counts on will be recorded as a human factors assumption, linked to its crew task, and will count only once it is validated in the evaluations.', note: 'Each crew action the safety analysis counts on will be noted on its failure condition.', ask: PQ.CREDIT[0][3], zero: PQ.CREDIT[1][3] },
+            { da: ['A4-2'], tools: ['assumptions', 'hfa-auto'], when: hfOn, flows: PQ.CREDIT, need: function (v) { return v === 'ask' && A('hfp.time') === 'meas' ? 'Safety needs the answer while the hazard assessments are drafted, but the response times are measured in the simulator, which comes later: agree reference times to start with.' : ''; } }),
         Q('hfp.feed', 'Crew actions the safety analysis counts on', 'How will crew errors reach the safety assessment?', [['events', 'As basic events in the fault trees', ''], ['fha', 'Through the crew effects in the FHA only', '']],
             { events: 'Crew errors that matter to a failure condition will appear as basic events in its fault tree.', fha: 'Crew errors will reach the safety assessment through the crew effects recorded in the functional hazard assessments.' },
             { da: ['A3-1', 'A3-3'], tools: ['fta', 'ac-fha'], when: hfOn })
@@ -533,37 +538,108 @@
         Q('ramp.env', 'Reliability prediction and data sources', 'Which environment will the predictions assume?', [['ai', 'Airborne, inhabited', ''], ['au', 'Airborne, uninhabited', ''], ['mix', 'Set item by item from where it is installed', '']],
             { ai: 'Predictions will assume the airborne inhabited environment.', au: 'Predictions will assume the airborne uninhabited environment.', mix: 'Each item\'s prediction will use the environment where it is installed: inhabited, uninhabited, or engine-mounted.' },
             { da: ['A3-2'], tools: ['ram-predict'] }),
-        Q('ramp.alloc', 'Allocation and growth', 'Will reliability targets be set for each system?', [YES('Yes', ''), ['no', 'No: the safety targets are the only ones', '']],
+        Q('ramp.alloc', SEC_WHICH, 'Will reliability targets be set for each system?', [YES('Yes', ''), ['no', 'No: the safety targets are the only ones', '']],
             { yes: 'The aircraft reliability target will be shared out to the systems, and each system\'s prediction checked against its share.', no: 'No reliability targets will be set for the systems; the safety targets are the only ones.' },
             { da: ['A2-2'], tools: ['ram-alloc'], when: ramFull }),
-        Q('ramp.growth', 'Allocation and growth', 'Will reliability growth be tracked in test?', [['crow', 'Yes, with the Crow-AMSAA model against a planned curve', ''], ['duane', 'Yes, with the Duane model', ''], ['no', 'No', '']],
+        Q('ramp.growth', SEC_WHICH, 'Will reliability growth be tracked in test?', [['crow', 'Yes, with the Crow-AMSAA model against a planned curve', ''], ['duane', 'Yes, with the Duane model', ''], ['no', 'No', '']],
             { crow: 'Reliability growth will be tracked through test with the Crow-AMSAA model, against a planned growth curve.', duane: 'Reliability growth will be tracked through test with the Duane model.', no: 'Reliability growth will not be tracked.' },
             { da: ['A5-2'], tools: ['ram-growth'], when: ramFull }),
         Q('ramp.fracas', 'Failure reporting', 'How will failures in test and service be handled?', [['sl', 'A failure reporting and corrective action system (FRACAS) in Safety Lab', ''], ['other', 'The company\'s own failure reporting system', '']],
             { sl: 'Every failure in test and service will be reported, analyzed for its cause and closed with a corrective action in Safety Lab\'s failure reporting system. A failure a fault tree did not expect is sent back to the safety assessment.', other: 'Failures in test and service will be handled in the company\'s own failure reporting system. A failure a fault tree did not expect is sent back to the safety assessment.' },
             { da: ['A5-2', 'A6-3'], tools: ['ram-rel'] }),
-        Q('ramp.life', 'Failure reporting', 'Will life data from test and service be analyzed?', [YES('Yes, with Weibull analysis', ''), ['no', 'No', '']],
+        Q('ramp.life', SEC_WHICH, 'Will life data from test and service be analyzed?', [YES('Yes, with Weibull analysis', ''), ['no', 'No', '']],
             { yes: 'Life data from test and service will be analyzed with Weibull analysis, and a wear-out pattern the fault trees did not assume is sent back to the safety assessment.', no: 'Life data will not be analyzed separately.' },
             { da: ['A5-2'], tools: ['ram-weibull'], when: ramFull }),
-        Q('ramp.mx', 'Maintainability and testability', 'Which maintainability work will be done?', [['mttr', 'Repair times and downtime for each replaceable unit', ''], ['test', 'Testability: how well each failure is detected and isolated', ''], ['lora', 'Level of repair analysis', ''], NOTP('turns the maintainability lane off; its data is kept')],
+        Q('ramp.mx', SEC_WHICH, 'Which maintainability work will be done?', [['mttr', 'Repair times and downtime for each replaceable unit', ''], ['test', 'Testability: how well each failure is detected and isolated', ''], ['lora', 'Level of repair analysis', ''], NOTP('turns the maintainability lane off; its data is kept')],
             function (v) { if (v.indexOf('none') >= 0) return 'No maintainability analysis is planned.'; var m = { mttr: 'the repair time and downtime for each replaceable unit', test: 'how well each failure can be detected and isolated', lora: 'the level at which each unit is repaired' }; return 'Maintainability will be analyzed: ' + listJoin(String(v).split('|').map(function (x) { return m[x]; })) + '.'; },
             { type: 'checks', da: ['A2-3'], tools: ['ram-mx', 'ram-test'], set: [LANE('ram-mx', ['mttr', 'test', 'lora', 'own'], ['none']), LANE('ram-mttr', ['mttr', 'own'], ['test', 'lora', 'none']), LANE('ram-testab', ['test', 'own'], ['mttr', 'lora', 'none']), LANE('ram-lora', ['lora', 'own'], ['mttr', 'test', 'none'])], need: function (v) { return v.indexOf('none') >= 0 && v.split('|').length > 1 ? '"Not planned" cannot go with an analysis: pick one or the other.' : ''; } }),
-        Q('ramp.msg3', 'Scheduled maintenance and dispatch', 'How will scheduled maintenance be developed?', [['msg3', 'With MSG-3', 'Turns the MSG-3 lane on.'], ['own0', 'The manufacturer\'s own method', 'Turns the MSG-3 lane off; its data is kept.'], ['none', 'Not part of this program', '']],
-            { msg3: 'Scheduled maintenance will be developed with MSG-3: systems, structures, zonal, and lightning and radiated field tasks. The certification maintenance requirements from the safety assessment are kept apart.', own0: 'Scheduled maintenance will be developed with the manufacturer\'s own method. The certification maintenance requirements from the safety assessment are kept apart.', none: 'Scheduled maintenance is not part of this program.' },
-            { da: ['A3-3'], tools: ['ram-msg3', 'ccmr'], set: [LANE('ram-msg3', ['msg3'], ['own0', 'none'])], own: false, need: function (v) { return v !== 'msg3' && A('sspp.maint').split('|').indexOf('msg3') >= 0 ? 'The Safety Program Plan hands safety tasks to MSG-3, but this plan does not use MSG-3: change one or the other.' : ''; } }),
-        Q('ramp.lcc', 'Other reliability analyses', 'Will life-cycle cost be estimated?', [YES('Yes', 'Turns the life-cycle cost lane on.'), ['no', 'No', 'Turns the life-cycle cost lane off; its data is kept.']],
+        Q('ramp.msg3', SEC_REPAIR, 'How will scheduled maintenance be developed?', [['msg3', 'With MSG-3', 'Turns the MSG-3 lane on.'], ['own0', 'The manufacturer\'s own method', 'Turns the MSG-3 lane off; its data is kept.'], ['sup', 'From what the suppliers recommend', 'Turns the MSG-3 lane off; its data is kept.'], ['none', 'Not part of this program', '']],
+            { msg3: 'Scheduled maintenance will be developed with MSG-3: systems, structures, zonal, and lightning and radiated field tasks. The certification maintenance requirements from the safety assessment are kept apart.', own0: 'Scheduled maintenance will be developed with the manufacturer\'s own method. The certification maintenance requirements from the safety assessment are kept apart.', sup: 'Scheduled maintenance will be put together from what the suppliers recommend for their units. The certification maintenance requirements from the safety assessment are kept apart.', none: 'Scheduled maintenance is not part of this program.' },
+            { da: ['A3-3'], tools: ['ram-msg3', 'ccmr'], set: [LANE('ram-msg3', ['msg3'], ['own0', 'sup', 'none'])], own: false, need: function (v) { return v !== 'msg3' && A('sspp.maint').split('|').indexOf('msg3') >= 0 ? 'The Safety Program Plan hands safety tasks to MSG-3, but this plan does not use MSG-3: change one or the other.' : ''; } }),
+        Q('ramp.dispatch', SEC_WHICH, 'Will dispatch reliability be predicted?', [['fleet', 'Yes, with the whole fleet: aircraft, crews and spares', ''], ['exact', 'Yes, for one aircraft', ''], ['no', 'No', '']],
+            { fleet: 'Dispatch reliability will be predicted from the failure rates, the repair times and the items the aircraft may leave without. A simulation of the whole fleet then adds the wait for crews and spares, and is checked against the exact result.', exact: 'Dispatch reliability will be predicted for one aircraft from the failure rates, the repair times and the items the aircraft may leave without.', no: 'Dispatch reliability will not be predicted.' },
+            { da: ['A2-1'], tools: ['ram-hub'], own: false, need: function (v) { return v === 'no' && /^(guar|gov)$/.test(A('ramp.promise')) ? 'The program has promised a reliability number, but does not plan to predict it: change one or the other.' : ''; } }),
+        Q('ramp.lcc', SEC_WHICH, 'Will life-cycle cost be estimated?', [YES('Yes', 'Turns the life-cycle cost lane on.'), ['no', 'No', 'Turns the life-cycle cost lane off; its data is kept.']],
             { yes: 'The life-cycle cost will be estimated from the reliability and maintainability results.', no: 'Life-cycle cost will not be estimated.' },
             { tools: ['lcc'], set: [LANE('ram-lcc', ['yes'], ['no'])], own: false }),
-        Q('ramp.sw', 'Other reliability analyses', 'Will software reliability be estimated?', [YES('Yes, as a measure of maturity', 'Turns the software reliability lane on.'), ['no', 'No: software is covered by its DAL', 'Turns the software reliability lane off; its data is kept.']],
+        Q('ramp.sw', SEC_WHICH, 'Will software reliability be estimated?', [YES('Yes, as a measure of maturity', 'Turns the software reliability lane on.'), ['no', 'No: software is covered by its DAL', 'Turns the software reliability lane off; its data is kept.']],
             { yes: 'Software reliability will be estimated from test failure data, as a measure of maturity. It never stands in for the software development assurance level.', no: 'Software reliability will not be estimated; software is covered by its development assurance level.' },
             { da: ['A5-2'], tools: ['swrel'], set: [LANE('ram-swrel', ['yes'], ['no'])], own: false }),
-        Q('ramp.sneak', 'Other reliability analyses', 'Will a sneak circuit analysis be performed?', [YES('Yes', 'Turns the sneak circuit lane on.'), ['no', 'No', 'Turns the sneak circuit lane off; its data is kept.']],
+        Q('ramp.sneak', SEC_WHICH, 'Will a sneak circuit analysis be performed?', [YES('Yes', 'Turns the sneak circuit lane on.'), ['no', 'No', 'Turns the sneak circuit lane off; its data is kept.']],
             { yes: 'A sneak circuit analysis will look for unintended paths in the electrical design that could make a function act when nobody asked it to.', no: 'No sneak circuit analysis will be performed.' },
             { da: ['A3-3'], tools: ['sneak'], set: [LANE('ram-sneak', ['yes'], ['no'])], own: false }),
-        Q('ramp.eta', 'Other reliability analyses', 'Will event trees be used?', [YES('Yes', 'Turns the event trees lane on.'), ['no', 'No', 'Turns the event trees lane off; its data is kept.']],
+        Q('ramp.eta', SEC_WHICH, 'Will event trees be used?', [YES('Yes', 'Turns the event trees lane on.'), ['no', 'No', 'Turns the event trees lane off; its data is kept.']],
             { yes: 'Event trees will show how an initiating failure leads to different outcomes depending on which protections work.', no: 'Event trees will not be used.' },
             { set: [LANE('eta', ['yes'], ['no'])], own: false })
     ];
+    // ---- 4.0: how the program is run, and the handoffs each answer makes (plan_questions.js) --------------------------
+    var TEAM_NEED = {
+        'ramp.mttr': function (v) { return A('ramp.promise') === 'gov' && v !== 'demo' ? 'The contract asks for a demonstration, but the repair times are not shown on the aircraft: change one or the other.' : v === 'mock' && A('hfp.maint') && A('hfp.maint') !== 'yes' ? 'Human factors is expected to time the repairs with technicians, but the Human Factors Plan does not cover that work: change one or the other.' : ''; },
+        'hfp.maint': function (v) { return v === 'yes' && A('ramp.mttr') && A('ramp.mttr') !== 'mock' ? 'This plan times repairs with technicians, but the Reliability and Maintainability Plan takes its repair times from somewhere else: change one or the other.' : ''; }
+    };
+    // a choice that works but costs something: said beside the question, never in the way
+    var TEAM_NOTE = {
+        'ramp.split': function (v) { return v === 'one' && /^(guar|gov)$/.test(A('ramp.promise')) ? 'A number promised to a customer would rest on the cautious safety rates, so the prediction will come out lower than the aircraft does.' : ''; },
+        'ramp.sup': function (v) { return A('ramp.support') === 'hour' && v !== 'num' ? 'The program pays for every failure, but the suppliers are not bound to a number, so that risk stays with the program.' : ''; },
+        'hfp.first': function (v) { return v === 'air' && has('hfp.credit', 'asm') ? 'The crew actions the safety case counts on would stay unproven until flight test.' : ''; }
+    };
+    function teamQ(t) {
+        var on = /^hfp/.test(t.k) ? hfOn : null, o = { da: t.da, tools: t.tools, reasonFor: [], flows: t.o || null, need: TEAM_NEED[t.k] || null, note: TEAM_NOTE[t.k] || null, parent: t.parent, when: t.on ? function () { return has(t.on[0], t.on[1]); } : t.lane ? function () { return planned(t.lane) && isFixedOrRotor(); } : on, x: t.x };
+        if (t.type === 'num') { ['type', 'min', 'max', 'unit'].forEach(function (k) { o[k] = t[k]; }); o.when = function () { return !!A(t.parent); }; o.optional = true; return Q(t.k, t.sec, t.q, [], function (v) { return t.txtNum.replace('{v}', v); }, o); }
+        var txt = {}; t.o.forEach(function (x) { txt[x[0]] = x[3]; });
+        return Q(t.k, t.sec, t.q, t.o.map(function (x) { return [x[0], x[1], '']; }), txt, o);
+    }
+    // ---- 4.0: what each analysis covers, and the milestones it is due at. Asked only for the analyses the plan includes.
+    var MANY = { sfha: 1, pssa: 1, ssa: 1, asm: 1, ccmr: 1, 'hf-eval': 1, 'ram-alloc': 1 };
+    var SUBJ = { afha: 'The aircraft FHA', 'hf-mfc': 'The minimum crew decision', mfs: 'The multi-system work', dal: 'The DAL assignment', ccmr: 'The check intervals', mmel: 'The dispatch list', spp: 'This plan', asm: 'The assumptions', 'hf-tasks': 'The crew task analysis', 'hf-workload': 'The workload analysis', 'hf-error': 'The crew error analysis', 'hf-alerts': 'The alert design', 'hf-credit': 'The check of crew actions', 'ram-alloc': 'The reliability targets', 'ram-fracas': 'Failure reporting', 'ram-life': 'The life data analysis', 'ram-mx': 'The maintainability analysis', 'ram-msg3': 'The scheduled maintenance analysis', 'ram-lcc': 'The cost estimate', 'ram-dispatch': 'The dispatch prediction' };
+    var VERB = { ccmr: 'will be set for', mmel: 'will consider', 'ram-dispatch': 'will count', 'ram-alloc': 'will be set for', 'ram-lcc': 'will count' };
+    function subjOf(id) { if (SUBJ[id]) return SUBJ[id]; var a = assessmentOf(id), t = a ? inText(id, a.plan) : nodeName(id); return t.charAt(0).toUpperCase() + t.slice(1); }
+    var PLAN_OF_SCOPE = function (id) { return /^hf-/.test(id) ? 'hfp' : /^ram-/.test(id) ? 'ramp' : 'sspp'; };
+    var SCOPE_DA = { afha: 'A3-1', sfha: 'A3-1', mfs: 'A3-2', pasa: 'A3-2', pssa: 'A3-2', dal: 'A2-2' };
+    function scopeQ(id) {
+        var S = PQ.SCOPE[id], w = {}; S.o.forEach(function (x) { w[x[0]] = x[2]; });
+        return Q('scope.' + id, SEC_SCOPE, S.q, S.o.map(function (x) { return [x[0], x[1], '']; }), function (v) { var L = String(v).split('|').map(function (x) { return w[x] || x; }); return subjOf(id) + ' ' + (VERB[id] || 'will cover') + (L.length > 1 ? ': ' + L.join('; ') : ' ' + L[0]) + '.'; },
+            { type: S.one ? 'one' : 'checks', da: [SCOPE_DA[id] || (/^hf-/.test(id) ? 'A3-1' : 'A3-3')], tools: [], reasonFor: [], ana: id, when: function () { return !!assessmentOf(id); }, need: function (v) { var p = String(v).split('|'), bad = (S.not || []).filter(function (n) { return n.every(function (x) { return p.indexOf(x) >= 0; }); })[0]; return bad ? '"' + optLabelK('scope.' + id, bad[0]) + '" and "' + optLabelK('scope.' + id, bad[1]) + '" cannot both be the scope: pick one.' : ''; } });
+    }
+    function msLong(m) { var n = /^[A-Z]{2}/.test(m.name) ? m.name : m.name.charAt(0).toLowerCase() + m.name.slice(1); return (/review|audit|gate|meeting|test|demonstration/i.test(n) ? 'the ' : '') + n + ' (' + m.code + ')'; }
+    function dueQ(id) {
+        var q = Q('due.' + id, SEC_SCOPE, '', null, function (v) { var L = SCH.stages(v), be = MANY[id] ? ' are' : ' is', pre = L.slice(0, -1), end = L[L.length - 1]; if (!end) return 'To be decided: the milestones for ' + lcFirst(subjOf(id)) + '.'; return subjOf(id) + be + ' due ' + (pre.length ? 'in ' + (pre.length > 1 ? 'preliminary issues' : 'a preliminary issue') + ' at ' + listJoin(pre.map(function (x) { return msLong(x.m); })) + ', and in final form ' : '') + 'at ' + msLong(end.m) + '.'; },
+            { type: 'checks', own: false, compact: true, da: [], tools: [], reasonFor: [], ana: id, parent: PQ.SCOPE[id] ? 'scope.' + id : undefined, when: function () { return !!assessmentOf(id); },
+              x: function () { return 'Pick each milestone it is delivered at. The last one is the final issue; earlier ones are preliminary. Suggested: ' + listJoin(SCH.stages(PQ.DUE[id]).map(function (x) { return x.m.code; })) + '.'; } });
+        Object.defineProperty(q, 'opts', { get: function () { return SCH.milestones().slice(1).map(function (m) { return [m.id, m.code, m.name]; }); }, set: function () {}, enumerable: true });
+        Object.defineProperty(q, 'text', { get: function () { return 'At which milestones will ' + lcFirst(subjOf(id)) + ' be delivered?'; }, set: function () {}, enumerable: true });
+        return q;
+    }
+    var SCOPE_ORDER = { sspp: ['spp', 'afha', 'mfs', 'pasa', 'sfha', 'pssa', 'dal', 'zsa', 'pra', 'cma', 'fmea', 'asm', 'ssa', 'asa', 'ccmr', 'mmel'], hfp: ['hf-alloc', 'hf-tasks', 'hf-workload', 'hf-error', 'hf-alerts', 'hf-eval', 'hf-mfc', 'hf-credit'], ramp: ['ram-pred', 'ram-alloc', 'ram-dispatch', 'ram-mx', 'ram-msg3', 'ram-fracas', 'ram-growth', 'ram-life', 'ram-lcc'] };
+    // 4.0: one after the other, or in parallel: asked for each analysis an analysis rests on, when both are in the plans
+    var LINKS = [['after', 'One after the other', 'It starts when the other is finished.'], ['prelim', 'After its preliminary issue', 'It starts when the other\'s preliminary issue is out.'], ['side', 'In parallel', 'Both run at once. It is not final before the other is.']];
+    function preds(id) { return (PQ.PRED[id] || []).filter(function (p) { return !!assessmentOf(p); }); }
+    function linkOf(id, p) { var x = picked('link.' + id).filter(function (v) { return v.indexOf(p + ':') === 0; })[0]; return x ? x.slice(p.length + 1) : ''; }
+    function dueOrSugg(id) { return A('due.' + id) || PQ.DUE[id]; }
+    function linksOf(id) { return preds(id).map(function (p) { return { from: p, type: linkOf(id, p) || SCH.suggestLink(dueOrSugg(p), dueOrSugg(id)) }; }); }
+    function hasPrelim(p) { return SCH.stages(dueOrSugg(p)).length > 1; }
+    function linkQ(id) {
+        var be = function (p) { return MANY[p] ? 'are' : 'is'; }, nm = function (p) { return lcFirst(subjOf(p)); };
+        var q = Q('link.' + id, SEC_SCOPE, '', (PQ.PRED[id] || []).reduce(function (L, p) { return L.concat(LINKS.map(function (l) { return [p + ':' + l[0], l[1], l[2]]; })); }, []), function () {
+            var g = { after: [], prelim: [], side: [] }; preds(id).forEach(function (p) { var t = linkOf(id, p); if (t) g[t].push(p); });
+            var S = [], hard = [].concat(g.after.length ? [listJoin(g.after.map(function (p) { return nm(p) + ' ' + be(p) + ' finished'; }))] : [], g.prelim.length ? ['the preliminary issue' + (g.prelim.length > 1 ? 's' : '') + ' of ' + listJoin(g.prelim.map(nm)) + (g.prelim.length > 1 ? ' are out' : ' is out')] : []);
+            if (hard.length) S.push(subjOf(id) + ' will start when ' + hard.join(', and when ') + '.');
+            if (g.side.length) S.push(subjOf(id) + ' will run in parallel with ' + listJoin(g.side.map(nm)) + ', and will not be final before ' + (g.side.length > 1 ? 'they are' : MANY[g.side[0]] ? 'they are' : 'it is') + '.');
+            return S.join(' ') || 'To be decided: what ' + nm(id) + ' will follow.'; },
+            { type: 'checks', own: false, compact: true, links: true, da: [], tools: [], reasonFor: [], ana: id, parent: 'due.' + id, when: function () { return !!assessmentOf(id) && preds(id).length > 0; },
+              x: 'One after the other: it starts when the other is finished. After its preliminary issue: it starts on that issue. In parallel: both run at once, and this one is not final before the other is. The Gantt chart follows what you pick.',
+              need: function () { return SCH.linkProblems(id).join(' '); } });
+        Object.defineProperty(q, 'text', { get: function () { return 'Will ' + nm(id) + ' wait for the work ' + (MANY[id] ? 'they rest' : 'it rests') + ' on, or run in parallel with it?'; }, set: function () {}, enumerable: true });
+        return q;
+    }
+    function pickLink(id, p, t) { return answer('link.' + id, picked('link.' + id).filter(function (v) { return v.indexOf(p + ':') !== 0; }).concat([p + ':' + t])); }
+    function scopeQs(plan) { return SCOPE_ORDER[plan].reduce(function (L, id) { return L.concat(PQ.SCOPE[id] ? [scopeQ(id)] : [], [dueQ(id)], PQ.PRED[id] ? [linkQ(id)] : []); }, []); }
+    SSPP_QS = SSPP_QS.concat(scopeQs('sspp')); HFP_QS = PQ.TEAM.hfp.map(teamQ).concat(HFP_QS, scopeQs('hfp')); RAMP_QS = PQ.TEAM.ramp.filter(function (t) { return !t.after; }).map(teamQ).concat(RAMP_QS, scopeQs('ramp'));
+    PQ.TEAM.ramp.filter(function (t) { return t.after; }).forEach(function (t) { var i = RAMP_QS.map(function (q) { return q.k; }).indexOf(t.after); RAMP_QS.splice(i + 1, 0, teamQ(t)); });
+    // the suggested milestones and order, for every analysis in the plan with none picked yet
+    function useSuggested(key) { var n = 0; questions(key).forEach(function (q) { if (/^due\./.test(q.k) && !A(q.k)) { answer(q.k, SCH.stages(PQ.DUE[q.ana]).map(function (x) { return x.m.id; })); n++; } });
+        questions(key).forEach(function (q) { if (!q.links || complete(q)) return; answer(q.k, linksOf(q.ana).map(function (l) { return l.from + ':' + l.type; })); n++; }); return n; }
+
     var PLANS = [
         { key: 'sspp', code: 'SSPP', title: 'System Safety Program Plan', secs: SSPP_SECS, qs: SSPP_QS, report: 'System Safety Status Report',
           basis: 'Follows the layout of the example safety program plan in ARP4754B Appendix B, in our own words; ARP4761A for the methods; the certification basis for the targets' },
@@ -573,7 +649,7 @@
           basis: 'MIL-HDBK-338B, MIL-STD-785B, MIL-HDBK-217F, MIL-HDBK-470A and MIL-HDBK-472, ATA MSG-3, adapted for a civil aircraft program; the failure rates feed the safety assessment' }
     ];
     var BY = {}, QBY = {}, OWN = ['own', 'Our own way', 'You write how the program will do it; it goes into the plan as you write it.'];
-    PLANS.forEach(function (p) { BY[p.key] = p; p.qs.forEach(function (q) { q.excl = q.type === 'checks' ? q.opts.filter(function (o) { return o[0] === 'none' || o[0] === 'none0'; }).map(function (o) { return o[0]; }) : []; if (q.own !== false && q.type !== 'num') q.opts = q.opts.concat([OWN]); QBY[q.k] = q; q.plan = p.key; }); });
+    PLANS.forEach(function (p) { BY[p.key] = p; p.qs.forEach(function (q) { q.excl = q.type === 'checks' && !q.compact ? q.opts.filter(function (o) { return o[0] === 'none' || o[0] === 'none0'; }).map(function (o) { return o[0]; }) : []; if (q.own !== false && q.type !== 'num') q.opts = q.opts.concat([OWN]); QBY[q.k] = q; q.plan = p.key; }); });
     function optLabelK(k, v) { return optLabel(QBY[k], v); }
     function shown(q) { return !q.when || safe(q.when, true); }
     function questions(key) { return BY[key].qs.filter(shown); }
@@ -856,8 +932,16 @@
         EX['sspp.lvl.' + t[0]] = { q: 'A ' + lcFirst(t[1]) + ' requirement can be written at more than one level: once for the aircraft, restated for each system that carries it, and again for each item. Deciding it here means every assessment writes it at the same levels; an aircraft function, a system or a system function can still differ, in its own Autopilot.',
             o: { aircraft: 'The PASA writes it once, for the aircraft. The systems see it as an aircraft requirement.', system: 'Each system that carries it gets its own copy in its requirements, traced to the aircraft one, so the system team owns it.', item: 'The PSSA writes it for each item in the system fault tree (its probability, its check, its assurance level), traced to the system requirement.' } };
     });
+    PQ.TEAM.ramp.concat(PQ.TEAM.hfp).forEach(function (t) { var o = {}; (t.o || []).forEach(function (x) { o[x[0]] = x[2]; }); EX[t.k] = { q: t.x, o: o }; });
+    PQ.CREDIT.forEach(function (c) { EX['hfp.credit'].o[c[0]] = c[2]; });
+    Object.keys(PQ.SCOPE).forEach(function (id) { var o = {}; PQ.SCOPE[id].o.forEach(function (x) { o[x[0]] = x[3]; }); EX['scope.' + id] = { q: 'The plan has to say how far the work goes, so nobody finds a gap at the review. Pick everything that is in.', o: o }; });
+    SCOPE_ORDER.sspp.concat(SCOPE_ORDER.hfp, SCOPE_ORDER.ramp).forEach(function (id) { var o = {}; Object.defineProperty(EX, 'due.' + id, { enumerable: true, value: { q: 'Pick each milestone it is delivered at. The last one picked is the final issue; the earlier ones are preliminary.', o: o } }); ['srr', 'pdr', 'cdr', 'ff', 'tc', 'eis'].forEach(function (m) { Object.defineProperty(o, m, { enumerable: true, get: function () { var x = SCH.msOf(m); return x ? x.name : ''; } }); }); });
+    Object.keys(PQ.PRED).forEach(function (id) { var o = {}; PQ.PRED[id].forEach(function (p) { LINKS.forEach(function (l) { o[p + ':' + l[0]] = l[2]; }); }); EX['link.' + id] = { q: QBY['link.' + id].x, o: o }; });
+    EX['ramp.target'] = { q: PQ.TEAM.ramp[1].x, o: {} };
+    EX['ramp.dispatch'] = { q: 'Dispatch reliability is the share of departures that leave on time as far as the aircraft is concerned. Customers feel it every day.', o: { fleet: 'Adds what one aircraft cannot show: a crew busy on another aircraft, or a part already used. Tells the program how many crews and spares to hold.', exact: 'Shows which items hold up departures and what each fix is worth. Enough to choose between designs.', no: 'Not predicted. Fine where no one has asked for it yet.' } };
+    EX['ramp.msg3'].o.sup = 'Each supplier\'s recommended checks and overhaul times are put together. Quick, and usually more checks than the aircraft needs.';
     var OWN_EX = 'Write how the program will do it, in your own words. Use this when none of the answers fits; what you write goes into the plan exactly as written.';
-    function exQ(q) { return (EX[q.k] || {}).q || ''; }
+    function exQ(q) { return typeof q.x === 'function' ? q.x() : q.x || (EX[q.k] || {}).q || ''; }
     function exO(q, id) { if (id === 'own') return OWN_EX; var e = (EX[q.k] || {}).o || {}; return e[id] || ''; }
 
     // ---- answering ----------------------------------------------------------------------------------------------
@@ -865,6 +949,7 @@
         var q = QBY[k]; if (!q) throw fail('No such question: ' + k);
         var s = store(); forget();
         if (v === '' || v == null || (Array.isArray(v) && !v.length)) { delete s.answers[k]; delete s.who[k]; save(); return ''; }
+        if (q.type === 'num') { var nv = Number(String(v).replace(',', '.').replace('%', '').trim()); if (!isFinite(nv) || nv < q.min || nv > q.max) throw fail('That needs to be a number from ' + q.min + ' to ' + q.max + '.'); s.answers[k] = String(nv); s.who[k] = { by: who(), at: now() }; save(); return s.answers[k]; }
         var vs = Array.isArray(v) ? v.map(String) : String(v).split('|');
         if (q.type !== 'checks' && vs.length > 1) throw fail('Pick one answer for: ' + q.text);
         if (vs.length > 1 && vs.some(function (x) { return (q.excl || []).indexOf(x) >= 0; })) throw fail('"' + optLabel(q, vs.filter(function (x) { return q.excl.indexOf(x) >= 0; })[0]) + '" cannot be picked with other answers to: ' + q.text);
@@ -879,7 +964,7 @@
     function setWhy(k, text) { var s = store(); forget(); text = String(text || '').trim(); if (text) s.why[k] = text; else delete s.why[k]; save(); }
     function needsOwn(q) { return has(q.k, 'own') && !store().own[q.k]; }
     function needsWhy(q) { return picked(q.k).some(function (x) { return (q.reasonFor || []).indexOf(x) >= 0; }) && !store().why[q.k]; }
-    function complete(q) { return !!A(q.k) && !needsOwn(q) && !needsWhy(q); }
+    function complete(q) { if (q.links) return preds(q.ana).every(function (p) { return !!linkOf(q.ana, p); }); return (!!A(q.k) || !!q.optional) && !needsOwn(q) && !needsWhy(q); }
     // a pick that does not work with the rest of the plan
     function mismatches(key) {
         return questions(key).map(function (q) { var v = A(q.k); var m = v && q.need ? safe(function () { return q.need(v); }, '') : ''; return m ? { k: q.k, q: q.text, msg: m } : null; }).filter(Boolean);
@@ -925,7 +1010,7 @@
     // the lane as the plan has it: the answer that sets it, else the project as it is
     function planned(lane) {
         var hit = null;
-        PLANS.forEach(function (p) { p.qs.forEach(function (q) { if (!shown(q) || !A(q.k)) return; (q.set || []).forEach(function (st) { if (st.lane === lane) { var a = safe(function () { return st.after(A(q.k)); }, null); if (a) hit = a === 'In'; } }); }); });
+        PLANS.forEach(function (p) { p.qs.forEach(function (q) { if (!(q.set || []).some(function (st) { return st.lane === lane; }) || !A(q.k) || !shown(q)) return; (q.set || []).forEach(function (st) { if (st.lane === lane) { var a = safe(function () { return st.after(A(q.k)); }, null); if (a) hit = a === 'In'; } }); }); });
         return hit == null ? laneOn(lane) : hit;
     }
 
@@ -1190,13 +1275,27 @@
                 does: 'It works out what reliability and maintenance will cost over the aircraft\'s life.',
                 inputs: [['Failure rates', ramPredOn() ? 'ram-pred' : 'design'], ['Repair times and the maintenance tasks', mx.length ? 'ram-mx' : 'design']],
                 outputs: [{ id: 'ram.lcc', what: 'The life-cycle cost of reliability and maintenance', to: ['program'], accept: 'Updated at each design review', fp: function () { return fpOf(safe(function () { return pc().lcc; }, null)); } }] });
+            if (/^(fleet|exact)$/.test(A('ramp.dispatch'))) add({ id: 'ram-dispatch', name: 'Dispatch reliability', plan: 'ramp', tab: 'ram-auto', due: 'At each design review, and before entry into service',
+                does: 'It predicts how often a departure will be late or canceled for a technical reason, and which items cause it.',
+                inputs: [['Failure rates', ramPredOn() ? 'ram-pred' : 'design'], ['Repair times', mx.length ? 'ram-mx' : 'design']].concat(planned('ram-mmel') ? [['The items the aircraft may leave without', 'mmel']] : []),
+                outputs: [{ id: 'ram.dispatch', what: 'The predicted dispatch reliability, with the items that hurt it most', to: ['program', 'design'], accept: 'Every item without a rate or a repair time is named, and left out of the claim', fp: function () { return fpOf(safe(function () { return pc().ramAuto; }, null)); } }]
+                    .concat(A('ramp.dispatch') === 'fleet' ? [{ id: 'ram.fleet', what: 'The number of repair crews the fleet needs, and what each extra spare is worth', to: ['operators', 'supply'], accept: 'The simulation agrees with the exact result where the two can be compared', fp: function () { return fpOf(safe(function () { return pc().ramAuto; }, null)); } }] : []) });
+            // 4.0: the handoffs the answers about how the program is run make. One with a milestone is on the Gantt chart.
+            [['ramp', 'ram-team', 'Agreements with the other disciplines', 'reliability and maintainability'], ['hfp', 'hf-team', 'Agreements with the other disciplines on the crew', 'human factors']].forEach(function (g0) {
+                if (g0[0] === 'hfp' && !hf) return; var ins = [], outs = [];
+                BY[g0[0]].qs.forEach(function (q) { if (!q.flows || !A(q.k) || !shown(q)) return; q.flows.filter(function (x) { return has(q.k, x[0]); }).forEach(function (x) {
+                    x[4].forEach(function (f, i) { ins.push([f[0], f[1], { id: q.k + '.' + x[0] + '.in' + i, when: f[2], ms: f[3] }]); });
+                    x[5].forEach(function (f, i) { outs.push({ id: q.k + '.' + x[0] + '.' + i, what: f[0], to: [f[1]], when: f[2], ms: f[3], accept: f[4], fp: function () { return fpOf([f[0], A(q.k)]); } }); }); }); });
+                if (ins.length || outs.length) add({ id: g0[1], name: g0[2], plan: g0[0], tab: 'plan-auto', due: 'As each handoff sets out', does: 'It sets what ' + g0[3] + ' needs from each other discipline and what it gives each, as the answers in this plan decide.', inputs: ins, outputs: outs });
+            });
             return L;
         });
     }
     // where an input comes from and an output goes: a domain or discipline, never a person or a job title (Waqas, 30 Nov 2026)
     var NODE_NAMES = { prs: 'Configuration management (problem reports)', afm: 'Flight operations (flight manual and procedures)', dap: 'Development assurance (the DAP)', suppliers: 'Supplier safety (their analyses)', basis: 'Certification (the certification basis)', program: 'Program management', design: 'Design and development', verification: 'Verification', authority: 'Certification (the authority)', 'aircraft maker': 'Aircraft-level safety (the aircraft maker)', items: 'Item development (software and hardware)', msg3: 'Maintenance engineering (MSG-3)', sources: 'Reliability data (failure data sources)', all: 'Every assessment in this plan', cca: 'Common cause analyses', hf: 'Human factors', ram: 'Reliability and maintainability' };
+    Object.keys(PQ.NODES).forEach(function (k) { NODE_NAMES[k] = PQ.NODES[k][0]; });
     // the older diagrams draw some work as one box: clicking it shows each assessment inside
-    var GROUPS = { cca: ['zsa', 'pra', 'cma'], hf: ['hf-alloc', 'hf-tasks', 'hf-workload', 'hf-error', 'hf-alerts', 'hf-eval', 'hf-mfc', 'hf-credit'], ram: ['ram-pred', 'ram-alloc', 'ram-fracas', 'ram-growth', 'ram-life', 'ram-mx', 'ram-msg3', 'ram-lcc'] };
+    var GROUPS = { cca: ['zsa', 'pra', 'cma'], hf: ['hf-alloc', 'hf-tasks', 'hf-workload', 'hf-error', 'hf-alerts', 'hf-eval', 'hf-mfc', 'hf-credit', 'hf-team'], ram: ['ram-pred', 'ram-alloc', 'ram-dispatch', 'ram-fracas', 'ram-growth', 'ram-life', 'ram-mx', 'ram-msg3', 'ram-lcc', 'ram-team'] };
     function assessmentOf(id) { return assessments().filter(function (x) { return x.id === id; })[0] || null; }
     function membersOf(id) { return (GROUPS[id] || [id]).map(assessmentOf).filter(Boolean); }
     var PLAN_OF_WORD = { sspp: 'SSPP', hfp: 'HF plan', ramp: 'RAM plan' };
@@ -1204,10 +1303,10 @@
     // every exchange: from, to, what passes, when (when the output is due)
     function exchanges() {
         var out = [];
-        assessments().forEach(function (a) { a.outputs.forEach(function (o) { o.to.forEach(function (t) { out.push({ from: a.id, to: t, what: o.what, when: dueOf(a.id) }); }); }); });
+        assessments().forEach(function (a) { a.outputs.forEach(function (o) { o.to.forEach(function (t) { out.push({ from: a.id, to: t, what: o.what, when: o.when || dueOf(a.id) }); }); }); });
         return out;
     }
-    function dueOf(id) { var a = assessmentOf(id); if (a && a.due) return a.due; var w = { afha: when('afha'), pasa: when('pasa'), sfha: when('sfha'), pssa: when('pssa'), ssa: when('ssa'), asa: when('asa') }[id]; return w || 'As the plan sets out'; }
+    function dueOf(id) { var a = assessmentOf(id); if (A('due.' + id)) return SCH.msWords(A('due.' + id)); if (a && a.due) return a.due; var w = { afha: when('afha'), pasa: when('pasa'), sfha: when('sfha'), pssa: when('pssa'), ssa: when('ssa'), asa: when('asa') }[id]; return w || 'As the plan sets out'; }
     // a name as seen from one plan: work that belongs to another plan says which
     function nameIn(id, key) { var a = assessmentOf(id); return a && key && a.plan !== key ? a.name + ' (' + PLAN_OF_WORD[a.plan] + ')' : nodeName(id); }
     function ioRows(key) {
@@ -1222,7 +1321,7 @@
         var role = { sspp: 'Safety', hfp: 'Human factors', ramp: 'Reliability and maintainability' }[key];
         var design = { sysce: 'Each system\'s design discipline', board: 'Systems engineering and the design disciplines', ce: 'Systems engineering' }[A('sspp.reqaccept')];
         var out = [];
-        assessments().filter(function (a) { return a.plan === key; }).forEach(function (a) { a.outputs.forEach(function (o) { out.push({ id: o.id, what: o.what, from: a.name, tab: a.tab, accept: o.accept, due: dueOf(a.id), role: o.id === 'pssa.req' && design ? design : role, fp: o.fp }); }); });
+        assessments().filter(function (a) { return a.plan === key; }).forEach(function (a) { a.outputs.forEach(function (o) { out.push({ id: o.id, what: o.what, from: a.name, tab: a.tab, accept: o.accept, due: o.when || dueOf(a.id), role: o.id === 'pssa.req' && design ? design : role, fp: o.fp }); }); });
         return out;
     }
     function acceptance(key) {
@@ -1253,6 +1352,7 @@
     // One short paragraph per assessment: what it does, what it needs and from where, what it must produce and for whom.
     // a name inside a sentence: "the PSSAs", "design and development", "the human factors plan's crew tasks"
     var PROSE_NAMES = { prs: 'configuration management (the problem reports)', afm: 'flight operations (the flight manual and procedures)', dap: 'development assurance (the DAP)', suppliers: 'supplier safety (their analyses)', basis: 'certification (the certification basis)', program: 'program management', design: 'design and development', verification: 'verification', authority: 'certification (the authority)', 'aircraft maker': 'aircraft-level safety at the aircraft maker', items: 'item development (software and hardware)', msg3: 'maintenance engineering (MSG-3)', sources: 'reliability data (the failure data sources)', all: 'every assessment in this plan' };
+    Object.keys(PQ.NODES).forEach(function (k) { PROSE_NAMES[k] = PQ.NODES[k][2]; }); PROSE_NAMES.hf = 'human factors'; PROSE_NAMES.ram = 'the reliability and maintainability team';
     function inText(id, key) {
         if (PROSE_NAMES[id]) return PROSE_NAMES[id];
         var a = assessmentOf(id); if (!a) return nodeName(id);
@@ -1262,8 +1362,9 @@
     function ioProse(key) {
         return assessments().filter(function (a) { return a.plan === key; }).map(function (a) {
             var ins = a.inputs.map(function (i) { return lcFirst(i[0]) + ' (from ' + inText(i[1], key) + ')'; });
+            if (!ins.length) ins = ['nothing from another discipline'];
             var outs = a.outputs.map(function (o) { return lcFirst(o.what) + ', for ' + listJoin(o.to.map(function (t) { return inText(t, key); })); });
-            return { k: 'p', text: a.name + '. ' + a.does + ' It needs ' + listJoin(ins) + '. It must produce ' + (outs.length > 1 ? outs.slice(0, -1).join('; ') + '; and ' + outs[outs.length - 1] : outs[0]) + '.', io: a.id };
+            return { k: 'p', text: a.name + '. ' + a.does + ' It needs ' + listJoin(ins) + '. It must produce ' + (outs.length > 1 ? outs.slice(0, -1).join('; ') + '; and ' + outs[outs.length - 1] : outs[0] || 'nothing for another discipline') + '.', io: a.id };
         });
     }
     // The pictures: one row per assessment, its inputs on the left with where each comes from, its outputs on the right
@@ -1315,12 +1416,13 @@
        own discipline is left out: it is drawn in the inputs and outputs figure. */
     var DISC_OF_PLAN = { sspp: 'Safety', hfp: 'Human factors', ramp: 'Reliability and maintainability' };
     var DISC_OF_NODE = { design: 'Design and development', verification: 'Verification', prs: 'Configuration management', afm: 'Flight operations', dap: 'Development assurance', suppliers: 'Supplier safety', basis: 'Certification', authority: 'Certification', program: 'Program management', 'aircraft maker': 'Aircraft-level safety at the aircraft maker', items: 'Item development', msg3: 'Maintenance engineering', sources: 'Reliability data', cca: 'Safety', hf: 'Human factors', ram: 'Reliability and maintainability' };
+    Object.keys(PQ.NODES).forEach(function (k) { DISC_OF_NODE[k] = PQ.NODES[k][1]; });
     function discOf(id) { if (id === 'all') return null; var a = assessmentOf(id); return a ? DISC_OF_PLAN[a.plan] : (DISC_OF_NODE[id] || nodeName(id)); }
     function discFlows(key) {
         var me = DISC_OF_PLAN[key], ins = {}, outs = {}, add = function (m, d, w) { if (!d || d === me) return; m[d] = m[d] || []; if (m[d].indexOf(w) < 0) m[d].push(w); };
         assessments().filter(function (a) { return a.plan === key; }).forEach(function (a) {
-            a.inputs.forEach(function (i) { add(ins, discOf(i[1]), i[0]); });
-            a.outputs.forEach(function (o) { (o.to || []).forEach(function (t) { add(outs, discOf(t), o.what); }); });
+            a.inputs.forEach(function (i) { add(ins, discOf(i[1]), i[0] + (i[2] && i[2].when ? ' (' + lcFirst(i[2].when) + ')' : '')); });
+            a.outputs.forEach(function (o) { (o.to || []).forEach(function (t) { add(outs, discOf(t), o.what + (o.when ? ' (' + lcFirst(o.when) + ')' : '')); }); });
         });
         var order = function (m) { return Object.keys(m).sort().map(function (d) { return { d: d, what: m[d] }; }); };
         return { me: me, ins: order(ins), outs: order(outs) };
@@ -1387,7 +1489,7 @@
     function P(text) { return { k: 'p', text: text }; }
     function TBL(name, title, rows, lead) { return { k: 'table', name: name, title: title, rows: rows, lead: lead }; }
     function txtOf(q) {
-        var v = A(q.k); if (!v) return 'To be decided: ' + lcFirst(q.text.replace(/\?$/, '')) + '.';
+        var v = A(q.k); if (!v && q.optional) return ''; if (!v) return 'To be decided: ' + lcFirst(q.text.replace(/\?$/, '')) + '.';
         var vs = v.split('|'), core = vs.filter(function (x) { return x !== 'own'; }).join('|'), s = '';
         if (core) s = typeof q.txt === 'function' ? q.txt(core, q) : (q.txt[core] != null ? q.txt[core] : optLabel(q, core));
         if (vs.indexOf('own') >= 0) s += (s ? ' ' : '') + (store().own[q.k] || 'To be written: how the program will do it in its own way (' + lcFirst(q.text.replace(/\?$/, '')) + ').');
@@ -1425,14 +1527,15 @@
     }
     // 30 Nov 2026: the program's development plans this plan exchanges with (in Sys Lab when Sys Lab is the systems tool),
     // what this plan gives each and what it takes from each, so both sides of every exchange are written down
+    function secNo(key, sec) { return BY[key].secs.indexOf(sec) + 1; }
     function otherPlanRows() {
         var sl = A('sspp.mbse') === 'syslab', nm = function (t, code) { return sl ? t + ' (' + code + ', in Sys Lab)' : 'The program\'s ' + lcFirst(t); };
         var r = [
             { Plan: nm('Development Assurance Plan', 'DAP'), 'This plan gives it': 'The FDALs and IDALs, confirmed at the ASA, and how each safety objective is met', 'This plan takes from it': 'The development assurance objectives and which plan answers each' },
             { Plan: nm('Requirements Management Plan', 'RMP'), 'This plan gives it': 'The safety requirements, ' + (A('sspp.reqs') === 'rm' ? 'kept in the requirements tool' : 'written in Safety Lab') + ', each traced to where it comes from', 'This plan takes from it': 'The requirements the safety assessment works from, and the derived requirements with a possible safety effect' },
-            { Plan: nm('Validation Plan', 'VALP'), 'This plan gives it': 'The safety requirements, validated as Section 7 sets out, and the assumptions behind them', 'This plan takes from it': 'The validation status of the requirements the safety assessment rests on' },
+            { Plan: nm('Validation Plan', 'VALP'), 'This plan gives it': 'The safety requirements, validated as Section ' + secNo('sspp', 'Development assurance') + ' sets out, and the assumptions behind them', 'This plan takes from it': 'The validation status of the requirements the safety assessment rests on' },
             { Plan: nm('Verification Plan', 'VERP'), 'This plan gives it': 'The safety requirements and the tests each needs', 'This plan takes from it': 'The verification results, for the system safety assessments' },
-            { Plan: nm('Configuration Management Plan', 'CMP'), 'This plan gives it': 'The safety data to baseline, at the points Section 10 sets', 'This plan takes from it': 'The baselines, and the problem reports with a safety effect' },
+            { Plan: nm('Configuration Management Plan', 'CMP'), 'This plan gives it': 'The safety data to baseline, at the points Section ' + secNo('sspp', 'Configuration management and records') + ' sets', 'This plan takes from it': 'The baselines, and the problem reports with a safety effect' },
             { Plan: nm('Process Assurance Plan', 'PAP'), 'This plan gives it': 'This plan, to audit the safety work against', 'This plan takes from it': 'The audit findings, each closed with evidence' }];
         return r;
     }
@@ -1448,6 +1551,7 @@
         r.push({ Document: 'Reliability and Maintainability Plan ' + docCtl('ramp').no, 'What it is used for': 'The failure rates the safety assessment uses' });
         return r;
     }
+    var GATE_RULE = 'At each milestone the review goes ahead when everything due has been provided and accepted. If something is missing, the review can still go ahead, but only with a written explanation of how the program will move forward without it, tied to at least one action with an owner and a due date.';
     function intro(key, sec) {
         var plan = BY[key], rep = plan.report + ' (' + docCtl(key).no + '-SR)';
         var I = {
@@ -1457,11 +1561,15 @@
                     'Safety responsibilities': 'This section sets out the safety duties through the program: the safety requirements, the reviews, the maintenance tasks and the tests the safety case will rely on.',
                     'The safety assessment process and its methods': 'The safety assessment will run top down and then back up: the functional hazard assessments classify what could go wrong; the preliminary assessments set the architecture and the requirements; the system and aircraft safety assessments show the design as built meets them. Development assurance levels are assigned along the way.',
                     'Common cause analyses': 'The common cause analyses will check that the independence the architecture counts on is real: nothing shared, no event outside the systems, and nothing in a zone can defeat it.',
+                    'Scope and schedule of each analysis': 'What each analysis will cover, and the milestones it is due at. ' + GATE_RULE,
                     'Development assurance': 'This section sets out how the program will meet the development assurance objectives of ARP4754B (in our own one-line summary; the standard\'s Appendix A tables are the authority).',
                     'Tools': 'The program\'s tools are declared here. The safety and reliability analyses will be done in Safety Lab Aero.',
                     'Tailoring': 'The analysis lanes in the program, and any expected lane left out with its reason. Work already in a lane that is left out is kept, never deleted.',
                     'Configuration management and records': 'How the safety data will be controlled, baselined, kept and retrieved.' },
             hfp: { 'Scope and purpose': 'This plan sets out how ' + projName() + ' will show that the flight crew can operate the aircraft safely: the crew\'s part in each function, their workload in every flight phase, the errors they could make, how they are told about failures, and the minimum crew. It sits under the System Safety Program Plan (' + docCtl('sspp').no + '). Where the work stands is reported in the ' + rep + '.',
+                   'Who speaks for the crew': 'Who decides for the crew on this program, and what happens when a design does not work for them.',
+                   'What happens in service': 'How the program will learn what crews struggle with once the aircraft is flying.',
+                   'Scope and schedule of each analysis': 'What each part of the human factors work will cover, and the milestones it is due at. ' + GATE_RULE,
                    'The crew and the operation': 'The crew the design assumes and the operation it is designed for.',
                    'The human factors work through the design cycle': 'The work will run in ten steps, from concept to certification, in the HF Autopilot.',
                    'Workload and crew error': 'How workload will be measured, and how crew errors will be found and closed.',
@@ -1472,18 +1580,26 @@
                    'Records and changes to this plan': 'The human factors data will be kept in Safety Lab with their history. Changes to this plan are signed by the owner of the System Safety Program Plan.' },
             ramp: { 'Scope and purpose': 'This plan sets out the reliability and maintainability work on ' + projName() + ': where failure rates will come from, the targets, failure reporting, maintainability, scheduled maintenance and the other analyses. The failure rates it produces feed the safety assessment. It sits under the System Safety Program Plan (' + docCtl('sspp').no + '). Where the work stands is reported in the ' + rep + '.',
                     'Reliability prediction and data sources': 'Failure rates will be predicted at the level the fault trees need.',
-                    'Allocation and growth': 'Targets for the systems, and how reliability will grow through test.',
+                    'What is promised, and to whom': 'What customers have been told to expect, and who pays when the aircraft does not deliver it.',
+                    'Who does the work': 'Who works out the numbers, and what the suppliers have to bring.',
                     'Failure reporting': 'How failures found in test and in service will be handled.',
-                    'Maintainability and testability': 'How quickly and surely failures will be found and fixed.',
-                    'Scheduled maintenance and dispatch': 'Scheduled maintenance tasks and dispatch with equipment inoperative.',
-                    'Other reliability analyses': 'Further reliability analyses the program will use.',
+                    'Repair, dispatch and scheduled maintenance': 'How the aircraft is kept flying: how long repairs take, where the parts and people are, what may be broken at departure, and what is checked on a schedule.',
+                    'Which analyses the program will run': 'The reliability and maintainability analyses in this program, and the ones left out.',
+                    'Scope and schedule of each analysis': 'What each analysis will cover, and the milestones it is due at. ' + GATE_RULE,
                     'Development assurance': 'The development assurance objectives this plan helps meet, and how.',
                     'Records and changes to this plan': 'The reliability data will be kept in Safety Lab with their history. Changes to this plan are signed by the owner of the System Safety Program Plan.' }
         };
         return (I[key] || {})[sec] || '';
     }
+    // 4.0: the milestones, the Gantt chart and what is due at each milestone. Dates only: where each stands is the gate review.
+    function figGantt(key) {
+        var t = { sspp: 'Safety deliverables and milestones', hfp: 'Human factors deliverables and milestones', ramp: 'Reliability and maintainability deliverables and milestones' }[key];
+        return SCH.gantt(key, { title: t, C: C }).map(function (f) { return { k: 'fig', name: 'gantt' + (f.part > 1 ? '-p' + f.part : ''), title: t + (f.parts > 1 ? ', part ' + f.part : ''), svg: f.svg, w: f.w, h: f.h, lead: f.part > 1 ? '{N} continues it.' : '{N} shows each analysis, when its work starts, what it follows and the milestones its deliverables are due at.' }; });
+    }
+    function schedSet(key) { return [TBL('milestones', 'The program\'s milestones', SCH.msRows(), '{N} lists the milestones, shared by every plan of the program.')].concat(figGantt(key), [TBL('due', 'What is due at each milestone', SCH.dueRows(key), '{N} lists the same deliverables by milestone, for the review at each one.')]); }
     function planTables(key, sec) {
         var out = [];
+        if (sec === SEC_SCOPE && !(key === 'hfp' && A('hfp.need') === 'none')) return schedSet(key);
         var objTable = function () { var rows = daCover(key === 'sspp' ? null : key).map(function (r) { return { Objective: r.id, 'What it asks': r.text, 'How the program will meet it': r.how.length ? r.how.join('; ') : (r.qs.length ? 'To be decided' : 'By the work itself, as the Objectives matrix shows'), 'Where the evidence will be': r.tools.map(pageName).join(', ') || 'Objectives matrix' }; }); return TBL('objectives', 'Development assurance objectives and how the program will meet them', rows, '{N} lists each objective, how this plan meets it and where its evidence will be.'); };
         var procTable = function () { return TBL('processes', 'How each process will be run', procRows(key), '{N} defines each process: how it will be done, the inputs it needs and when, what it produces, and the checks before it counts.'); };
         if (key === 'sspp') {
@@ -1531,7 +1647,11 @@
     var AUTH_TITLE = 'How this will be done';
     var _previewing = false;
     function authKey(key, sec) { return key + '|' + sec; }
-    function authOf(key, sec) { var r = store().authored[authKey(key, sec)]; return r && typeof r === 'object' ? r : null; }
+    function authOf(key, sec) {
+        var S0 = store().authored, r = S0[authKey(key, sec)]; if (r && typeof r === 'object') return r;
+        var was = (SEC_WAS[authKey(key, sec)] || []).map(function (x) { return S0[authKey(key, x)]; }).filter(function (x) { return x && x.text; });
+        return was.length ? { text: was.map(function (x) { return x.text; }).join('\n\n'), by: was[0].by, at: was[0].at, source: was[0].source } : null;
+    }
     function authLeft(key, sec) { return questions(key).filter(function (q) { return q.sec === sec && !complete(q); }).map(function (q) { return q.text; }); }
     function authFacts(key, sec) {
         var lines = ['Plan: ' + BY[key].title + ' (' + docCtl(key).no + ')', 'Program: ' + projName(), '', 'The section as the answers wrote it:'];
@@ -1558,6 +1678,7 @@
     }
     function authSave(key, sec, text, source) {
         var s0 = store(), k = authKey(key, sec), cur = s0.authored[k] || {}; text = String(text || '').trim();
+        (SEC_WAS[k] || []).forEach(function (x) { delete s0.authored[authKey(key, x)]; });
         if (!text) { delete s0.authored[k]; forget(); save(); return null; }
         cur.text = text; cur.by = who(); cur.at = now(); cur.source = source || 'person'; delete cur.draft; s0.authored[k] = cur; forget(); save(); return cur;
     }
@@ -1583,7 +1704,7 @@
         plan.secs.forEach(function (sec, i) {
             blocks.push(H(1, (i + 1) + '. ' + sec));
             var it = intro(key, sec); if (it) blocks.push(P(it));
-            questions(key).filter(function (q) { return q.sec === sec; }).forEach(function (q) { var b = P(txtOf(q)); b.q = q.k; blocks.push(b); });
+            questions(key).filter(function (q) { return q.sec === sec; }).forEach(function (q) { var t = txtOf(q); if (!t) return; var b = P(t); b.q = q.k; blocks.push(b); });
             // v2.4: the section in more detail, written by the engineer or drafted with the AI and accepted
             var au = authOf(key, sec);
             if (au && au.text) { blocks.push(H(2, AUTH_TITLE)); au.text.split(/\n\s*\n/).forEach(function (para) { if (para.trim()) { var pb = P(para.trim().replace(/\s*\n\s*/g, ' ')); pb.auth = key + '|' + sec; blocks.push(pb); } }); }
@@ -1598,6 +1719,24 @@
         var gp = gaps(key);
         if (gp.length) { blocks.push(H(1, (n0 + 1) + '. To be decided')); blocks.push(P('These decisions are not made yet. Each is written into the plan above as "To be decided" until it is.')); blocks.push(TBL('open', 'Decisions still to be made', gp.map(function (x, i) { return { '#': String(i + 1), Decision: x }; }), '{N} lists them.')); }
         return number(blocks);
+    }
+    function gateRows(key) {
+        return SCH.milestones().slice(1).map(function (m) { var g = SCH.gate(m.id), d = g.due.filter(function (x) { return x.plan === key; }), miss = d.filter(function (x) { return x.missing; }), rv = g.reviews[g.reviews.length - 1];
+            return { Milestone: m.code + (m.date ? ', ' + m.date : ''), Due: String(d.length), Provided: String(d.length - miss.length), 'Not provided': miss.map(function (x) { return x.what + (x.why ? ': ' + x.why.text : '') + (x.actions.length ? ' (' + x.actions.map(function (a) { return a.id; }).join(', ') + ')' : ''); }).join('; ') || (d.length ? 'None' : ''), Review: rv ? rv.outcome + ', ' + String(rv.at).slice(0, 10) : 'Not held' }; });
+    }
+    // the record of one gate review, as it was when it was recorded
+    function gateDoc(g, r) {
+        var m = SCH.msOf(g), b = [H(1, '1. Outcome'), P(m.name + ' (' + m.code + '), review ' + r.n + ', recorded by ' + r.by + ' on ' + String(r.at).slice(0, 10) + '. ' + r.outcome + '.')], miss = r.items.filter(function (x) { return x.state !== 'provided'; }), ok = r.items.filter(function (x) { return x.state === 'provided'; });
+        if (r.note) b.push(P(r.note));
+        b.push(H(1, '2. Not provided')); b.push(miss.length ? TBL('gr-miss', 'Deliverables not provided, and how the program moves forward', miss.map(function (x) { return { Deliverable: x.what, Plan: x.plan, 'Owed since': x.carried || m.code, 'How the program moves forward': x.why, Actions: x.actions.map(function (a) { return a.id + ': ' + a.text + ' (' + a.owner + ', due ' + a.due + ')'; }).join('; ') }; }), '{N} lists each one with its explanation and its actions.') : P('None. Everything due was provided.'));
+        b.push(H(1, '3. Provided')); b.push(ok.length ? TBL('gr-ok', 'Deliverables provided', ok.map(function (x) { return { Deliverable: x.what, Plan: x.plan, Issue: x.stage || 'Single issue', 'From': x.dir === 'in' ? x.who : x.group, 'Accepted by': x.by, On: String(x.at).slice(0, 10) }; }), '{N} lists each one with who accepted it.') : P('None.'));
+        return number(b);
+    }
+    async function gateWord(g, r) {
+        var lib = typeof root._loadDocxLib === 'function' ? await root._loadDocxLib() : root.docx, m = SCH.msOf(g); if (!lib || !root.SLReportWriter) throw fail('The Word writer is not loaded in this build.');
+        var no = initials() + '-GR-' + m.code + '-' + String(r.n).padStart(2, '0'), day = String(r.at).slice(0, 10);
+        var blob = await root.SLReportWriter.docx({ title: m.code + ' Gate Review Record', titleLines: [projName(), no + ' · ' + day], cover: { tables: [{ title: 'Document control', rows: [{ Item: 'Document number', Entry: no }, { Item: 'Title', Entry: m.code + ' Gate Review Record' }, { Item: 'Program', Entry: projName() }, { Item: 'Date', Entry: day }, { Item: 'Outcome', Entry: r.outcome }] }, { title: 'Approvals', rows: [{ Role: 'Recorded by', Holder: r.by, Signature: '', Date: day }, { Role: 'Approved by', Holder: '', Signature: '', Date: '' }] }] }, headerText: no + ' · ' + m.code + ' Gate Review Record', projectName: projName(), sigFigs: 3, blocks: gateDoc(g, r) }, lib);
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = no + '.docx'; document.body.appendChild(a); a.click(); a.remove(); return blob;
     }
     // the status report: where the work the plan sets out stands, read from the project (the plan never carries this)
     function statusDoc(key) {
@@ -1625,6 +1764,7 @@
         b.push(figObjectives(key));
         b.push(H(1, '4. Outputs and acceptance'));
         b.push(TBL('st-accept', 'Where each output stands', acceptance(key).map(function (o) { return { Output: o.what, State: o.state === 'accepted' ? 'Accepted' : o.state === 'reopened' ? 'Reopened: changed since it was accepted' : 'Not yet accepted', By: o.by || '', When: o.at ? String(o.at).slice(0, 10) : '' }; }), '{N} gives where each output the plan commits to stands.'));
+        b.push(TBL('st-gates', 'Where each milestone stands', gateRows(key), '{N} gives what this plan owes at each milestone and what has been provided.'));
         var gp = gaps(key);
         b.push(H(1, '5. Decisions still open in the plan'));
         b.push(gp.length ? TBL('st-open', 'Open decisions in the plan', gp.map(function (x, i) { return { '#': String(i + 1), Decision: x }; }), '{N} lists the plan\'s decisions not yet made.') : P('None: every decision in the plan is made.'));
@@ -2114,6 +2254,9 @@
             + '.pla-crumb{font:inherit;font-size:12px;border:none;background:none;color:#1A6EF2;cursor:pointer;padding:0;margin-bottom:4px}'
             + '.pla-doc{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;align-items:end}.pla-doc label{font-size:11.5px;font-weight:600;display:block;margin-bottom:3px}'
             + '.pla-qx{font-size:12.5px;line-height:1.5;margin:0 0 8px}.pla-hint{font-weight:400;font-size:11.5px;margin-left:6px}.pla-opts{display:flex;flex-direction:column;gap:6px}'
+            + '.pla-link{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:7px 0;border-top:1px solid var(--color-border,#e3e5e8)}.pla-link>b{flex:1 1 150px;font-size:13px}.pla-link>span{display:flex;flex-wrap:wrap;gap:6px}.pla-link i{font-weight:400;font-style:normal;font-size:11.5px;opacity:.75}'
+            + '.pla-row{display:flex !important;flex-direction:row !important;flex-wrap:wrap;gap:6px !important}.pla-pick{font:inherit;font-size:13px;font-weight:600;min-width:58px;padding:7px 12px;border-radius:8px;border:1.5px solid var(--color-border-strong,#c7cbd1);background:var(--color-surface-1,#fff);color:inherit;cursor:pointer}.pla-pick.on{border-color:#1A6EF2;background:rgba(26,110,242,.1)}.pla-num{display:flex;gap:8px;align-items:center;max-width:180px}.pla-note2{font-size:12.5px;margin-top:7px;padding:7px 10px;border-radius:8px;background:rgba(26,110,242,.07)}'
+            + '.pla-ana{border:1px solid var(--color-border,#e3e5e8);border-radius:10px;margin:0 0 8px;padding:0 12px;background:var(--color-surface-1,#fff)}.pla-ana>summary{cursor:pointer;padding:10px 0;display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}.pla-ana>summary b{flex:1 1 180px;font-size:13.5px}.pla-gatecard{display:flex;gap:12px 20px;flex-wrap:wrap;align-items:center;border:1px solid var(--color-border,#e3e5e8);border-radius:12px;padding:14px 16px;margin-top:12px;background:var(--color-surface-1,#fff)}.pla-gatecard>div{flex:1 1 340px}'
             + '.pla-opt{font:inherit;text-align:left;display:flex;justify-content:flex-start;gap:10px;align-items:flex-start;width:100%;padding:9px 12px;border-radius:10px;border:1.5px solid var(--color-border-strong,#c7cbd1);background:var(--color-surface-1,#fff);color:inherit;cursor:pointer}'
             + '.pla-opt:hover{border-color:#1A6EF2}.pla-opt.on{border-color:#1A6EF2;background:rgba(26,110,242,.06)}.pla-mk{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid #6b7280;margin-top:2px;box-sizing:border-box}.pla-mk.sq{border-radius:4px}.pla-opt.on .pla-mk{border-color:#1A6EF2;background:#1A6EF2;box-shadow:inset 0 0 0 2.5px #fff}'
             + '.pla-ob{flex:1 1 auto;display:flex;flex-direction:column;gap:3px;min-width:0}.pla-ol{font-weight:600;font-size:13.5px}.pla-oe{font-size:12.5px;line-height:1.45}.pla-oc{font-size:12px}'
@@ -2132,6 +2275,7 @@
                     + '<div class="pla-meta"><span class="pla-chip">' + st.n + ' questions</span>' + (st.miss ? '<span class="pla-chip">' + st.miss + ' to answer</span>' : '') + (st.mm ? '<span class="pla-chip">' + st.mm + ' to fix</span>' : '') + (st.apply ? '<span class="pla-chip">' + st.apply + ' to apply</span>' : '') + '</div>'
                     + '<div><button type="button" class="slap-btn p" onclick="SLPlanAuto.ui.open(\'' + p.key + '\')">Open</button></div></div>';
             }).join('') + '</div>'
+            + '<div class="pla-gatecard" data-pla-gatecard="1"><div><b>Gate reviews</b><div class="pla-g">What the three plans owe at each milestone, what has been provided, and the explanations and actions for what has not.</div></div><button type="button" class="slap-btn p" onclick="SLPlanAuto.ui.open(\'gates\')">Open</button></div>'
             + '<div class="pla-box" data-pla-da="1"><h4>Development assurance objectives</h4><div class="pla-g">' + withHow + ' of ' + withQ + ' objectives the plans answer have an answer that says how the program will meet them. The rest of the ' + cov.length + ' are met by the work itself (see the <a href="javascript:void(0)" onclick="switchTab(\'appa\')">Objectives matrix</a>).</div></div>';
     }
     // 7 Nov 2026 ("show indentations when needed"): a follow-up sits right under the question it follows from, one step in
@@ -2153,15 +2297,20 @@
         }).join('');
         var ownBox = has(q.k, 'own') ? '<textarea data-plaown="' + E(q.k) + '" placeholder="How the program will do it, in your own words (it goes into the plan as written)" onchange="SLPlanAuto.ui.own(\'' + E(q.k) + '\', this.value)">' + E(s.own[q.k] || '') + '</textarea>' : '';
         var whyBox = picked(q.k).some(function (x) { return (q.reasonFor || []).indexOf(x) >= 0; }) ? '<textarea data-plawhy="' + E(q.k) + '" placeholder="The reason (it goes into the plan and the tailoring section)" onchange="SLPlanAuto.ui.why(\'' + E(q.k) + '\', this.value)">' + E(s.why[q.k] || '') + '</textarea>' : '';
+        if (q.compact) cards = q.opts.map(function (o) { var on = has(q.k, o[0]); return '<button type="button" class="pla-pick' + (on ? ' on' : '') + '" role="checkbox" aria-checked="' + on + '" title="' + E(o[2]) + '" data-plaopt="' + E(q.k + '|' + o[0]) + '" onclick="SLPlanAuto.ui.toggle(\'' + E(q.k) + '\',\'' + E(o[0]) + '\')">' + E(o[1]) + '</button>'; }).join('');
+        if (q.links) cards = preds(q.ana).map(function (p) { var t = linkOf(q.ana, p), sg = SCH.suggestLink(dueOrSugg(p), dueOrSugg(q.ana)); return '<div class="pla-link" role="radiogroup" aria-label="' + E(nodeName(p)) + '"><b>' + E(nodeName(p)) + '</b><span>' + LINKS.filter(function (l) { return l[0] !== 'prelim' || t === 'prelim' || hasPrelim(p); }).map(function (l) { var on = t === l[0]; return '<button type="button" class="pla-pick' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" title="' + E(l[2]) + '" data-plaopt="' + E(q.k + '|' + p + ':' + l[0]) + '" onclick="SLPlanAuto.ui.link(\'' + E(q.ana) + '\',\'' + E(p) + '\',\'' + l[0] + '\')">' + E(l[1]) + (l[0] === sg && !t ? ' <i>suggested</i>' : '') + '</button>'; }).join('') + '</span></div>'; }).join('');
+        if (q.type === 'num') cards = '<div class="pla-num"><input type="text" inputmode="decimal" aria-label="' + E(q.text) + '" data-planum="' + E(q.k) + '" value="' + E(v) + '" onchange="SLPlanAuto.ui.pick(\'' + E(q.k) + '\', this.value)"><span>' + E(q.unit || '') + '</span></div>';
+        var note = v && q.note ? safe(function () { return q.note(v); }, '') : '';
         var bad = v && q.need ? safe(function () { return q.need(v); }, '') : '';
-        return '<div class="pla-q' + (depth ? ' sub' : '') + (bad ? ' bad' : complete(q) ? '' : ' gap') + '" data-plaqbox="' + E(q.k) + '" data-pladepth="' + depth + '"' + (depth ? ' style="margin-left:' + (depth * 26) + 'px"' : '') + ' id="pla-q-' + E(q.k.replace(/\W/g, '-')) + '"><div class="pla-qt">' + E(q.text) + (multi ? ' <span class="pla-hint">Pick all that apply</span>' : '') + '</div>'
-            + (exQ(q) ? '<div class="pla-qx">' + E(exQ(q)) + '</div>' : '') + '<div class="pla-opts" role="' + (multi ? 'group' : 'radiogroup') + '">' + cards + '</div>' + ownBox + whyBox
+        return '<div class="pla-q' + (depth ? ' sub' : '') + (bad ? ' bad' : complete(q) ? '' : ' gap') + '" data-plaqbox="' + E(q.k) + '" data-pladepth="' + depth + '"' + (depth ? ' style="margin-left:' + (depth * 26) + 'px"' : '') + ' id="pla-q-' + E(q.k.replace(/\W/g, '-')) + '"><div class="pla-qt">' + E(q.text) + (multi && !q.links ? ' <span class="pla-hint">Pick all that apply</span>' : '') + '</div>'
+            + (exQ(q) ? '<div class="pla-qx">' + E(exQ(q)) + '</div>' : '') + '<div class="pla-opts' + (q.links ? '' : q.compact ? ' pla-row' : '') + '" role="' + (multi ? 'group' : 'radiogroup') + '">' + cards + '</div>' + ownBox + whyBox
+            + (note ? '<div class="pla-note2" data-planote="' + E(q.k) + '"><b>Worth knowing:</b> ' + E(note) + '</div>' : '')
             + (bad ? '<div class="pla-bad" data-plabad="' + E(q.k) + '">' + E(bad) + '</div>' : '')
             + '<div class="pla-tags">' + (q.set ? '<span class="pla-t set">Sets Safety Lab</span>' : '<span class="pla-t">Written into the plan</span>')
             + q.da.map(function (id) { return '<span class="pla-t da" title="' + E(daTxt(id)) + '">Meets ' + E(id) + '</span>'; }).join('')
             + q.tools.map(function (t) { return '<a class="pla-t tool" href="javascript:void(0)" onclick="switchTab(\'' + E(t) + '\')" title="Open the page the evidence will be on">' + E(pageName(t)) + ' &rarr;</a>'; }).join('')
             + (v ? '<a class="pla-t" href="javascript:void(0)" onclick="SLPlanAuto.ui.jump(\'' + E(q.k) + '\')" title="Show what this answer wrote into the plan">See it in the plan &rarr;</a>' : '')
-            + (!complete(q) ? '<span class="pla-t" style="color:#9A3412">' + (A(q.k) ? (needsWhy(q) ? 'Reason to write' : 'Own way to write') : 'Gap: not answered') + '</span>' : '') + '</div></div>';
+            + (!complete(q) || (q.optional && !v) ? '<span class="pla-t" style="color:#9A3412">' + (A(q.k) ? (needsWhy(q) ? 'Reason to write' : 'Own way to write') : q.optional ? 'Not set yet' : 'Gap: not answered') + '</span>' : '') + '</div></div>';
     }
     // the box a diagram node opens: what the assessment needs and produces, and (because the user asked) where it stands
     // 14 Nov 2026 (Waqas: every list folds shut behind its title and count, and pages inside): fold.js SLFold
@@ -2269,6 +2418,34 @@
             + '<div><label>Revision ' + E(rev(key)) + '</label><button type="button" class="slap-btn" onclick="SLPlanAuto.ui.issue(\'' + key + '\')">' + (d.issues.length ? 'Issue a new revision' : 'Issue revision A') + '</button></div>'
             + '</div><div class="pla-g" style="margin-top:6px">One new revision per issue. Issuing again on the same day updates that day\'s issue rather than adding another.</div></div>';
     }
+    // one line per analysis: what it covers and when it is due; its two questions open under it
+    function _scopeSec(key, sq) {
+        var ids = []; sq.forEach(function (q) { if (ids.indexOf(q.ana) < 0) ids.push(q.ana); });
+        var op = ui0.ana || (ui0.ana = {}), left = sq.filter(function (q) { return /^(due|link)\./.test(q.k) && !complete(q); }).length, first = ids.filter(function (id) { return sq.some(function (q) { return q.ana === id && !complete(q); }); })[0];
+        return '<details class="pla-ana" data-pla-msbox="1"' + (op._ms ? ' open' : '') + ' ontoggle="SLPlanAuto.ui.ana(\'_ms\',this.open)"><summary><b>The program\'s milestones</b><span class="pla-g">' + SCH.milestones().map(function (m) { return E(m.code + (m.date ? ' ' + m.date : '')); }).join(' · ') + '</span></summary>' + SCH.msHtml() + '<div style="height:12px"></div></details>'
+            + (left ? '<div style="margin:0 0 8px"><button type="button" class="slap-btn" data-pla-sugg="1" onclick="SLPlanAuto.ui.suggest(\'' + key + '\')">Use the suggested milestones and order (' + left + ' to answer)</button></div>' : '')
+            + ids.map(function (id) {
+                var qs = sq.filter(function (q) { return q.ana === id; }), gapN = qs.filter(function (q) { return !complete(q) || (q.need && A(q.k) && q.need(A(q.k))); }).length, isOpen = op[id] != null ? op[id] : id === first;
+                return '<details class="pla-ana" data-pla-ana="' + E(id) + '"' + (isOpen ? ' open' : '') + ' ontoggle="SLPlanAuto.ui.ana(\'' + E(id) + '\',this.open)"><summary><b>' + E(nodeName(id)) + '</b><span class="pla-g">' + (A('due.' + id) ? E(SCH.stages(A('due.' + id)).map(function (x) { return x.m.code; }).join(', ')) : '') + '</span>' + (U() ? U().pill(gapN ? 'open' : 'ok', gapN ? gapN + ' to answer' : 'Set') : '') + '</summary>' + nest(qs).map(function (x) { return _qHtml(x.q, x.depth); }).join('') + '</details>';
+            }).join('');
+    }
+    function _gates() {
+        return '<button type="button" class="pla-crumb" onclick="SLPlanAuto.ui.open(null)">&larr; Plan Autopilot</button><div class="slap-head"><span class="slap-title">Gate reviews</span></div><p class="pla-lead">What every plan owes at each milestone. A review can be recorded when everything due has been provided, or when each missing deliverable has an explanation and an action.</p>'
+            + '<details class="pla-ana" data-pla-msbox="1"' + ((ui0.ana || {})._ms ? ' open' : '') + ' ontoggle="SLPlanAuto.ui.ana(\'_ms\',this.open)"><summary><b>The program\'s milestones</b><span class="pla-g">' + SCH.milestones().map(function (m) { return E(m.code + (m.date ? ' ' + m.date : '')); }).join(' · ') + '</span></summary>' + SCH.msHtml() + '<div style="height:12px"></div></details>' + SCH.gateHtml(_fold);
+    }
+    // 4.0: a second pair of eyes on who gives what to whom: the AI lists gaps between the teams. A reading aid for the person
+    // filling in the plan: it is never written into the plan, and a finding about a handoff that is not in the plans is dropped.
+    async function checkHandoffs() {
+        if (!root.SLRamAuto || !root.SLRamAuto.ask) throw fail('The AI check is not in this build.');
+        var F = [], ids = {}; assessments().filter(function (a) { return /-team$/.test(a.id); }).forEach(function (a) { var t = a.plan === 'hfp' ? 'Human factors' : 'Reliability and maintainability'; a.inputs.forEach(function (i, n) { var id = a.id + '.in' + n; ids[id] = i[0]; F.push({ id: id, what: i[0], from: discOf(i[1]), to: t, when: i[2] && i[2].when || '' }); }); a.outputs.forEach(function (o) { ids[o.id] = o.what; F.push({ id: o.id, what: o.what, from: t, to: listJoin(o.to.map(discOf)), when: o.when || o.due || '' }); }); });
+        if (F.length < 2) throw fail('Answer the questions about who does the work first.');
+        var r = await root.SLRamAuto.ask('plan.handoffs', { handoffs: F }, 1500); return (r.j.findings || []).filter(function (x) { return x && x.finding && Array.isArray(x.ids) && x.ids.length && x.ids.every(function (i) { return ids[i]; }) && !root.SLRamAuto.strange(x.finding, JSON.stringify(F)).length; }).map(function (x) { return { about: x.ids.map(function (i) { return ids[i]; }), text: String(x.finding) }; });
+    }
+    function _handBox(key) {
+        if (key === 'sspp') return ''; var H0 = ui0.hand;
+        return '<div class="pla-box" data-pla-hand="1"><div class="pla-ch"><h4>Do the handoffs between teams fit together?</h4>' + (ui0.handBusy ? '<span class="pla-g">The AI is reading them...</span>' : '<button type="button" class="slap-btn" onclick="SLPlanAuto.ui.handoffs()">Check with AI</button>') + '</div>'
+            + (H0 ? (H0.length ? '<ul>' + H0.map(function (x) { return '<li>' + E(x.text) + '<div class="pla-g">' + E(x.about.join('; ')) + '</div></li>'; }).join('') + '</ul>' : '<div class="pla-g">It found no gap.</div>') : '') + '<div class="pla-g">It reads this plan and the other team plan and lists gaps. Nothing it says goes into the plan.</div></div>';
+    }
     function _plan(key) {
         var plan = BY[key], st = status(key), qs = questions(key), w = wires(key), todo = w.filter(function (x) { return !x.same; }), gp = gaps(key), da = daCover(key), mm = mismatches(key), view = ui0.view === 'status' ? 'status' : 'plan';
         var h = '<button type="button" class="pla-crumb" onclick="SLPlanAuto.ui.open(null)">&larr; Plan Autopilot</button>'
@@ -2279,6 +2456,7 @@
         h += '<div class="pla-sech" style="margin-top:4px">1. Questions <span class="pla-g" style="font-weight:400">' + qs.filter(complete).length + ' of ' + qs.length + ' answered, grouped by the section of the plan each answer is written into</span></div>';
         plan.secs.forEach(function (sec) {
             var sq = qs.filter(function (q) { return q.sec === sec; }); if (!sq.length) return;
+            if (sec === SEC_SCOPE) { h += '<div class="pla-sech" data-plasec="' + E(sec) + '">' + E(sec) + '</div>' + _scopeSec(key, sq); return; }
             h += '<div class="pla-sech" data-plasec="' + E(sec) + '">' + E(sec) + '</div>' + nest(sq).map(function (x) { return _qHtml(x.q, x.depth); }).join('');
             if (sec === 'Certification basis and safety objectives' && key === 'sspp') h += _basisNote();   // 3.3
         });
@@ -2287,7 +2465,7 @@
             + '<div class="pla-g" style="margin-top:6px">A lane turned off keeps all its data. An expected lane that holds work is turned off with a signed tailoring entry naming this plan\'s answer and its reason. Lines that follow the certification basis (targets, levels, expected analyses) change with it.</div></div>';
         if (mm.length) h += '<div class="pla-box" data-pla-mm="1">' + _fold('mm|' + key, 'Picks that do not work together', mm, function (x) { return '<li><b>' + E(x.q) + '</b> ' + E(x.msg) + '</li>'; }, { ul: true }) + '</div>';
         h += '<div class="pla-box" data-pla-dacov="1"><h4>3. Development assurance objectives this plan covers</h4>' + _fold('da|' + key, 'The objectives', da, function (r) { return '<tr><td title="' + E(r.text) + '"><b>' + E(r.id) + '</b> ' + E(r.text) + '</td><td>' + (r.how.length ? E(r.how.join('; ')) : '<span class="pla-tbd">To be decided</span>') + '</td><td>' + r.tools.map(function (t) { return '<a href="javascript:void(0)" onclick="switchTab(\'' + E(t) + '\')">' + E(pageName(t)) + '</a>'; }).join(', ') + '</td></tr>'; }, { cols: 3, tableClass: 'pla-wt', head: '<thead><tr><th>Objective</th><th>How the program will meet it</th><th>Evidence will be on</th></tr></thead>' }) + '</div>';
-        h += _acceptBox(key);
+        h += _acceptBox(key) + _handBox(key);
         if (key === 'sspp') h += _progBox();   // 3.2
         if (gp.length) h += '<div class="pla-box" data-pla-gaps="1">' + _fold('gaps|' + key, 'To be decided', gp, function (x) { return '<li>' + E(x) + '</li>'; }, { ul: true }) + '</div>';
         h += '</div><div class="pla-right"><div class="pla-vt"><button type="button" class="' + (view === 'plan' ? 'on' : '') + '" data-plaview="plan" onclick="SLPlanAuto.ui.view(\'plan\')">The plan</button><button type="button" class="' + (view === 'status' ? 'on' : '') + '" data-plaview="status" onclick="SLPlanAuto.ui.view(\'status\')">' + E(plan.report) + '</button><span style="flex:1"></span>'
@@ -2307,7 +2485,7 @@
         var host = document.getElementById('plan-auto-host'); if (!host) return;
         if (U()) U().style(); _style(); forget();
         var pv0 = document.querySelector('[data-pladoc]'), scroll = pv0 ? pv0.scrollTop : 0;
-        host.innerHTML = '<div class="pla">' + (ui0.open && BY[ui0.open] ? _plan(ui0.open) : _cards()) + '</div>';
+        host.innerHTML = '<div class="pla">' + (ui0.open === 'gates' ? _gates() : ui0.open && BY[ui0.open] ? _plan(ui0.open) : _cards()) + '</div>';
         var pv = document.querySelector('[data-pladoc]'); if (pv) { fitPreview(); pv.scrollTop = scroll; }
         if (ui0.open === 'sspp') drawPanels();   // 3.2: the open panels of box 5
         // v2.4: live comments in the margin of the plan preview (report_comments.js)
@@ -2328,8 +2506,12 @@
         // 3.3: open the Certification basis panel and bring it into view (old links to the basis page come here too)
         basis: function () { var o = ui0.pp || (ui0.pp = {}); o.basis = true; if (ui0.open !== 'sspp') { ui0.open = 'sspp'; ui0.view = 'plan'; } render(); try { var d = document.querySelector('[data-plapp="basis"]'); if (d && d.scrollIntoView) d.scrollIntoView({ block: 'start' }); } catch (_) {} },
         pp: function (k, on) { var o = ui0.pp || (ui0.pp = {}), was = !!o[k]; o[k] = !!on; if (on && !was) { var p = PANELS.filter(function (x) { return x.k === k; })[0]; if (p) { try { p.draw(); } catch (e) { try { console.warn('[plan panel ' + k + ']', e); } catch (_) {} } } } },
+        ana: function (id, on) { var o = ui0.ana || (ui0.ana = {}); o[id] = !!on; },
+        suggest: function (key) { var n = useSuggested(key); ui0.msg = { text: 'Filled in ' + n + ' suggested ' + (n === 1 ? 'answer' : 'answers') + '. Change any that do not fit.' }; render(); },
         open: function (k) { ui0.open = k || null; ui0.msg = null; render(); try { var v = document.getElementById('view-plan-auto'); if (v && v.scrollIntoView) v.scrollIntoView({ block: 'start' }); } catch (_) {} },
         pick: function (k, v) { try { answer(k, v); ui0.msg = null; ui0.flash = k; if (ui0.view === 'status') ui0.view = 'plan'; } catch (e) { ui0.msg = { text: e.message, err: true }; } render(); },
+        link: function (id, p, t) { try { pickLink(id, p, t); ui0.msg = null; ui0.flash = 'link.' + id; if (ui0.view === 'status') ui0.view = 'plan'; } catch (e) { ui0.msg = { text: e.message, err: true }; } render(); },
+        handoffs: function () { ui0.handBusy = true; render(); checkHandoffs().then(function (L) { ui0.hand = L; ui0.msg = null; }, function (e) { ui0.msg = { text: e && e.message || String(e), err: true }; }).then(function () { ui0.handBusy = false; render(); }); },
         toggle: function (k, o) { try { toggle(k, o); ui0.msg = null; ui0.flash = k; if (ui0.view === 'status') ui0.view = 'plan'; } catch (e) { ui0.msg = { text: e.message, err: true }; } render(); },
         own: function (k, t) { setOwn(k, t); ui0.flash = k; render(); },
         why: function (k, t) { setWhy(k, t); ui0.flash = k; render(); },
@@ -2367,6 +2549,24 @@
         },
         word: function (key, kind) { word(key, kind).catch(function (e) { ui0.msg = { text: 'Could not write the Word file: ' + (e && e.message || e), err: true }; render(); }); }
     };
+    // ---- 4.0: the schedule reads the plans' deliverables from here ----------------------------------------------------
+    SCH.init({ config: pc, save: function () { forget(); save(); }, who: who, now: now, changed: function () { forget(); render(); }, open: function (t) { if (typeof root.switchTab === 'function') root.switchTab(t); },
+        ask: function (t) { return typeof root.slPrompt === 'function' ? root.slPrompt(t, '') : Promise.resolve(''); },
+        recordDoc: function (g, r) { gateWord(g, r).catch(function (e) { ui0.msg = { text: 'Could not write the Word file: ' + (e && e.message || e), err: true }; render(); }); } });
+    function deliverables(key) {
+        var out = [], acc = {}; if (key === 'hfp' && !hfNow()) return out;
+        acceptance(key).forEach(function (o) { acc[o.id] = o; });
+        assessments().filter(function (a) { return a.plan === key; }).forEach(function (a) {
+            var due = A('due.' + a.id), team = /-team$/.test(a.id);
+            a.outputs.forEach(function (o) { var d = team ? o.ms : due || PQ.DUE[a.id]; if (!d) return; var x = acc[o.id] || {};
+                out.push({ out: o.id, gid: a.id, group: a.name, what: o.what, dir: 'out', who: listJoin(o.to.map(function (t) { return discOf(t) || 'Every discipline'; }).filter(function (t, i, L) { return L.indexOf(t) === i; })), accept: o.accept, role: x.role, tab: a.tab, due: d, decided: team || !!due, start: PQ.START[a.id], links: team ? [] : linksOf(a.id), linked: team || preds(a.id).every(function (p) { return !!linkOf(a.id, p); }), code: { sspp: 'SSPP', hfp: 'HF', ramp: 'RAM' }[key], fp: o.fp,
+                    final: { state: function () { return x; }, provide: function () { acceptOutput(o.id); }, undo: function () { unacceptOutput(o.id); } } }); });
+            if (team) a.inputs.forEach(function (i) { if (i[2] && i[2].ms) out.push({ out: i[2].id, gid: a.id, group: a.name, what: i[0], dir: 'in', who: discOf(i[1]), accept: '', role: DISC_OF_PLAN[key], tab: '', due: i[2].ms, decided: true, start: '', mirror: /^(hf|ram)$/.test(i[1]) /* given by another plan of this program, which answers for it at the review */ }); });
+        });
+        return out;
+    }
+    PLANS.forEach(function (p) { SCH.register(p.key, p.title, function () { return memo('dlv|' + p.key, function () { return deliverables(p.key); }); }); });
+
     function mount() {
         if (typeof document === 'undefined') return false;
         var v = document.getElementById('view-plan-auto'); if (!v) return false;
@@ -2382,7 +2582,7 @@
         return true;
     }
     if (typeof document !== 'undefined') { var tries = 40, t0 = setInterval(function () { if (mount() || --tries <= 0) clearInterval(t0); }, 250); }
-    root.SLPlanAuto = { VERSION: VERSION, PLANS: PLANS, BY: BY, QBY: QBY, answer: answer, toggle: toggle, setOwn: setOwn, setWhy: setWhy, wires: wires, apply: apply, status: status, gaps: gaps, mismatches: mismatches, complete: complete,
+    root.SLPlanAuto = { VERSION: VERSION, PLANS: PLANS, BY: BY, QBY: QBY, deliverables: deliverables, useSuggested: useSuggested, checkHandoffs: checkHandoffs, pickLink: pickLink, linksOf: linksOf, preds: preds, gateDoc: gateDoc, gateWord: gateWord, answer: answer, toggle: toggle, setOwn: setOwn, setWhy: setWhy, wires: wires, apply: apply, status: status, gaps: gaps, mismatches: mismatches, complete: complete,
         daCover: daCover, authOf: authOf, authAi: authAi, authSave: authSave, authLeft: authLeft, authDiscard: authDiscard, AUTH_TITLE: AUTH_TITLE, doc: doc, statusDoc: statusDoc, docHtml: docHtml, fullHtml: fullHtml, model: model, word: word, print: print, render: render, ui: ui, state: ui0, questions: questions,
         plannedCfg: plannedCfg, targetsFor: targetsFor, assessments: assessments, exchanges: exchanges, outputsOf: outputsOf, acceptance: acceptance, acceptOutput: acceptOutput, liveOf: liveOf, EX: EX, flash: flash, fitPreview: fitPreview, planned: planned, procRows: procRows, docCtl: docCtl, issue: issue, setDoc: setDoc, rev: rev, ROLES: ROLES, forget: forget };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.SLPlanAuto;

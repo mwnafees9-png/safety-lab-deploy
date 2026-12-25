@@ -625,8 +625,10 @@
         const sysId = c => 'sys-' + c, CODE = c => c.toUpperCase();
         const sysFcId = (c, k) => 'FC-' + CODE(c) + '-' + pad2(k), pageId = (c, k) => 'pg-' + c + '-' + pad2(k);
         const itemsData = [], itemOf = {}, itemTrace = {}, itemUse = {};
+        // 25 Dec 2026: hours to replace a unit, by kind of part. Invented, like the aircraft, and labeled so.
+        const REPAIR_H = { Computing: 0.75, Display: 0.75, Communication: 0.75, Recording: 0.75, Sensing: 1, Control: 1, Electrical: 2, Pneumatic: 3, Electromechanical: 3, Fluid: 3.5, Hydraulic: 4, Mechanical: 6, Propulsion: 9, Structural: 12 };
         SYS.forEach(s => s[4].forEach((it, k) => {
-            const rec = { internalId: 40000 + itemsData.length, itemId: 'LRU-' + CODE(s[0]) + '-' + pad2(k + 1), name: it[0], type: it[1], dal: it[2], daType: it[4] === 'S' ? 'Software' : 'Hardware', owningSystemId: sysId(s[0]), description: 'Assumed failure rate ' + it[3].toExponential(1) + ' per flight hour.', traceIds: [] };
+            const rec = { internalId: 40000 + itemsData.length, itemId: 'LRU-' + CODE(s[0]) + '-' + pad2(k + 1), name: it[0], type: it[1], dal: it[2], daType: it[4] === 'S' ? 'Software' : 'Hardware', owningSystemId: sysId(s[0]), description: 'Assumed failure rate ' + it[3].toExponential(1) + ' per flight hour.', rate: it[3], rateSource: { kind: 'judgment', ref: 'Assumed for this demo aircraft', date: '2026-12-25' }, traceIds: [] };
             itemOf[s[0] + '/' + (k + 1)] = { rec: rec, lambda: it[3], idx: itemsData.length }; itemsData.push(rec);
         }));
         // every system failure condition that is Major or worse, or that another tree links to, gets its own tree
@@ -853,9 +855,11 @@
             },
             aiSettings: { anthropicModel: 'claude-fable-5', voyageModel: 'voyage-3-large', maxTokens: 4096, costCap: 40, topK: 5 },
             macModels: macModels, coffe: null, interdep: null, ipDispositions: {}, interfaces: [],
-            ram: { tasks: SYS.map((s, i) => ({ id: 'RAM-' + pad3(i + 1), name: s[4][0][0] + ' replacement', itemId: item(s[0], 1), beRef: '', activeRepair: 1.5 + (i % 4), logistics: 6 + (i % 3) * 6, admin: 2, interval: 600, demonstrated: null, by: '' })), spares: [], alloc: [], msg3: [] },
+            ram: { tasks: SYS.map((s, i) => ({ id: 'RAM-' + pad3(i + 1), name: s[4][0][0] + ' replacement', itemId: item(s[0], 1), beRef: '', activeRepair: REPAIR_H[s[4][0][1]] || 2, timeSrc: 'Assumed for this demo aircraft, by kind of part', logistics: 6, admin: 2, interval: 0, demonstrated: null, by: '' })), spares: [], alloc: [], msg3: [] },
             relAnalytics: { fracas: [], weibull: [], growth: [] }, rbdMc: { runs: 0, seed: 0 }, swrel: { rows: [] }, sneak: { rows: [] }, msg3x: { rows: [], notes: '' }, lcc: { rows: [] }, relFw: { rows: [] },
-            ramSettings: { annualFH: 4200, fleetSize: 40, targetAvailability: 0.985 }, mxAnalytics: { annualFH: 4200, lora: [] },
+            ramSettings: { annualFH: 4200, fleetSize: 40, targetAvailability: 0.985 },
+            // 25 Dec 2026: the RAM Autopilot, ready to run. How it is flown and kept is invented, like the aircraft.
+            ramAuto: (function () { const by = { by: 'Safety Lab demo', at: '2026-12-25T12:00:00.000Z' }, v = x => Object.assign({ v: x }, by), t = {}; Object.keys(REPAIR_H).forEach(k => { t[k] = v(REPAIR_H[k]); }); return { typeTimes: t, ops: { L: v(5), away: v(2), prep: v(0.5), order: v(12) }, fleet: { crews: v(3), pl: v(95), lead: v(30) }, assumed: v('state') }; })(), mxAnalytics: { annualFH: 4200, lora: [] },
             threadLinks: [],
             problemReports: [
                 ['Inboard elevon backup actuator rate below the handling qualities need at low temperature', 'Rig test at minus 40 degrees: the electro hydrostatic actuator reaches 31 degrees per second against a need of 40.', true, 'Rig test RT-FCS-012', 'FC-01', 'corrective-action', [['open', 0, 'raised from the rig'], ['analyzed', 1, 'fluid viscosity at the cold end'], ['corrective-action', 1, 'motor pump resized, change request CR-0311']]],

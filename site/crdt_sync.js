@@ -268,7 +268,7 @@
   // merged. With the baseline, pushing BEFORE a pull is always safe, so a pull can
   // never discard an edit made here, however it was made.
   var _base = null;
-  function _baseReset() { _base = { col: {}, ord: {}, whole: {}, pc: {}, logs: {}, raw: {}, rawList: {}, ctl: {} }; _pcDirty = true; _pcSeen = null; _pcPullDirty = true; _baseLive = false; }
+  function _baseReset() { _base = { col: {}, ord: {}, whole: {}, pc: {}, logs: {}, raw: {}, rawList: {}, ctl: {}, pend: {} }; _pcDirty = true; _pcSeen = null; _pcPullDirty = true; _baseLive = false; }
   // 13 Oct 2026 (Office-style saving) — the baseline is LIVE once this tab and the doc have
   // agreed at least once (a pull, or a push of our own). Until then a three-way push would read
   // every local row as an edit; save_state.js rebases first.
@@ -554,6 +554,57 @@
     var j = JSON.stringify(v); return j === undefined ? 'null' : j;
   }
   function _isObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  // 25 Dec 2026: SETTINGS SEVERAL PEOPLE FILL IN AT ONCE. The program plans, the milestones and gate reviews, and the RAM
+  // Autopilot are each one setting, so two people answering different questions at the same moment had one of the two
+  // answers replaced. These settings are merged entry by entry instead:
+  //   on writing   what changed here is put onto what the doc holds now, not over it
+  //   on crossing  two writes made without seeing each other: Yjs keeps one. The tab whose write lost puts its own changes
+  //                onto the winner, once. Whether the winner had seen ours is read from Yjs itself (each write names the
+  //                one it replaced), so a teammate who later clears an answer on purpose is never overruled.
+  // Nothing about what is stored or sent changed, so older builds in the same project work as before.
+  var PC_DEEP = { planAuto: 1, programSchedule: 1, ramAuto: 1 };
+  // what `mine` changed since `base`, put onto `theirs`. Both changed the same entry: `win` ('mine' or 'theirs') keeps it.
+  function _merge3(base, mine, theirs, win) {
+    var cb = _canon(base), cm = _canon(mine), ct = _canon(theirs);
+    if (cm === cb || cm === ct) return theirs;
+    if (ct === cb) return mine;
+    if (_isObj(mine) && _isObj(theirs)) {
+      var b = _isObj(base) ? base : {}, out = {}, has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+      Object.keys(theirs).concat(Object.keys(mine).filter(function (k) { return !has(theirs, k); })).forEach(function (k) {
+        var hm = has(mine, k), ht = has(theirs, k), hb = has(b, k);
+        if (hm && ht) { out[k] = _merge3(hb ? b[k] : undefined, mine[k], theirs[k], win); return; }
+        if (hm) { if (!hb || _canon(b[k]) !== _canon(mine[k])) out[k] = mine[k]; return; }        // theirs removed it: gone, unless changed here
+        if (!hb || _canon(b[k]) !== _canon(theirs[k])) out[k] = theirs[k];                       // removed here: gone, unless they changed it
+      });
+      return out;
+    }
+    if (Array.isArray(mine) && Array.isArray(theirs)) {   // a list both added to: everyone's additions
+      var bl = Array.isArray(base) ? base : [], pre = function (a) { return a.length >= bl.length && bl.every(function (x, i) { return _canon(x) === _canon(a[i]); }); };
+      if (pre(mine) && pre(theirs)) { var add = theirs.slice(bl.length), seen = {}; add.forEach(function (x) { seen[_canon(x)] = 1; }); return theirs.concat(mine.slice(bl.length).filter(function (x) { return !seen[_canon(x)]; })); }
+    }
+    return win === 'mine' ? mine : theirs;
+  }
+  function _topItem(map, k) { try { return map._map.get(k) || null; } catch (_) { return null; } }
+  // did the write now on top come from someone who had ours? Each write names the one it replaced.
+  function _sawOurs(item, id) {
+    var by = {}, x = item; try { var l = item; while (l) { by[l.id.client + ':' + l.id.clock] = l; l = l.left; } } catch (_) { return true; }
+    for (var n = 0; x && n < 100000; n++) { if (x.id.client === id.client && x.id.clock === id.clock) return true; var o = x.origin; if (!o) return false; if (o.client === id.client && o.clock === id.clock) return true; x = by[o.client + ':' + o.clock]; }
+    return true;   // the history cannot be read: leave what is there alone
+  }
+  function _pcNote(map, k, before) { var it = _topItem(map, k), p = _base.pend[k]; if (it) _base.pend[k] = { id: { client: it.id.client, clock: it.id.clock }, b: p ? p.b : before, m: map.get(k) }; }
+  function _pcRebase() {
+    var map = ydoc.getMap(PC_MAP), todo = [];
+    Object.keys(_base.pend).forEach(function (k) {
+      var p = _base.pend[k], it = _topItem(map, k);
+      if (!it) { delete _base.pend[k]; return; }
+      if (it.id.client === p.id.client && it.id.clock === p.id.clock) return;   // still ours on top
+      delete _base.pend[k];
+      if (_sawOurs(it, p.id) || !map.has(k)) return;
+      var cur = _parse(map.get(k)), next = _merge3(_parse(p.b), _parse(p.m), cur, 'theirs');
+      if (_canon(next) !== _canon(cur)) todo.push([k, JSON.stringify(next), map.get(k)]);
+    });
+    if (todo.length) ydoc.transact(function () { todo.forEach(function (t) { map.set(t[0], t[1]); _pcTouch(); _pcNote(map, t[0], t[2]); }); }, 'seed');
+  }
   function _stamp(pc, c) { var s = pc && pc.controlStamps && pc.controlStamps[c]; return (s && typeof s === 'object' && typeof s.at === 'number') ? s : null; }
   // controlStamps merge: per switch, the newest stamp wins.
   function _mergeStamps(a, b) {
@@ -711,11 +762,13 @@
       if (posture === 'full') changed = !same(cur);
       else if (posture === 'legacy') changed = !(prevLegacy && (k in prevLegacy) && same(JSON.stringify(prevLegacy[k]))) && !same(cur);
       else changed = !same(b[k]);
+      var b0 = b[k];
       if (posture !== 'legacy') b[k] = raw;
       if (!changed) return;
       if (PC_MAX[k] && typeof v === 'number') { var cv = _parse(cur); if (typeof cv === 'number' && cv >= v) return; }
       var next = (k === 'controlStamps') ? JSON.stringify(_mergeStamps(_parse(cur), v)) : raw;
-      if (cur === undefined || (cur !== next && _canon(_parse(cur)) !== _canon(_parse(next)))) { map.set(k, next); _pcTouch(); }
+      if (PC_DEEP[k] && posture !== 'full' && cur !== undefined) next = JSON.stringify(_merge3(posture === 'legacy' ? (prevLegacy || {})[k] : _parse(b0), v, _parse(cur), 'mine'));
+      if (cur === undefined || (cur !== next && _canon(_parse(cur)) !== _canon(_parse(next)))) { map.set(k, next); _pcTouch(); if (PC_DEEP[k] && posture === 'three-way') _pcNote(map, k, cur); }
     });
     // deletions: a field this tab removed (three-way), every field the model lacks (full), or a
     // field the older build removed (legacy). The safety switches and their stamps never go.
@@ -871,6 +924,12 @@
     var sp = one(FTA_SHELL, fta.shells, 'id'); out.pages = sp.del; out.before.pages = sp.size;
     var sn = one(FTA_NODE, fta.nodes, 'nodeKey'); out.nodes = sn.del; out.before.nodes = sn.size;
     var CG = window.SLContentGuard;
+    // a duplicate tree moved to the project's retired copies is kept whole there, not lost: it goes out without asking
+    if (CG && CG.retired && (out.pages || out.nodes)) {
+      var rt = {}; CG.retired(cap).forEach(function (p) { rt[String(p.id)] = 1; });
+      out.pages = (out.keys[FTA_SHELL] || []).filter(function (k) { return !rt[k]; }).length;
+      out.nodes = (out.keys[FTA_NODE] || []).filter(function (k) { return !Object.keys(rt).some(function (id) { return k.indexOf(id + ':') === 0; }); }).length;
+    }
     if (CG && (out.rows || out.pages || out.nodes)) {
       var L = CG.isLarge({ rows: out.rows, pages: out.pages, nodes: out.nodes }, out.before);
       out.large = !!L.big && !_announced(out.keys); out.text = L.text;
@@ -1040,6 +1099,7 @@
     });
     // 3 Oct 2026 (batch 5): settings field by field (an older build's write folded in first)
     try { _pcMigrateAndImport(); } catch (_) {}
+    try { _pcRebase(); } catch (e) { try { console.warn('[CRDT] a settings merge was skipped', e); } catch (_) {} }
     // only when a settings map changed since the last pull (a table edit leaves the settings alone)
     if ((ydoc.getMap(PC_MAP).size > 0 || wmap.has('projectConfig')) && (_pcPullDirty || (opts && opts.load))) {
       _pcPullDirty = false;

@@ -46,7 +46,7 @@
     // demo. A copy saved with the November model keeps it: its geometry is still in demo/hl1_cad_step.js, found by its
     // fingerprint, and offerUpdate says that the current demo has a new one.
     var OLD_SHA = '33aa375739677c46aba5f27012ff21a740ac76e93ab426f511fee5021ebcb9e7', OLD_STEP_SRC = 'demo/hl1_cad_step.js?v=1';
-    var APX_SRC = 'demo/hl1_apx.js?v=3', HF_SRC = 'demo/hl1_hf.js?v=1', PLANS_SRC = 'demo/hl1_plans.js?v=3';   // the Autopilot answers; bump each with every change to its file
+    var APX_SRC = 'demo/hl1_apx.js?v=3', HF_SRC = 'demo/hl1_hf.js?v=1', PLANS_SRC = 'demo/hl1_plans.js?v=5';   // the Autopilot answers; bump each with every change to its file
     function _loadScript(id, src) {
         return new Promise(function (resolve, reject) {
             var ex = document.getElementById(id);
@@ -173,7 +173,7 @@
             }
             var s = document.createElement('script');
             s.id = 'sl-hl1-lazy';
-            s.src = window.SL_SHOWCASE_HL1_SRC || 'demo_showcase_hl1.js?v=9';
+            s.src = window.SL_SHOWCASE_HL1_SRC || 'demo_showcase_hl1.js?v=10';
             s.onload = function () { resolve(); };
             s.onerror = function () { reject(new Error('HL-1 showcase load failed')); };
             document.head.appendChild(s);

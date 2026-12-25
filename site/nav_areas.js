@@ -72,7 +72,7 @@
           pages: { zonal: 'snav-zsa', routing: 'snav-zsa', phys: 'snav-zsa', ipledger: 'snav-cma', cra: 'snav-cma' } },
         { key: 'asa', label: 'ASA', ic: '✈', scope: 'aircraft', items: ['snav-asa', 'sl-nav-trees-asa', 'snav-ccmr', 'snav-mmel', 'snav-sse'] },
         { key: 'hf', label: 'Human factors', ic: '👤', scope: 'aircraft', items: ['snav-hfa-auto', 'snav-hfa-results'] },
-        { key: 'ram', label: 'R&M', ic: '🔧', scope: 'aircraft', items: ['snav-ram-hub', 'snav-library',
+        { key: 'ram', label: 'R&M', ic: '🔧', scope: 'aircraft', items: ['snav-ram-hub', 'snav-ram-auto', 'snav-library',
             { group: 'rel', label: 'Reliability', ids: ['snav-ram-rel', 'snav-ram-predict', 'snav-ram-rbd', 'snav-ram-weibull', 'snav-ram-growth', 'snav-ram-alloc', 'snav-ram-tol', 'snav-rbd-mc', 'snav-rel-frameworks', 'snav-swrel', 'snav-sneak', 'snav-lcc'] },
             { group: 'mx', label: 'Maintainability', ids: ['snav-ram-mx', 'snav-ram-msg3', 'snav-msg3x', 'snav-ram-pmopt', 'snav-ram-test', 'snav-ram-lora'] },
             'snav-ram-settings'] },
@@ -106,7 +106,7 @@
                   // 6 Nov 2026: the HF pages in the order the design cycle does them, in plain words (hf_autopilot.js)
                   // 6 Nov 2026 (Waqas: "can we scrap existing tables its hard to explain their purposes"): the section is the HF
                   // Autopilot (the questions) and the HF results (the tables it fills); the old table pages leave the menu, their data stays
-                  'snav-hfa-auto': 'HF Autopilot', 'snav-hfa-results': 'HF results', 'snav-plan-auto': 'Plan Autopilot', 'snav-cad': 'CAD Model',
+                  'snav-hfa-auto': 'HF Autopilot', 'snav-hfa-results': 'HF results', 'snav-ram-auto': 'RAM Autopilot', 'snav-plan-auto': 'Plan Autopilot', 'snav-cad': 'CAD Model',
                   'snav-hfa-alloc': '1. Who does what', 'snav-hfa-tid': '2. Crew procedures', 'snav-hfa-task': '3. Crew workload', 'snav-hfa-hea': '4. Crew errors', 'snav-hfa-alerts': '5. Alerts',
                   'snav-hfa-cd': '6. Controls and displays', 'snav-hfa-sa': '7. Situation awareness', 'snav-hfa-ergo': '8. Reach and view', 'snav-hfa-mfc': '9. Minimum crew',
                   'snav-ws-locks': 'Workspaces and locks', 'snav-admin-lic': 'Seats and license', 'snav-anem': 'ANEM live chat', 'snav-dal-ref': 'DAL credit (DO-178C / 254)', 'snav-prove': 'Prove', 'snav-fta': 'Fault trees' };

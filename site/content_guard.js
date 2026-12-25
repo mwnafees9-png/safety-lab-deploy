@@ -1,5 +1,5 @@
 // ============================================================================
-// content_guard.js — v1.0 — SLContentGuard (12 Nov 2026).
+// content_guard.js — v1.1 — SLContentGuard (12 Nov 2026).
 //
 // WHY THIS FILE EXISTS. Live team data, 10 and 11 Nov 2026: one student's
 // browser saved an old copy of a shared project over the team's newer work,
@@ -16,7 +16,7 @@
 (function () {
     'use strict';
     var G = (typeof globalThis !== 'undefined') ? globalThis : (typeof window !== 'undefined' ? window : this);
-    if (G.SLContentGuard && G.SLContentGuard._v === '1.0') return;
+    if (G.SLContentGuard && G.SLContentGuard._v === '1.1') return;
 
     // The row collections of a project (the same list the live shared copy syncs).
     var ROWS = ['acFunctionsData', 'acFhaData', 'acReqData', 'acAssumptionsData', 'praData', 'zsaData', 'cmaData',
@@ -28,6 +28,10 @@
         var c = 1;
         for (var i = 0; i < kids.length; i++) c += _countTree(kids[i]);
         return c;
+    }
+    function retired(s) {
+        var l = s && s.projectConfig && s.projectConfig.retiredDuplicateTrees;
+        return Array.isArray(l) ? l.map(function (r) { return r && r.page; }).filter(function (p) { return p && p.id != null; }) : [];
     }
     // A project's size: rows across the row collections, fault tree pages, fault tree events (nodes).
     // System level FHA rows and functions are counted too (they live inside systemsData).
@@ -46,6 +50,11 @@
             out.pages++;
             out.nodes += _countTree(pg.root);
         });
+        // 25 Dec 2026 (v1.1): a duplicate tree the tidy-up moved to the project's retired copies is still in the project
+        // (whole, in projectConfig.retiredDuplicateTrees), so moving it there is not a loss. Until now tidying two or more
+        // was held back as a large removal and a shared project kept its duplicates.
+        var live = {}; (Array.isArray(s.ftaPages) ? s.ftaPages : []).forEach(function (pg) { if (pg) live[String(pg.id)] = 1; });
+        retired(s).forEach(function (pg) { if (live[String(pg.id)]) return; live[String(pg.id)] = 1; out.pages++; out.nodes += _countTree(pg.root); });
         return out;
     }
 
@@ -83,5 +92,5 @@
         return loss(b, { rows: (b.rows || 0) - (r.rows || 0), pages: (b.pages || 0) - (r.pages || 0), nodes: (b.nodes || 0) - (r.nodes || 0) });
     }
 
-    G.SLContentGuard = { _v: '1.0', measure: measure, loss: loss, isLarge: isLarge, describe: describe, ROWS: ROWS.slice(), MIN: MIN, FRACTION: FRACTION, MIN_PAGES: MIN_PAGES };
+    G.SLContentGuard = { _v: '1.1', measure: measure, loss: loss, isLarge: isLarge, retired: retired, describe: describe, ROWS: ROWS.slice(), MIN: MIN, FRACTION: FRACTION, MIN_PAGES: MIN_PAGES };
 })();

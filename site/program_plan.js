@@ -119,8 +119,8 @@
           snav: ['snav-stpa'],   tabs: ['stpa'], optIn: true, expected: [] },
         // ---- RAM (composes with the ram-proplus tier gating) ----------------
         { id: 'ram-reliability', group: 'ram', name: 'Reliability engineering (prediction · FRACAS · RBD · life data · allocation)', std: 'MIL-HDBK-217F · Weibull · Crow-AMSAA',
-          snav: ['snav-ram-rel', 'snav-ram-predict', 'snav-ram-rbd', 'snav-ram-weibull', 'snav-ram-growth', 'snav-ram-alloc', 'snav-ram-tol', 'snav-rbd-mc', 'snav-rel-frameworks'],
-          tabs: ['ram-rel', 'ram-predict', 'ram-rbd', 'ram-weibull', 'ram-growth', 'ram-alloc', 'ram-tol', 'rbd-mc', 'rel-frameworks'], expected: [] },
+          snav: ['snav-ram-auto', 'snav-ram-rel', 'snav-ram-predict', 'snav-ram-rbd', 'snav-ram-weibull', 'snav-ram-growth', 'snav-ram-alloc', 'snav-ram-tol', 'snav-rbd-mc', 'snav-rel-frameworks'],
+          tabs: ['ram-auto', 'ram-rel', 'ram-predict', 'ram-rbd', 'ram-weibull', 'ram-growth', 'ram-alloc', 'ram-tol', 'rbd-mc', 'rel-frameworks'], expected: [] },
         { id: 'ram-swrel', group: 'ram', name: 'Software reliability', std: 'IEEE 1633 lineage',
           snav: ['snav-swrel'], tabs: ['swrel'], expected: [] },
         { id: 'ram-sneak', group: 'ram', name: 'Sneak circuit analysis', std: 'NAVSO P-3634 lineage',

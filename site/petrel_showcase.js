@@ -24,7 +24,7 @@
     // 23 Dec 2026: the CAD model (the solid aircraft, the 64 zones, part links and risk volumes) comes from demo_cad.js, the same for
     // every demo. A copy saved with the 14 December model keeps it: its geometry is still in demo/petrel_cad_step.js.
     var OLD_SHA = 'e4a2ddc136a5b17949968d1eb65e6d72c177ce5ae3943ad9c1991fecf0cb4eac', OLD_STEP_SRC = 'demo/petrel_cad_step.js?v=1';
-    var PLANS_SRC = 'demo/petrel_plans.js?v=1', APX_SRC = 'demo/petrel_apx.js?v=2', HF_SRC = 'demo/petrel_hf.js?v=1';   // the Autopilot answers; bump each with every change to its file
+    var PLANS_SRC = 'demo/petrel_plans.js?v=2', APX_SRC = 'demo/petrel_apx.js?v=2', HF_SRC = 'demo/petrel_hf.js?v=1';   // the Autopilot answers; bump each with every change to its file
     function _loadScript(id, src) {
         return new Promise(function (resolve, reject) {
             var ex = document.getElementById(id);
@@ -53,7 +53,7 @@
             if (ex) { ex.addEventListener('load', function () { resolve(); }); ex.addEventListener('error', function () { reject(new Error('Petrel showcase load failed')); }); return; }
             var s = document.createElement('script');
             s.id = 'sl-petrel-lazy';
-            s.src = window.SL_SHOWCASE_PETREL_SRC || 'demo_showcase_petrel.js?v=3';
+            s.src = window.SL_SHOWCASE_PETREL_SRC || 'demo_showcase_petrel.js?v=4';
             s.onload = function () { resolve(); };
             s.onerror = function () { reject(new Error('Petrel showcase load failed')); };
             document.head.appendChild(s);

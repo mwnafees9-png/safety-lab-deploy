@@ -122,6 +122,8 @@
             q: '4 · Can it be maintained affordably?',
             why: 'Reliability decides how often you fix it; these pages decide how, where, and at what cost.',
             cards: [
+                { tab: 'ram-auto', title: 'RAM Autopilot',
+                  what: 'Will the aircraft leave on time? One question at a time, from failure rates and repair times to crews and spares, with the report written as you answer.' },
                 { tab: 'ram-mx', title: 'MTTR / MDT Task Ledger',
                   what: 'How long each repair actually takes — the task-by-task ledger behind every maintainability number.' },
                 { tab: 'ram-msg3', title: 'MSG-3 Analysis',

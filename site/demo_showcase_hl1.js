@@ -1432,6 +1432,11 @@
             item2('FD-C33', 'APU control panel', 'Control', 'C', 'Hardware', 'sys-apu', 'Start, bleed and generator.', ['SF-26']),
         ];
 
+        // 25 Dec 2026: a failure rate for the dispatch prediction for each unit. This aircraft is invented, so every one is
+        // marked as assumed: a round number for the kind of part, not data.
+        const RATE_BY_KIND = { Computing: 2e-5, Electromechanical: 3e-5, Propulsion: 1e-4, Electrical: 3e-5, Hydraulic: 4e-5, Fluid: 2e-5, Structural: 1e-6, Display: 2e-5, Sensing: 1e-5, Pneumatic: 2e-5, Communication: 2e-5, Recording: 1e-5, Control: 5e-6 };
+        itemsData.forEach(i => { if (RATE_BY_KIND[i.type]) { i.rate = RATE_BY_KIND[i.type]; i.rateSource = { kind: 'judgment', ref: 'Assumed for this demo aircraft, by kind of part', date: '2026-12-25' }; } });
+
         // ---- basic events to the items that realize them (17 Oct 2026) --------
         // Every basic event that is an equipment failure names its item (realizedByItemId), so a reader of the trees
         // (Sys Lab's independence check, the EWIS lane, the CMA) can follow a gate to the units under it. Events that are

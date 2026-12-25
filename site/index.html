@@ -198,6 +198,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
             </div></details>
             <details class="asb-grp asb-cat" id="asb-grp-ram"><summary><span class="asb-lbl asb-cat-lbl">R&amp;M — reliability &amp; maintainability</span><span class="asb-chev">›</span></summary><div class="asb-catsub">
                 <a class="asb-item sub" id="snav-ram-hub" onclick="switchTab('ram-hub')" role="button" tabindex="0"><span class="asb-lbl">Overview &mdash; Start Here</span></a>
+                <a class="asb-item sub" id="snav-ram-auto" onclick="switchTab('ram-auto')" role="button" tabindex="0"><span class="asb-lbl">RAM Autopilot</span></a>
                 <a class="asb-item sub" id="snav-library" onclick="switchTab('library')" role="button" tabindex="0"><span class="asb-lbl">Component Library</span></a>
                 <a class="asb-item sub ram-proplus" id="snav-ram-rel" style="display:none;" onclick="switchTab('ram-rel')" role="button" tabindex="0"><span class="asb-lbl">Reliability Prediction &amp; FRACAS</span></a>
                 <a class="asb-item sub ram-proplus" id="snav-ram-predict" style="display:none;" onclick="switchTab('ram-predict')" role="button" tabindex="0"><span class="asb-lbl">Parts Count (217F)</span></a>
@@ -3030,6 +3031,12 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
             <div id="hfa-mfc-host"></div>
         </div>
 
+        <div id="view-ram-auto" style="display: none;">
+            <div class="header-with-export">
+                <h3>RAM Autopilot</h3>
+            </div>
+        </div>
+
         <div id="view-ram-hub" style="display: none;">
             <div class="header-with-export">
                 <h3>R&amp;M &mdash; Where to Start</h3>
@@ -4036,8 +4043,8 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script>window.SL_SHOWCASE_SRC = 'demo_showcase.js?v=65.44';</script>
     <script>window.SL_SHOWCASE_SORA_SRC = 'demo_showcase_sora.js?v=4';</script>
     <script>window.SL_SHOWCASE_KESTREL25_SRC = 'demo_showcase_kestrel25.js?v=3';</script>
-    <script>window.SL_SHOWCASE_HL1_SRC = 'demo_showcase_hl1.js?v=9';</script>
-    <script>window.SL_SHOWCASE_PETREL_SRC = 'demo_showcase_petrel.js?v=3';</script>
+    <script>window.SL_SHOWCASE_HL1_SRC = 'demo_showcase_hl1.js?v=10';</script>
+    <script>window.SL_SHOWCASE_PETREL_SRC = 'demo_showcase_petrel.js?v=4';</script>
     <script>window.SL_SHOWCASE_HALCYON_SRC = 'demo_showcase_halcyon.js?v=8';</script>
     <script>window.SL_SHOWCASE_VAYU_SRC = 'demo_showcase_vayu.js?v=3';</script>
     <!-- Stage 2 (9 Sep 2026): live CRDT co-editing is the source of truth on open;
@@ -4143,10 +4150,10 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- P2 batch 3 — cross-cutting support layer (DALgebra, phase math, virtual tables, switchTab, trace/FMEA/library helpers), moved verbatim from safety_lab.js. -->
     <!-- 3 Dec 2026: the program plan's decisions, read by the tools they drive (AutoReq, the DAL allocator, the failure condition trees, the Autopilots) -->
     <script src="plan_policy.js?v=1.0" defer></script>
-    <script src="support_modules.js?v=66.69" defer></script>
+    <script src="support_modules.js?v=66.70" defer></script>
     <!-- P2 batch 4 — bulk runtime-helper layer (125 machine-validated segments, 426 functions), moved verbatim from safety_lab.js. NOTE: contains two historical _stableStringify defs in original order — later one wins, same as in the monolith. -->
     <!-- 12 Nov 2026 (live team data): content_guard.js (SLContentGuard) is the one rule every writer asks before a save: would this remove a large part of the project? -->
-    <script src="content_guard.js?v=1.0" defer></script>
+    <script src="content_guard.js?v=1.1" defer></script>
     <script src="helpers_modules.js?v=3.84" defer></script>
     <script src="cloud_writer.js?v=1.5" defer></script>
     <script src="severity_axes.js?v=1.36" defer></script>
@@ -4171,7 +4178,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="project_stores.js?v=1.0" defer></script>
     <script src="crdt_gc.js?v=1.1" defer></script>
     <script src="crdt_store.js?v=1.0" defer></script>
-    <script src="crdt_sync.js?v=3.2" defer></script>
+    <script src="crdt_sync.js?v=3.3" defer></script>
     <script src="save_watch.js?v=1.2" defer></script>
     <script src="data_change.js?v=1.0" defer></script>
     <!-- 13 Oct 2026 (analysis model links): model_links.js links every analysis row to the model elements it is about; loads after data_change.js (its cache key) and before the worksheet decorators. -->
@@ -4257,7 +4264,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- Phase P2 — problem reports / OPRs (born modular; upgrades the SSA E.4.d gate at runtime). -->
     <script src="problem_reports.js?v=66.19" defer></script>
     <!-- Phase P7 — MMEL/TLD dispatch analysis (born modular; evaluated through the live trees). Pro+ gated. -->
-    <script src="mmel_module.js?v=1.7" defer></script>
+    <script src="mmel_module.js?v=1.8" defer></script>
     <script src="mel_fha_crosscheck.js?v=1.0" defer></script>
     <!-- Phase P6 — modification impact wizard (born modular; deterministic closure). -->
     <script src="mod_impact.js?v=1.11" defer></script>
@@ -4363,7 +4370,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
          per-table citations; the engine refuses without it. -->
     <script src="ram_predict_data.js?v=0.1" defer></script>
     <script src="ram_predict.js?v=0.7" defer></script>
-    <script src="ram_hub.js?v=1.4" defer></script>
+    <script src="ram_hub.js?v=1.5" defer></script>
     <script src="engine_selftest.js?v=1.1" defer></script>
     <script src="ram_trace.js?v=1.12" defer></script>
     <script src="model_checks.js?v=1.06" defer></script>
@@ -4379,7 +4386,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="hf_assumptions.js?v=0.9" defer></script>
     <script src="hf_register_panel.js?v=1.9" defer></script>
     <script src="hf_analyses.js?v=1.21" defer></script>
-    <script src="field_defs.js?v=1.9" defer></script>
+    <script src="field_defs.js?v=2.0" defer></script>
     <script src="lane_ai_bar.js?v=1.8" defer></script>
     <script src="hf_evidence.js?v=0.2" defer></script>
     <!-- INV-HFW — crew workload ↔ FHA severity consistency (born modular; registers into the invariants sweep). -->
@@ -4418,8 +4425,8 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="demo_kit.js?v=3" defer></script>
     <!-- 23 Dec 2026: every demo aircraft's CAD model, zones, part links and risk volumes (SLDemoCad). -->
     <script src="demo_cad.js?v=1.2" defer></script>
-    <script src="hl1_showcase.js?v=18" defer></script>
-    <script src="petrel_showcase.js?v=4" defer></script>
+    <script src="hl1_showcase.js?v=19" defer></script>
+    <script src="petrel_showcase.js?v=5" defer></script>
     <script src="halcyon_showcase.js?v=8" defer></script>
     <script src="vayu_showcase.js?v=3" defer></script>
     <script src="demo_picker.js?v=7" defer></script>
@@ -4431,7 +4438,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- THE PLAN DRIVES THE NAV — program-scope catalogue, lane gating, signed tailoring.
          Loads after the panels whose tabs it gates; wraps switchTab last-ish so its guard
          sits outermost on the chain. -->
-    <script src="program_plan.js?v=2.12" defer></script>
+    <script src="program_plan.js?v=2.13" defer></script>
     <!-- Rev C nav services: per-system rail directories, open-state persistence,
          and the SILENT ⌘K palette (23 Aug: the catalogue service and its residue
          are deleted — see nav_rail.js v1.2). Loads AFTER program_plan.js (reads
@@ -4493,7 +4500,12 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <!-- 6 Nov 2026: the HF Autopilot (SLHfAuto): the human factors work through the design cycle, one plain question at a time, written into the HF tables -->
     <script src="hf_autopilot.js?v=2.4" defer></script>
     <!-- 6 Nov 2026: the Plan Autopilot. After autopilot_ui.js (the shared look), objectives_matrix.js (the objectives) and program_plan.js (the lanes). -->
-    <script src="plan_autopilot.js?v=3.3" defer></script>
+    <script src="plan_questions.js?v=1.0" defer></script>
+    <script src="plan_schedule.js?v=1.0" defer></script>
+    <script src="plan_autopilot.js?v=4.0" defer></script>
+    <!-- 25 Dec 2026: the RAM Autopilot: the math (no screen code), then the page. After cca_report.js, mmel_module.js, ram_modules.js and plan_autopilot.js, which it reads. -->
+    <script src="ram_engine.js?v=1.0" defer></script>
+    <script src="ram_autopilot.js?v=1.0" defer></script>
     <!-- 18 Oct 2026: the live state of every generated requirement, written beside the project for Sys Lab (requirement-states.json). -->
     <script src="requirement_states.js?v=1.1" defer></script>
     <script src="pra_report.js?v=1.6" defer></script>
@@ -4562,7 +4574,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
     <script src="prove_tabs.js?v=1.10" defer></script>
     <!-- 24 Oct 2026: nav_areas.js (SLNavAreas) lays the left menu out the way Sys Lab does: a Working on picker, sections, and each section's pages as tabs above the page. After support_modules.js, helpers_modules.js, program_plan.js and prove_tabs.js. -->
     <script src="level_view.js?v=1.2" defer></script>
-    <script src="nav_areas.js?v=2.6" defer></script>
+    <script src="nav_areas.js?v=2.7" defer></script>
     <script src="fta_tree_picker.js?v=1.6" defer></script>
     <!-- 25 Aug 2026 — the way back from a golden-thread jump (reviewer: "to go
          back you have to click on the golden thread"). Wraps _gtvShowEco /
@@ -4632,7 +4644,7 @@ if(document.readyState!=='loading') initNavActivePath(); else document.addEventL
          first completion; the engine falls back to inline specs if absent. -->
     <script src="spec_index.js?v=1.3" defer></script>
     <script src="eval_core.js?v=1.9" defer></script>
-    <script src="ai_skills.js?v=2.24" defer></script>
+    <script src="ai_skills.js?v=2.25" defer></script>
     <!-- AI lane (assistant + KB + fidelity) is LAZY: ai_loader.js pulls it on first AI intent. -->
     <script src="ai_loader.js?v=8.93" defer></script>
     <!-- 16 Oct 2026: the AI Assistant page (AI inputs, every AI analysis and the chat, the pages that read the inputs). -->
