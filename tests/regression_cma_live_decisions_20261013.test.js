@@ -347,7 +347,7 @@ const D10 = (async () => {
             env.api = ctx.SafetyLabCRDT;
             env.flush = () => { env.timers.forEach(t => { if (t.f) { const f = t.f; t.f = null; f(); } }); };
             env.edit = (mut) => { mut(env.model.projectConfig); env.api.onLocalChange(); env.flush(); };
-            env.silent = (mut) => mut(env.model.projectConfig);
+            env.silent = (mut) => { const pc = env.model.projectConfig; pc.cmaDecisionLog = pc.cmaDecisionLog || []; mut(pc); };   // as cma_live.js does: an empty log is not carried in the shared copy
             env.advance = (ms) => { const base = Date.now() + ms; class D extends Date { static now() { return base; } } ctx.Date = D; };
             env.api.refresh();
             return env;
@@ -363,7 +363,7 @@ const D10 = (async () => {
         const { A, B } = await pair(src);
         const e = (id, who) => ({ id, key: 'ccf:PUMPS', decision: 'ignore', reason: 'by ' + who, by: { name: who, email: '' }, at: new Date().toISOString() });
         B.silent(pc => { pc.cmaDecisionLog.push(e('CMAD-b', 'Dan')); });
-        A.edit(pc => { pc.cmaDecisionLog.push(e('CMAD-a', 'Waqas')); });
+        A.edit(pc => { (pc.cmaDecisionLog = pc.cmaDecisionLog || []).push(e('CMAD-a', 'Waqas')); });
         B.flush(); A.flush(); B.flush(); A.flush();
         const ids = env => (env.model.projectConfig.cmaDecisionLog || []).map(x => x.id).sort().join(',');
         return { A: ids(A), B: ids(B) };

@@ -237,7 +237,7 @@
   // 12 Nov 2026 (live team data): CAUGHT UP = this tab has merged the server's live copy since it started or came back,
   // and its live channel is joined. Only then does it hold every teammate's work. save_state.js used "online" alone
   // to decide that a moved cloud copy could be written over ('merged'): a tab with an old copy did exactly that.
-  var _srvLoaded = false, _subOk = false, _hiddenAt = 0;
+  var _srvLoaded = false, _subOk = false, _hiddenAt = 0, _store = null;   // _store: crdt_store.js, the log of changes on the server
   function _caughtUp() { return !!(_started && ydoc && _online() && _srvLoaded && _subOk); }
   // 12 Nov 2026: a large removal held back by pushLocal, waiting for the person (three-way) or simply kept (seed).
   var _heldDel = null, _askingDel = false;
@@ -322,11 +322,14 @@
   // _adoptProj arms the NEXT start()-reconcile for that project (start is
   // async: Yjs load + idb whenSynced + server state); _adoptUntil turns any
   // pullToModel inside the window into a pushLocal, so the server-state merge
-  // and early peer broadcasts cannot undo the adoption. Yjs tombstones the
+  // cannot undo the adoption (nor could early peer broadcasts, until 25 Dec 2026: see _adoptHard). Yjs tombstones the
   // deletes, so later merges of the same stale items stay deleted; items a
   // live peer creates AFTER the window merge normally.
   var ADOPT_WINDOW_MS = 15000;
-  var _adoptProj = null, _adoptUntil = 0;
+  // 25 Dec 2026: the window protects a seed from an OLD copy of the project (the server's, this computer's). It also ran on a
+  // teammate's live edit: for 15 s after a person opened a project their browser wrote its whole copy over what the others were
+  // typing, without a word. A live edit is now taken in as at any other time; only a deliberate restore still overrides it.
+  var _adoptProj = null, _adoptUntil = 0, _adoptHard = false, _heldOld = false;   // _heldOld: among what waited for a save was something other than a live edit
 
   // ---- Stage 2 (authoritative-CRDT) state ----------------------------------
   // FLAG-GATED, DEFAULT OFF (window.SL_CRDT_AUTHORITATIVE !== true). When OFF this
@@ -390,7 +393,7 @@
     var stamp = _stampGet();
     var seed = force || stamp == null || (V != null && V > stamp);
     if (seed) {
-      _adoptUntil = Date.now() + ADOPT_WINDOW_MS;     // protect the seed from a stale server-union pull
+      _adoptUntil = Date.now() + ADOPT_WINDOW_MS; _adoptHard = !!force;     // protect the seed from a stale server-union pull
       try { pushLocal({ full: true, force: !!force }); } catch (_) {}   // a deliberate restore may remove; a plain seed never removes a large part
       if (V != null) _stampSet(V);
     } else {
@@ -989,8 +992,8 @@
     if (!ydoc) return;
     if (_docStale()) return;                          // H-5: never apply another project's rows onto this model
     // 13 Oct 2026: unsaved work on screen: the update waits in the doc; SLSaveState rebases.
-    if (_holding() && !(opts && opts.rebase)) { _heldRemote = true; try { window.SLSaveState.remoteArrived(opts || {}); } catch (_) {} return; }
-    if (_adoptUntil && Date.now() < _adoptUntil && !(opts && opts.rebase)) { try { pushLocal({ full: true }); } catch (_) {} return; }   // adopt window: model is authoritative
+    if (_holding() && !(opts && opts.rebase)) { _heldOld = _heldOld || !(opts && opts.live); _heldRemote = true; try { window.SLSaveState.remoteArrived(opts || {}); } catch (_) {} return; }
+    if (_adoptUntil && Date.now() < _adoptUntil && !(opts && (opts.rebase || (opts.live && !_adoptHard)))) { try { pushLocal({ full: true }); } catch (_) {} return; }   // adopt window: model is authoritative
     // 13 Sep 2026 — A PULL NEVER DISCARDS A LOCAL CHANGE (R18). Push FIRST, always: the
     // three-way push writes exactly the edits made here since the baseline (and only
     // those — it cannot resurrect a delete that has already merged into the doc), so
@@ -1069,6 +1072,15 @@
 
   // ---- transport (Supabase Realtime broadcast) -------------------------------
   function _broadcast(event, payload) { try { if (chan) chan.send({ type: 'broadcast', event: event, payload: payload }); } catch (_) {} }
+  // 25 Dec 2026: a live message has a size limit (3 MB on our plan) and a bigger one is dropped without a word: the whole
+  // Aeolus was sent on every join and nobody got it. A change too big to send live is saved first and the others are told
+  // to read it from the server ('ylog', crdt_store.js); builds before this one ignore that message and catch up on reload.
+  var LIVE_MAX = 2000000, _tellAfterSave = false;
+  function _broadcastUpdate(u8) {
+    var s = b64enc(u8);
+    if (_store && s.length > _ms('SL_CRDT_LIVE_MAX', LIVE_MAX)) { _tellAfterSave = true; _scheduleSave(); return; }
+    _broadcast('yupdate', { u: s, t: _tok });
+  }
   function _applyRemote(b64) { try { Y.applyUpdate(ydoc, b64dec(b64), 'remote'); } catch (e) { try { console.warn('[CRDT] applyUpdate failed', e); } catch (_) {} } }
 
   function start() {
@@ -1081,14 +1093,17 @@
       _baseReset();
       _srvLoaded = false; _subOk = false; _heldDel = null;
       ydoc = new Y.Doc();
+      _store = window.SLCrdtStore ? window.SLCrdtStore.open(_client, _projId, ydoc, Y) : null; _tellAfterSave = false;
       _undoMgr = _makeUndo();
       ydoc.on('update', function (update, origin) {
         // ours: an edit ('local'), a seed ('seed'), or our own undo/redo (the UndoManager is
         // the origin) — all broadcast to peers. An undo/redo ALSO pulls: its result reaches
         // the model the way a teammate's change would.
         var ours = (origin === 'local' || origin === 'seed' || (_undoMgr && origin === _undoMgr));
-        if (ours) _broadcast('yupdate', { u: b64enc(update), t: _tok });
-        if (origin !== 'local' && origin !== 'seed' && origin !== _idb) pullToModel();   // idb-origin updates reconciled once after load
+        if (ours) _broadcastUpdate(update);
+        if (_store && origin !== _idb && origin !== 'persist') _store.note(update);
+        if (origin !== 'local' && origin !== 'seed' && origin !== _idb) pullToModel(origin === 'remote' || (origin === 'persist' && _store && _store.state().mode === 'log' && _store.state().loaded) ? { live: true } : undefined);   // changes read from the log after the first reading are teammates' edits too
+          // idb-origin updates reconciled once after load
         if (origin !== _idb) _scheduleSave();       // don't re-save what we just read back from idb
         // H-1 (31 Aug 2026) — the GC ledger. `t` is the last time this project's
         // local doc changed; crdt_gc will not retire a doc unless the server is
@@ -1113,7 +1128,7 @@
           var V = isTarget ? _reconcileVer : null;
           _reconcileProj = null; _reconcileVer = null; _forceSeedProj = null;
           var seedFresh = function () {
-            _adoptUntil = Date.now() + ADOPT_WINDOW_MS; try { pushLocal({ full: true }); } catch (_) {}
+            _adoptUntil = Date.now() + ADOPT_WINDOW_MS; _adoptHard = false; try { pushLocal({ full: true }); } catch (_) {}
             var vv = (V != null) ? V : _docVer(); if (vv != null) _stampSet(vv);
           };
           if (_docHasContent()) {
@@ -1135,7 +1150,7 @@
         // adopt-model: this start follows an authoritative load of _projId — the
         // MODEL is the working copy; the idb/server docs get mirrored to it.
         var adopt = (_adoptProj != null && _adoptProj === _projId);
-        if (adopt) { _adoptProj = null; _adoptUntil = Date.now() + ADOPT_WINDOW_MS; }
+        if (adopt) { _adoptProj = null; _adoptUntil = Date.now() + ADOPT_WINDOW_MS; _adoptHard = true; }
         if (_docHasContent()) {
           // we have a local offline copy → it's the working doc; merge the server on top if online
           if (adopt) pushLocal({ full: true }); else pullToModel({ load: true });
@@ -1166,11 +1181,13 @@
     if (!chan) { _openChannel(); }
     else {
       try { _broadcast('ysync1', { sv: b64enc(Y.encodeStateVector(ydoc)), t: _tok }); } catch (_) {}
-      setTimeout(function () { try { _broadcast('yupdate', { u: b64enc(Y.encodeStateAsUpdate(ydoc)), t: _tok }); } catch (_) {} }, 400);
+      setTimeout(_sayAll, 400);
     }
     _renderOfflineBadge();
   }
 
+  // our whole state to the peers, as far as a live message carries it; with the log everything else reaches them from there
+  function _sayAll() { try { if (ydoc) _broadcastUpdate(Y.encodeStateAsUpdate(ydoc)); } catch (_) {} }
   function _online() { try { return navigator.onLine !== false; } catch (_) { return true; } }
   function _docHasContent() { try { if (COLLECTIONS.some(function (c) { return ydoc.getMap('col:' + c.name).size > 0; })) return true; return ydoc.getMap('col:' + FTA_SHELL).size > 0 || ydoc.getMap('col:' + FTA_NODE).size > 0; } catch (_) { return false; } }
   function _renderOfflineBadge() {
@@ -1193,19 +1210,27 @@
     chan.on('broadcast', { event: 'yupdate' }, function (m) { if (m && m.payload && m.payload.u) _applyRemote(m.payload.u); });
     chan.on('broadcast', { event: 'ysync1' }, function (m) {
       if (!m || !m.payload || !m.payload.sv) return;
-      try { _broadcast('yupdate', { u: b64enc(Y.encodeStateAsUpdate(ydoc, b64dec(m.payload.sv))), t: _tok }); } catch (_) {}
+      try { _broadcastUpdate(Y.encodeStateAsUpdate(ydoc, b64dec(m.payload.sv))); } catch (_) {}
     });
+    chan.on('broadcast', { event: 'ylog' }, function () { if (_store && _started) _loadState(function () {}); });
     chan.subscribe(function (status) {
       if (status !== 'SUBSCRIBED') { _subOk = false; return; }
       _subOk = true;
       // ask peers for what we're missing, then push our full state so peers get our unique data
       try { _broadcast('ysync1', { sv: b64enc(Y.encodeStateVector(ydoc)), t: _tok }); } catch (_) {}
-      setTimeout(function () { try { _broadcast('yupdate', { u: b64enc(Y.encodeStateAsUpdate(ydoc)), t: _tok }); } catch (_) {} }, 800);
+      setTimeout(_sayAll, 800);
     });
   }
 
   // ---- persistence (project_crdt) -------------------------------------------
   function _loadState(cb) {
+    if (_store) {
+      var st0 = _store, tries = 0;
+      var go = function () { return st0.load().catch(function (e) { if (st0 !== _store || ++tries > 2 || !_online()) throw e; return new Promise(function (y) { setTimeout(y, tries * 2000); }).then(go); }); };
+      go().then(function (had) { if (st0 !== _store) return; _srvLoaded = true; cb(had); if (st0.waiting()) _scheduleSave(); },
+        function (e) { if (st0 !== _store) return; try { console.warn('[CRDT] the live shared copy could not be read: ' + (e && e.message || e)); } catch (_) {} cb(false); });
+      return;
+    }
     try {
       _client.from('project_crdt').select('state').eq('project_id', _projId).maybeSingle()
         .then(function (res) {
@@ -1266,11 +1291,22 @@
     var finish = function (ok, why) {
       if (done) return; done = true;
       if (timer) { clearTimeout(timer); timer = null; }
+      if (pid !== _projId) return;                     // the project was left while this ran: the next one has its own save
       _saveBusy = false;
       if (ok) _saveOk(pid); else _saveFailed(pid, why);
       if (_saveAgain) { _saveAgain = false; if (ok) _scheduleSave(); }
     };
     _saveBusy = true;
+    if (_store) {
+      var st1 = _store;
+      st1.save().then(function () {
+        finish(true); if (st1 !== _store) return;
+        if (_tellAfterSave) { _tellAfterSave = false; _broadcast('ylog', { t: _tok }); }
+        // the log is folded by one browser at a time as far as chance allows; two at once does no harm
+        if (st1.due()) setTimeout(function () { if (st1 === _store && !_saveBusy) st1.fold(); }, _ms('SL_CRDT_FOLD_WAIT_MS', 1000 + Math.random() * 20000));
+      }, function (e) { finish(false, String((e && e.message) || e || 'no connection to the cloud')); });
+      return;
+    }
     try {
       var state = b64enc(Y.encodeStateAsUpdate(ydoc));
       var limit = _ms('SL_CRDT_SAVE_TIMEOUT_MS', SAVE_TIMEOUT_MS);
@@ -1300,6 +1336,8 @@
     try { clearTimeout(_pushTimer); } catch (_) {} _pushTimer = null;
     try { clearTimeout(_saveTimer); } catch (_) {} _saveTimer = null;
     if (_saveFails) { _saveFails = 0; _saveFailSince = 0; _saveLastErr = ''; _saveTell(true); }   // the failure belonged to the project being left
+    // the last changes still go out for the project being left; what does not arrive is on this computer and goes next time
+    try { if (_store) { if (_store.state().loaded && _store.waiting() && _online()) _store.save().catch(function () {}); _store.close(); } } catch (_) {} _store = null; _saveBusy = false; _saveAgain = false;
     try { if (chan) chan.unsubscribe(); } catch (_) {}
     chan = null;
     try { if (_idb && _idb.destroy) _idb.destroy(); } catch (_) {} _idb = null;
@@ -1348,7 +1386,7 @@
       return;
     }
     // Stage 1 (flag OFF, DEFAULT): adopt-window posture, unchanged.
-    _adoptUntil = Date.now() + ADOPT_WINDOW_MS;
+    _adoptUntil = Date.now() + ADOPT_WINDOW_MS; _adoptHard = true;
     if (_started && ydoc && _projId === p) { try { pushLocal({ full: true }); } catch (_) {} _adoptProj = null; }
     else {
       _adoptProj = p;
@@ -1372,10 +1410,10 @@
       else if (o.discard || !_baseLive) {
         if (_docHasContent()) pullToModel({ load: true }); else pushLocal({ full: true });
       }
-      else if (_heldRemote) { pullToModel(); }           // pushes first (three-way), then pulls
+      else if (_heldRemote) { pullToModel(_heldOld ? undefined : { live: true }); }           // pushes first (three-way), then pulls
       else { pushLocal(); }
     } catch (e) { try { console.warn('[CRDT] release failed', e); } catch (_) {} }
-    _heldRemote = false; _heldPush = false;
+    _heldRemote = false; _heldPush = false; _heldOld = false;
     return true;
   }
 
@@ -1387,7 +1425,7 @@
     keys: function () { var o = {}; COLLECTIONS.forEach(function (c) { o[c.name] = c.key; }); return o; },
     undo: undo, redo: redo, canUndo: canUndo, canRedo: canRedo, liveUndo: liveUndo, _undoMgr: function () { return _undoMgr; },
     _base: function () { return _base; },
-    retrySave: retrySave, saveState: function () { return { fails: _saveFails, since: _saveFailSince, error: _saveLastErr, busy: _saveBusy, waiting: !!_saveTimer, offline: _saveOffline }; },
+    retrySave: retrySave, saveState: function () { return { fails: _saveFails, since: _saveFailSince, error: _saveLastErr, busy: _saveBusy, waiting: !!_saveTimer, offline: _saveOffline, store: _store ? _store.state() : null }; },
     release: release, pushAccepted: pushAccepted, allowRemoval: allowRemoval, baseLive: function () { return _baseLive; }, docHasContent: function () { return !!ydoc && _docHasContent(); },
     pull: function (opts) { return pullToModel(opts); }, held: function () { return { push: _heldPush, remote: _heldRemote }; },
     controlFloor: function (c) { try { return _ctlFloor(String(c)); } catch (_) { return 0; } },   // bindings_modules stamps a deliberate change after this

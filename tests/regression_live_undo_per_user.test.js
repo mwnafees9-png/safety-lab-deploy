@@ -90,6 +90,9 @@ function tab(name, fha, src) {
 }
 const settle = () => new Promise(r => setImmediate(r));
 async function boot(src) {
+  // 25 Dec 2026: each pair in its own room. The first pair used to stay in the channel, and the second pair's 15 s after opening wiped the
+  // first pair's live rows (r2, r3) out of it. A teammate's live rows are kept now (crdt_sync.js 3.2, _adoptHard), so they would show up here.
+  Object.keys(rooms).forEach(k => { delete rooms[k]; });
   const A = tab('A', [{ internalId: 'r1', severity: 'Major' }], src);
   await settle(); await settle(); A.flush();
   const B = tab('B', [{ internalId: 'r1', severity: 'Major' }], src);

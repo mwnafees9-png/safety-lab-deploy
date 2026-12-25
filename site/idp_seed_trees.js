@@ -1,4 +1,18 @@
 // ============================================================================
+// idp_seed_trees.js, v1.7 (25 Dec 2026): EACH SYSTEM FAILURE CONDITION ONCE, FOR THE PHASES THE TREE IS ABOUT.
+// Waqas: "why are we building two fault trees, rather than building one for the most conservative phase/s of a failure
+// condition?"; "only relevant flight phase failures should be there and their exposure times accumulated". The 26 Oct ruling
+// (most conservative classification only) was built for the top event; below it every SFHA row still became an event, so a
+// condition written once for flight and once for taxi stood in the tree twice and each copy took a share of the budget.
+//   relevant phases  every phase of the aircraft failure condition's worst rows (what SLFcTrees gives the tree as exposure)
+//   events           one per system failure condition with a row in those phases, linked to its most conservative row there
+//                    (ties: the longest exposure); its phases there are added together, each once (_idpPhases). The tree's own
+//                    exposure is the time all those phases take, so an event never has less than its own.
+//   exposure         the page is linked to every row of the aircraft condition (linkedFhaIds), so SLFcTrees adds up the phases of
+//                    all its worst rows. It was linked to one row: FC-08 counted the landing and not the takeoff, half the time.
+//                    A page of an older build is linked anew, edited or not (its events are not touched), and says so.
+//   left out         a condition with no row in those phases: not in the tree, listed on it (_idpLeftOut, note()).
+// A tree nobody has edited is rebuilt and says so once (_idpNote); an edited one is flagged with the events that go (_idpStale).
 // idp_seed_trees.js, v1.6 (8 Nov 2026): a seed page whose nodes have not arrived yet is left alone (never regenerated or flagged).
 // idp_seed_trees.js — v1.0 — MF&MS tree seeds from the Interdependence table
 // (23 Aug 2026, Waqas's ruling: "Deterministic seed" for aircraft-level
@@ -17,7 +31,7 @@
 //   · a top-down aircraft-level page, id 'idp-pg-<fcInternalId>' (stable),
 //     top event = the FC, OR gate over the contributing systems;
 //   · each contributing system with SFHA rows TRACED to this FC (acTrace)
-//     contributes one basic event per traced row, carrying
+//     contributes one basic event per system failure condition (v1.7), carrying
 //     externalSource {kind:'fha', targetId:'SYS_<rowId>'} — the same link
 //     ASA pass 2 substitutes with the system's verified mirror value, so a
 //     seed participates in the measured re-run from birth;
@@ -163,8 +177,40 @@
         return i == null ? -1 : i;
     }
 
+    // ---- the phases the tree is about, and what belongs in it (v1.7) ----------------------------------------------
+    // the app's own ranking (fc_auto_trees.js reads the same table)
+    function _rank(s) { var R = (typeof SEVERITY_RANK !== 'undefined' && SEVERITY_RANK) || { Catastrophic: 5, Hazardous: 4, Major: 3, Minor: 2, Negligible: 1 }; return R[s] || 0; }
+    function _phases(x) { var o = {}, out = []; String(x || '').split(/[,;\/|\n]+/).forEach(function (p) { p = p.trim(); if (p && !o[p.toLowerCase()]) { o[p.toLowerCase()] = 1; out.push(p); } }); return out; }
+    function _hours(list) { try { var e = (typeof getPhaseExposureRatio === 'function') ? getPhaseExposureRatio(list.join(', ')) : null; return (e && e.exposedHours) || 0; } catch (_) { return 0; } }
+    // every phase of the worst rows; [] when one of them names no phase (it then holds in every phase)
+    function _treePhases(fc) {
+        var rows = _rowsOf(fc), w = -2, out = [], all = false;
+        rows.forEach(function (r) { w = Math.max(w, _rank(r.severity)); });
+        rows.forEach(function (r) { if (_rank(r.severity) !== w) return; var p = _phases(r.phases); if (!p.length) all = true; out = out.concat(p); });
+        return all ? [] : _phases(out.join(','));
+    }
+    // one entry per system failure condition: { row (the link), ids (its rows in these phases), phases, all: every row }
+    function _events(sid, fc) {
+        var P = _treePhases(fc), L = {}, order = []; P.forEach(function (p) { L[p.toLowerCase()] = 1; });
+        _tracedRows(sid, fc).forEach(function (r) { var k = r.fcId ? 'fc:' + String(r.fcId).trim() : 'row:' + r.internalId; if (!order.some(function (g) { return g.k === k; })) order.push({ k: k, all: [] }); order.filter(function (g) { return g.k === k; })[0].all.push(r); });
+        var out = { events: [], left: [] };
+        order.forEach(function (g) {
+            var here = g.all.map(function (r) { var p = _phases(r.phases); return { r: r, p: !P.length ? p : !p.length ? P : p.filter(function (x) { return L[x.toLowerCase()]; }), any: !P.length || !p.length }; }).filter(function (x) { return x.any || x.p.length; });
+            if (!here.length) { out.left.push({ sys: sid, fcId: g.all[0].fcId || '', desc: g.all[0].fcDesc || '', phases: _phases(g.all.map(function (r) { return r.phases; }).join(',')).join(', ') }); return; }
+            var top = here[0]; here.forEach(function (x) { var a = _rank(x.r.severity), b = _rank(top.r.severity); if (a > b || (a === b && _hours(x.p) > _hours(top.p))) top = x; });
+            out.events.push({ row: top.r, ids: here.map(function (x) { return x.r.internalId; }), phases: _phases([].concat.apply([], here.map(function (x) { return x.p; })).join(',')).join(', '), all: g.all });
+        });
+        return out;
+    }
+
     // Fingerprint of the SOURCE FACTS a seed is built from.
     function _idpFp(fc, contribs) {
+        return 'v2|' + _treePhases(fc).join(',').toLowerCase() + '|' + contribs.slice().sort().map(function (sid) {
+            var E = _events(sid, fc); return sid + ':' + E.events.map(function (e) { return e.row.internalId + '(' + e.phases.toLowerCase() + ')'; }).sort().join('.') + (E.left.length ? '-' + E.left.map(function (x) { return x.fcId || x.desc; }).sort().join('.') : '');
+        }).join('|');
+    }
+    // the fingerprint of builds before v1.7: one event per traced row
+    function _idpFp1(fc, contribs) {
         return contribs.slice().sort().map(function (sid) {
             return sid + ':' + _tracedRows(sid, fc).map(function (r) { return r.internalId; }).sort().join('.');
         }).join('|');
@@ -195,21 +241,23 @@
     function _buildRoot(fc, contribs) {
         var kids = [];
         contribs.slice().sort().forEach(function (sid) {
-            var rows = _tracedRows(sid, fc);
-            if (rows.length) {
-                rows.forEach(function (r) {
+            var E = _events(sid, fc);
+            if (E.events.length) {
+                E.events.forEach(function (e) {
+                    var r = e.row;
                     kids.push({
                         id: internalIdCounter++, logicalId: internalIdCounter,
                         displayId: '', name: _sysName(sid) + ' — ' + (r.fcDesc || r.fcId || ('SFHA #' + r.internalId)),
                         type: 'basic', probability: 0, lambda: 0, children: [],
                         externalSource: { kind: 'fha', targetId: 'SYS_' + r.internalId },
+                        _idpPhases: e.phases, _idpRows: e.ids,
                         _idpProvenance: 'seeded'
                     });
                 });
             } else {
                 kids.push({
                     id: internalIdCounter++, logicalId: internalIdCounter,
-                    displayId: '', name: 'Contribution — ' + _sysName(sid) + ' (no system FC traced to this condition yet)',
+                    displayId: '', name: 'Contribution — ' + _sysName(sid) + ' ' + (E.left.length ? '(its failure conditions traced here are all in other flight phases)' : '(no system FC traced to this condition yet)'),
                     type: 'undeveloped', probability: 0, children: [],
                     _idpProvenance: 'seeded'
                 });
@@ -224,16 +272,19 @@
         };
     }
 
+    // every row of the aircraft condition, the page's own first
+    function _links(fc) { return [fc].concat(_rowsOf(fc).filter(function (r) { return r !== fc; })).map(function (r) { return r.internalId; }); }
     function _seedPage(fc, contribs) {
         var root = _buildRoot(fc, contribs);
         return {
             id: 'idp-pg-' + fc.internalId,
             name: 'MF&MS · ' + (fc.fcId || ('#' + fc.internalId)) + ' — seeded',
             root: root, treeLevel: 'aircraft', mode: 'top-down',
-            linkedFhaId: fc.internalId,
+            linkedFhaId: fc.internalId, linkedFhaIds: _links(fc),
             generatedFrom: 'interdep',
             _idpFp: _idpFp(fc, contribs),
             _idpRootFp: _rootFp(root),
+            _idpLeftOut: [].concat.apply([], contribs.slice().sort().map(function (sid) { return _events(sid, fc).left; })),
             missionProfileId: (typeof ftaConfig === 'object' && ftaConfig && ftaConfig.missionProfileId) || ''
         };
     }
@@ -243,7 +294,7 @@
         if (typeof window !== 'undefined' && window.SL_IDP_SEED_OFF) return { off: true };
         var pages = _pages();
         if (!pages) return { noStore: true };
-        var seeded = 0, regenerated = 0, removed = 0, stale = 0, kept = 0;
+        var seeded = 0, regenerated = 0, removed = 0, stale = 0, kept = 0, rebuilt = [], relinked = [];
         var live = {};
         _beginSweep();
         try {
@@ -262,8 +313,27 @@
                 if (idx === -1) { pages.push(_seedPage(fc, contribs)); if (_ctx && _ctx.pageIdx) _ctx.pageIdx.set(pid, pages.length - 1); seeded++; return; }
                 var pg = pages[idx];
                 if (!pg.root) { kept++; return; }   // 8 Nov 2026: its nodes have not arrived yet (shared session): wait, judge nothing
-                if (pg._idpFp === _idpFp(fc, contribs)) { delete pg._idpStale; kept++; return; }
-                if (_rootFp(pg.root) === pg._idpRootFp) { pages[idx] = _seedPage(fc, contribs); regenerated++; return; }
+                var links = _links(fc), had = Array.isArray(pg.linkedFhaIds) ? pg.linkedFhaIds : [pg.linkedFhaId];
+                if (links.map(String).sort().join() !== had.map(String).sort().join()) {
+                    var before = _timeOf(pg), one = links.length < 2; pg.linkedFhaIds = links; var after = _timeOf(pg);
+                    if (!one && after.hours > before.hours + 1e-9) { relinked.push(pg.name + ' (' + before.phases + ' to ' + after.phases + ')'); pg._idpTime = { at: new Date().toISOString(), was: before.phases, now: after.phases }; } else pg._idpTime = pg._idpTime || undefined;
+                }
+                var fpNow = _idpFp(fc, contribs), byRule = pg._idpFp === _idpFp1(fc, contribs);   // byRule: the facts are the same, only the v1.7 rule is new
+                if (pg._idpFp === fpNow) { delete pg._idpStale; kept++; return; }
+                var fresh = _seedPage(fc, contribs), was = _leaves(pg.root), now = _leaves(fresh.root);
+                if (_rootFp(pg.root) === pg._idpRootFp) {
+                    if (byRule && was !== now) { fresh._idpNote = { at: new Date().toISOString(), was: was, now: now }; rebuilt.push(pg.name + ' (' + was + ' events to ' + now + ')'); }
+                    if (pg._idpTime) fresh._idpTime = pg._idpTime;
+                    pages[idx] = fresh; regenerated++; return;
+                }
+                if (byRule) {
+                    // an edited tree: say which of its events the rule takes out, and change nothing
+                    var keep = {}, extra = []; contribs.forEach(function (sid) { _events(sid, fc).events.forEach(function (e) { keep['SYS_' + e.row.internalId] = 1; }); });
+                    var known = {}; contribs.forEach(function (sid) { _tracedRows(sid, fc).forEach(function (r) { known['SYS_' + r.internalId] = r; }); });
+                    (function walk(n) { if (!n) return; var t = n.externalSource && n.externalSource.targetId; if (t && known[t] && !keep[t]) extra.push((n.name || t) + ' (' + (known[t].phases || 'no phase') + ')'); (n.children || n._children || []).forEach(walk); })(pg.root);
+                    if (!extra.length) { pg._idpFp = fpNow; pg._idpLeftOut = fresh._idpLeftOut; delete pg._idpStale; kept++; return; }
+                    pg._idpStale = 'each system failure condition belongs in this tree once, for ' + (_treePhases(fc).join(', ') || 'every phase') + '. These events repeat one or are about other phases, and each takes a share of the budget: ' + extra.join('; '); stale++; return;
+                }
                 pg._idpStale = 'interdependence facts changed after this seed was developed — reconcile by hand';
                 stale++;
                 return;
@@ -278,7 +348,9 @@
             }
         });
         } finally { _endSweep(); }
-        if (seeded || regenerated || removed) {
+        if (relinked.length) { try { if (typeof jrnl === 'function') jrnl('tree-exposure', 'Fault trees built from the Interdependence table count every flight phase in which their aircraft failure condition is at its worst now; one row of the condition was counted before, so their probabilities came out too low. Corrected: ' + relinked.join('; ') + '.'); } catch (_) {} }
+        if (rebuilt.length) { try { if (typeof jrnl === 'function') jrnl('tree-rebuilt', 'Fault trees built from the Interdependence table list each system failure condition once now, for the flight phases the tree is about. Rebuilt, with a larger share of the budget for each event: ' + rebuilt.join('; ') + '.'); } catch (_) {} }
+        if (seeded || regenerated || removed || relinked.length) {
             // 18 Oct 2026: the sweep's save is the app's own work, never a change the person made
             // (change_ack.js names "the seed sweep" as a system change). It runs on a timer, so
             // unmarked it was taken for the person's edit whenever it landed just after a click,
@@ -292,6 +364,30 @@
         return { seeded: seeded, regenerated: regenerated, removed: removed, stale: stale, kept: kept };
     }
 
+    function _leaves(n) { if (!n) return 0; var k = n.children || n._children || []; return k.length ? k.reduce(function (a, c) { return a + _leaves(c); }, 0) : (n.type === 'gate' ? 0 : 1); }
+
+    // the phases and hours this page's exposure is worked out from
+    function _timeOf(p) { var T = _fcT(), s = ''; try { s = T && typeof T.governingPhases === 'function' ? T.governingPhases(p) : ''; } catch (_) {} return { phases: s, hours: _hours(_phases(s)) }; }
+
+    // ---- what the tree on screen has to say about itself: one line above the canvas --------------------------------
+    function note(p) {
+        if (!p || String(p.id).indexOf('idp-pg-') !== 0) return null;
+        var tm = p._idpTime ? 'Its exposure now counts ' + p._idpTime.now + '; before 25 Dec 2026 it counted ' + (p._idpTime.was || 'less') + ' only, so the probability came out too low. ' : '';
+        if (p._idpStale) return { kind: 'stale', text: tm + 'This tree was edited, so its events were not changed: ' + p._idpStale + '.' };
+        var L = Array.isArray(p._idpLeftOut) ? p._idpLeftOut : [], out = [];
+        if (tm) out.push(tm.trim());
+        if (p._idpNote) out.push('Rebuilt on ' + String(p._idpNote.at || '').slice(0, 10) + ': each system failure condition is in this tree once now, for the flight phases the tree is about. ' + p._idpNote.was + ' events became ' + p._idpNote.now + ', so each has a larger share of the budget than before.');
+        if (L.length) out.push('Left out, because this tree is about other flight phases: ' + L.map(function (x) { return (x.fcId ? x.fcId + ' ' : '') + x.desc + ' (' + _sysName(x.sys) + ', ' + x.phases + ')'; }).join('; ') + '.');
+        return out.length ? { kind: p._idpNote ? 'rebuilt' : tm ? 'time' : 'left', text: out.join(' ') } : null;
+    }
+    function afterRender() {
+        if (typeof document === 'undefined') return;
+        var id = (typeof activeFTAPageId !== 'undefined') ? activeFTAPageId : null, p = (_pages() || []).filter(function (x) { return x && x.id === id; })[0], N = note(p), bar = document.getElementById('sl-idp-note'), tb = document.querySelector('.fta-toolbar');
+        if (!N || !tb || !tb.parentNode) { if (bar) bar.remove(); return; }
+        if (!bar) { bar = document.createElement('div'); bar.id = 'sl-idp-note'; bar.className = 'sl-int-banner'; tb.parentNode.insertBefore(bar, tb); }
+        bar.textContent = ''; var pill = document.createElement('span'); pill.className = 'sl-int-pill'; pill.textContent = N.kind === 'stale' ? 'Needs your decision' : N.kind === 'rebuilt' ? 'Rebuilt' : N.kind === 'time' ? 'Exposure corrected' : 'Phases'; var tx = document.createElement('span'); tx.textContent = N.text; bar.appendChild(pill); bar.appendChild(tx);
+        if (N.kind === 'rebuilt' || N.kind === 'time') { var b = document.createElement('button'); b.type = 'button'; b.className = 'action-btn'; b.textContent = 'OK, hide this'; b.onclick = function () { delete p._idpNote; delete p._idpTime; try { if (typeof scheduleAutosave === 'function') scheduleAutosave(); } catch (_) {} afterRender(); }; bar.appendChild(b); }
+    }
     function status() {
         var pages = _pages() || [];
         var seeds = pages.filter(function (p) { return p && String(p.id).indexOf('idp-pg-') === 0; });
@@ -322,11 +418,11 @@
     }
 
     if (typeof window !== 'undefined') {
-        window.SL_IDP = { run: run, status: status, tick: tick, markDirty: markDirty };
+        window.SL_IDP = { run: run, status: status, tick: tick, markDirty: markDirty, note: note, afterRender: afterRender };
         var _tick = function () { try { tick(); } catch (_) {} };
         if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(_tick, 2500);
         else document.addEventListener('DOMContentLoaded', function () { setTimeout(_tick, 2500); });
         setInterval(_tick, 8000);
     }
-    if (typeof module !== 'undefined' && module.exports) module.exports = { run: run, status: status, tick: tick, markDirty: markDirty };
+    if (typeof module !== 'undefined' && module.exports) module.exports = { run: run, status: status, tick: tick, markDirty: markDirty, note: note, afterRender: afterRender };
 })();

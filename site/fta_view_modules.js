@@ -1123,6 +1123,7 @@ function updateD3() {
         // 27 Oct 2026 (customer report): the tree's warning pill on the canvas, and its node highlight.
         try { if (typeof SLFtaWarn !== 'undefined') SLFtaWarn.afterRender(rootNode, _allDesc); } catch (_) {}
         try { if (window.SLFtaIntegrated) window.SLFtaIntegrated.afterRender(); } catch (_) {}   // 1 Nov 2026 (item 42): the read-only lock and banner
+        try { if (window.SL_IDP && window.SL_IDP.afterRender) window.SL_IDP.afterRender(); } catch (_) {}   // 25 Dec 2026: what a tree built from the Interdependence table says about its phases
     } catch (err) { console.error("D3 Rendering Error:", err); }
 }
 

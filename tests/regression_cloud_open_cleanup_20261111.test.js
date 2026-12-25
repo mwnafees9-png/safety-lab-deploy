@@ -82,6 +82,9 @@ function makeCloud() {
         if (f === 'throw') throw new Error('Failed to fetch');
         if (f === 'hang') return { __hang: true };
         if (f === 'error') return { data: null, error: { message: 'the database is not available', code: '503' } };
+        // 25 Dec 2026: this cloud has no table for the log of changes (a customer's own server not updated yet): the whole copy is
+        // saved as before. The log itself is regression_crdt_store_20261225 and regression_crdt_log_app_20261225.
+        if (t === 'project_crdt_log') return { data: null, error: { message: "Could not find the table 'public.project_crdt_log' in the schema cache", code: 'PGRST205' } };
         if (!Array.isArray(db[t])) return { data: c.op === 'select' ? (c.single ? null : []) : null, error: null };
         const rows = db[t];
         if (c.op === 'select') { const hit = rows.filter(r => match(r, c.filters)); return { data: c.single ? (hit[0] || null) : hit, error: null }; }
@@ -145,7 +148,7 @@ const NOSYNC = () => { try { localStorage.setItem('SLA_CRDT', '0'); } catch (_) 
     // ===== [P] pins and load order ========================================================================================
     const html = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'), at = s => html.indexOf(s);
     check('[P] pins: load_repair.js 1.0 before fta_dedupe.js 1.2 and stale_revive.js 1.1, after data_ops_modules.js and helpers_modules.js', at('load_repair.js?v=1.0') > 0 && at('load_repair.js?v=1.0') < at('fta_dedupe.js?v=1.2') && at('fta_dedupe.js?v=1.2') < at('stale_revive.js?v=1.1') && at('load_repair.js?v=1.0') > at('data_ops_modules.js?v=') && at('load_repair.js?v=1.0') > at('helpers_modules.js?v='));
-    check('[P] pins: crdt_sync.js 3.1, cloud_writer.js 1.5, save_state.js 3.9 (12 Nov 2026: the stale copy guards; 3.1 an announced removal; 3.9, 14 Dec: the Petrel demo loader is a known loader)', at('crdt_sync.js?v=3.1') > 0 && at('cloud_writer.js?v=1.5') > 0 && at('save_state.js?v=3.9') > 0);
+    check('[P] pins: crdt_sync.js 3.2, cloud_writer.js 1.5, save_state.js 3.9 (12 Nov 2026: the stale copy guards; 3.1 an announced removal; 3.9, 14 Dec: the Petrel demo loader is a known loader)', at('crdt_sync.js?v=3.2') > 0 && at('cloud_writer.js?v=1.5') > 0 && at('save_state.js?v=3.9') > 0);
     const crdt = fs.readFileSync(path.join(SITE, 'crdt_sync.js'), 'utf8');
     check('[P] the live shared copy\'s save has no silent way out left', crdt.indexOf('if (res && res.error) return;') < 0 && crdt.indexOf('.catch(function () {});\n      } catch (_) {}\n    }, 5000);') < 0);
     if (!pw) { console.log('  SKIP  Playwright is not installed here: the browser part did not run'); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0); }

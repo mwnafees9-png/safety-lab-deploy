@@ -44,7 +44,7 @@ check('[S] the panel color for the flag is declared', /target:'#E2524A'/.test(bi
 check('[S] the thread map has a marker for the flag, so a flagged label never reads "undefined"', /_GTV_FLAGM  = \{[^}]*target:'[^']+ '/.test(bind));
 check('[S] the neighbor lists in both detail panels use the same label', /_gtvFlagLabel\(m\.flag\)/.test(view) && /_gtvFlagLabel\(m\.flag\)/.test(help) && !/m\.flag\.toUpperCase\(\)/.test(view + help));
 check('[S] the flag is not written into fault tree nodes anywhere in the builder', !/\.root\.flag\s*=/.test(view) && !/node\.targetMiss\s*=/.test(view));
-check('[S] index.html cache keys moved with the four files', ['fta_view_modules.js?v=66.62"', 'gt_thread.js?v=0.96"', 'bindings_modules.js?v=1.66"', 'helpers_modules.js?v=3.83"'].every(s => idx.indexOf(s) > 0));
+check('[S] index.html cache keys moved with the four files', ['fta_view_modules.js?v=66.63"', 'gt_thread.js?v=0.96"', 'bindings_modules.js?v=1.66"', 'helpers_modules.js?v=3.83"'].every(s => idx.indexOf(s) > 0));
 check('[S] no em dash in the words the feature shows', !/Not meeting its target[^']*—/.test(view));
 
 (async function browser() {
