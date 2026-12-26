@@ -1532,6 +1532,7 @@ function _slCaptureAiEdit(oldRow, newRow, crudKey) {
         try { meta.controlled = !!(typeof projectConfig !== 'undefined' && projectConfig && projectConfig.isITARControlled); } catch (_) { meta.controlled = true; }
         const rec = { kind: 'delta', feature: oldRow.aiFeature || ('worksheet.' + (crudKey || 'row')), action: 'edit', item: { diff: diff }, meta: meta, ts: Date.now() };
         window.AiMemory.add(rec);
+        try { if (window.SLTeamRules) window.SLTeamRules.noticed(rec.feature, diff); } catch (_) {}   // 25 Dec 2026: it can become a team rule
         // keep the retrieval cache current if the AI lane is loaded
         try { if (window.SafetyLabAI && typeof window.SafetyLabAI.memoryRefresh === 'function') window.SafetyLabAI.memoryRefresh(); } catch (_) {}
         return rec;
@@ -1877,7 +1878,7 @@ function switchTab(tabId) {
         // 4 Dec 2026: the certification basis page is retired into the System Safety Program Plan (its Certification basis
         // panel, plan_autopilot.js 3.3). program_plan.js routes old links there first; this is the fallback.
         if (tabId === 'defs') { try { const s = window.SLPlanAuto && window.SLPlanAuto.state; if (s) { s.open = 'sspp'; s.view = 'plan'; s.pp = s.pp || {}; s.pp.basis = true; } } catch (_) {} tabId = 'plan-auto'; }
-        const tabs = ['mac', 'mfms', 'plan-auto', 'hfa-auto', 'hfa-results', 'ram-auto', 'dashboard', 'ac-func', 'ac-fcim', 'phases', 'ac-fha', 'ac-req', 'ac-asm', 'items', 'ai', 'assumptions', 'sys-dir', 'sys-workspace', 'pra', 'zsa', 'cma', 'routing', 'resources', 'fmea', 'fta', 'library', 'markov', 'validation', 'trace', 'golden-thread', 'moc', 'baselines', 'cm', 'review', 'reqs-repo', 'arp-process', 'vv-status', 'dal-ref', 'ccmr', 'fmes', 'ipledger', 'pasa', 'asa', 'hfa', 'hfa-tid', 'hfa-alloc', 'hfa-hea', 'hfa-alerts', 'hfa-task', 'hfa-cd', 'hfa-sa', 'hfa-mfc', 'hfa-ergo', 'stpa', 'interdep', 'conn', 'admin-ws', 'admin-lic'];   // 28 Oct 2026: the Admin page's three views
+        const tabs = ['mac', 'mfms', 'plan-auto', 'hfa-auto', 'hfa-results', 'ram-auto', 'dashboard', 'ac-func', 'ac-fcim', 'phases', 'ac-fha', 'ac-req', 'ac-asm', 'items', 'ai', 'assumptions', 'sys-dir', 'sys-workspace', 'pra', 'zsa', 'cma', 'routing', 'resources', 'fmea', 'fta', 'library', 'markov', 'validation', 'trace', 'golden-thread', 'moc', 'baselines', 'cm', 'review', 'reqs-repo', 'arp-process', 'vv-status', 'dal-ref', 'ccmr', 'fmes', 'ipledger', 'pasa', 'asa', 'hfa', 'hfa-tid', 'hfa-alloc', 'hfa-hea', 'hfa-alerts', 'hfa-task', 'hfa-cd', 'hfa-sa', 'hfa-mfc', 'hfa-ergo', 'stpa', 'interdep', 'conn', 'admin-ws', 'admin-lic', 'team-rules'];   // 28 Oct 2026: the Admin page's three views
         // 2 Sep 2026 — the seven HF sub-lanes added after hfa-task/hfa-ergo were never
         // registered here. Their own module hid and showed them, so the views did not
         // stack, but the sidebar active state, the last-tab memory and the stepper all

@@ -10431,6 +10431,8 @@ async function _renderWorkspaceMembers() {
         const { data, error } = await client.rpc('workspace_member_directory', { p_workspace: wsId });
         if (error) throw error;
         if (!data || !data.length) { list.innerHTML = '<div style="padding: 8px; color: var(--color-text-tertiary); font-style: italic;">No members yet.</div>'; return; }
+        const _tmId = _supabaseSession && _supabaseSession.user && _supabaseSession.user.id, _tmRole = (data.find(m => m.id === _tmId) || {}).role || '';
+        try { if (window.SLTeamRules) window.SLTeamRules.drawTeams(wsId, data.map(m => ({ id: m.id, name: m.email || m.id })), _tmRole === 'owner' || _tmRole === 'admin'); } catch (_) {}   // 25 Dec 2026: Build your team
         const myId = _supabaseSession && _supabaseSession.user && _supabaseSession.user.id;
         const myRole = (getActiveWorkspace() || {}).myRole || '';
         const canManage = (myRole === 'owner' || myRole === 'admin');
@@ -10492,6 +10494,7 @@ function wsAddInviteRow(email, role) {
         '</select>' +
         '<button type="button" class="ws-inv-del" title="Remove this row" style="flex: 0 0 auto; width: 28px; height: 34px; border: none; background: transparent; color: var(--color-text-tertiary); font-size: 17px; line-height: 1; cursor: pointer;">&times;</button>';
     host.appendChild(row);
+    try { if (window.SLTeamRules) window.SLTeamRules.inviteTeams(row); } catch (_) {}   // the team they join
     if (email) row.querySelector('.ws-inv-email').value = email;
     if (role) row.querySelector('.ws-inv-role').value = role;
     row.querySelector('.ws-inv-del').onclick = function () {
@@ -10550,7 +10553,8 @@ async function inviteWorkspaceMember() {
         if (!/@[\w.-]+\.[a-z]{2,}$/i.test(email)) { say('Not a valid email address: ' + esc(email), 'bad'); return; }
         if (WS_ROLES.indexOf(role) === -1) { say('Unknown role for ' + esc(email) + '.', 'bad'); return; }
         if (wanted.some(w => w.email === email)) { say('Duplicate address in the list: ' + esc(email), 'bad'); return; }
-        wanted.push({ email, role, row });
+        const _ts = row.querySelector('.ws-inv-team');
+        wanted.push({ email, role, row, team: (_ts && _ts.value) || '' });
     }
     if (!wanted.length) { say('Enter at least one email address.', 'bad'); return; }
 
@@ -10562,7 +10566,7 @@ async function inviteWorkspaceMember() {
             const token = (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2))).replace(/-/g, '');
             const { data: row, error } = await client
                 .from('invitations')
-                .insert({ workspace_id: wsId, email: w.email, role: w.role, token, invited_by: userId })
+                .insert(Object.assign({ workspace_id: wsId, email: w.email, role: w.role, token, invited_by: userId }, w.team ? { team_id: w.team } : {}))
                 .select('id').single();
             if (error) throw error;
             // The mail is a SEPARATE failure domain from the invitation. Keep them

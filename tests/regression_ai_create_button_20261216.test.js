@@ -42,7 +42,7 @@ check('[S] an account without AI still gets no bar', /function _pending\(\) \{ r
 check('[S] the bar redraws when the module arrives', /addEventListener\('slab-ai-loaded'/.test(bar));
 check('[S] one name: the first action of a page reads "Create with AI"', /var CREATE = 'Create with AI';/.test(bar) && /function _words\(label, i\) \{ return i === 0 \? CREATE : label; \}/.test(bar));
 check('[S] a system page and a page section have their stand-ins too', /_standIn\(bar, label, CREATE, function \(\) \{ mountSys\(page\); \}/.test(bar) && /function \(\) \{ mountSection\(slot, section, scope\); \}/.test(bar));
-check('[S] cache keys moved: lane_ai_bar 1.8, ai_loader 8.93, ai_assistant 77.07', idx.indexOf('lane_ai_bar.js?v=1.8"') > 0 && idx.indexOf('ai_loader.js?v=8.93"') > 0 && loader.indexOf("'ai_assistant.js?v=77.07'") > 0);
+check('[S] cache keys moved: lane_ai_bar 1.8, ai_loader 8.94, ai_assistant 77.08', idx.indexOf('lane_ai_bar.js?v=1.8"') > 0 && idx.indexOf('ai_loader.js?v=8.94"') > 0 && loader.indexOf("'ai_assistant.js?v=77.08'") > 0);
 
 (async function browser() {
     console.log('\n[B] in the browser');

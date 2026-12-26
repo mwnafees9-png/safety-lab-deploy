@@ -562,7 +562,7 @@
   //                onto the winner, once. Whether the winner had seen ours is read from Yjs itself (each write names the
   //                one it replaced), so a teammate who later clears an answer on purpose is never overruled.
   // Nothing about what is stored or sent changed, so older builds in the same project work as before.
-  var PC_DEEP = { planAuto: 1, programSchedule: 1, ramAuto: 1 };
+  var PC_DEEP = { planAuto: 1, programSchedule: 1, ramAuto: 1, teamRules: 1 };
   // what `mine` changed since `base`, put onto `theirs`. Both changed the same entry: `win` ('mine' or 'theirs') keeps it.
   function _merge3(base, mine, theirs, win) {
     var cb = _canon(base), cm = _canon(mine), ct = _canon(theirs);

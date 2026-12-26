@@ -5065,6 +5065,7 @@ window.Reports = Reports;
         ta.dataset.role = 'final';
         ta.style.cssText = 'width:100%;min-height:80px;padding:8px 10px;font-family:var(--font-system);font-size:13px;line-height:1.5;border:1px solid var(--color-accent);border-radius:var(--r-sm);background:var(--color-surface-1);color:var(--color-text-primary);resize:vertical;';
         ta.value = seedProse;
+        ta.addEventListener('change', function () { try { if (window.SLTeamRules) window.SLTeamRules.noticed('report.section.draft', [{ field: sec.id, from: seedProse, to: ta.value }]); } catch (_) {} });   // 25 Dec 2026: it can become a team rule
         ta.oninput = function() {
             _saveEditAndRefresh(st.reportType, sec.id, this.value);
             _autosizeTextarea(this);

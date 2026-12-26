@@ -37,7 +37,7 @@ console.log('\n[spec] classic path injection');
 // analysis feature.
 check('Provider.complete injects the spec for analysis features (via the assembler)',
   /const wantInsuf = _ANALYSIS_FEATURES\[opts\.feature\] === 1;/.test(ai) &&
-  /if \(wantInsuf && opts\.system\) \{/.test(ai) &&
+  /async prepare\(opts\)[\s\S]{0,400}if \(_ANALYSIS_FEATURES\[opts\.feature\] === 1 && opts\.system\) \{/.test(ai) && /if \(opts\._prepared !== true\) await this\.prepare\(opts\);/.test(ai) &&   // 25 Dec 2026: in prepare(), which complete() and the answer memory both go through
   /opts\.system = await _assembleAnalysisContext\(opts\.feature, opts\.system, opts\);/.test(ai) &&
   /const _spec = _skillBodyFor\(feature\) \|\| _FEATURE_SPECS\[feature\];/.test(ai));
 

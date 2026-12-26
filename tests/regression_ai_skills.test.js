@@ -60,7 +60,7 @@ check('registry loads and exports SLABSkills', !!S);
 // 21 -> 23 (Skills V1.3, later the same day): ram.fracas.draft + ram.msg3.rationale, the
 // two prose-only RAM drafters in ram_ai.js, found unregistered by the Phase 4 census.
 // 23 -> 24 (F15, 4 Sep 2026): arch.systems — systems + their functions from the SDD.
-check('41 skills registered (25 Dec 2026: the RAM Autopilot and the plan handoffs; 2 Nov 2026: fmes.similar, FMES effects that say the same thing; modes.name, failure mode names for library parts; type.group, basic events that share a part type; 31 Oct 2026: iface.word, the wording of requirements on interfacing systems; rate.match, library matches for basic events; fha.reason, the reason for each FHA class; cma.flow, the four-step CMA drafts; 30 Oct 2026: fha.combine, combined failure conditions; V1.3: hf.draftlane + hf.improve, the two RAM prose drafters; F15: arch.systems, arch.items, mac.draft, coffe.draft)', S && Object.keys(S.skills).length === 41);
+check('42 skills registered (25 Dec 2026: team.rule.word, a correction put into a team rule; the RAM Autopilot and the plan handoffs; 2 Nov 2026: fmes.similar, FMES effects that say the same thing; modes.name, failure mode names for library parts; type.group, basic events that share a part type; 31 Oct 2026: iface.word, the wording of requirements on interfacing systems; rate.match, library matches for basic events; fha.reason, the reason for each FHA class; cma.flow, the four-step CMA drafts; 30 Oct 2026: fha.combine, combined failure conditions; V1.3: hf.draftlane + hf.improve, the two RAM prose drafters; F15: arch.systems, arch.items, mac.draft, coffe.draft)', S && Object.keys(S.skills).length === 42);
 if (S) {
   // 29 Aug (V1.1) - Waqas ruling: EACH analysis is its own skill. SFHA gets its
   // own identity; body intentionally byte-identical to fha.draft TODAY (one App
@@ -156,7 +156,7 @@ if (S && inlineMap) {
   // _FEATURE_SPECS — that module composes its own prompts and never goes through the
   // assembler. Their byte-parity is pinned in regression_ram_determinism [d]; here they
   // are excluded from the ENGINE parity set rather than pretended to live in it.
-  const RAM_PROSE = ['ram.fracas.draft', 'ram.msg3.rationale', 'ram.repair.find', 'ram.msg3.answer', 'ram.mmel.propose', 'ram.dispatch.improve', 'ram.sim.explain', 'plan.handoffs'];   // the last six: regression_ram_autopilot_20261225
+  const RAM_PROSE = ['ram.fracas.draft', 'ram.msg3.rationale', 'ram.repair.find', 'ram.msg3.answer', 'ram.mmel.propose', 'ram.dispatch.improve', 'ram.sim.explain', 'plan.handoffs', 'team.rule.word'];   // the six before the last: regression_ram_autopilot_20261225; the last: regression_team_rules_20261225
   const regKeys = Object.keys(S.featureMap).filter(k => RAM_PROSE.indexOf(k) < 0).sort();
   check('the RAM prose skills are registered (parity checked in their own suite)', RAM_PROSE.every(k => S.featureMap[k] === k && S.skills[k]));
   check('feature keys identical sets (' + inlineKeys.length + ')',

@@ -92,7 +92,7 @@
         { key: 'sys-hf', label: 'Human factors', ic: '👤', scope: 'system', items: ['sl-nav-sys-hfa-tid', 'sl-nav-sys-hfa-task', 'sl-nav-sys-hfa-hea', 'sl-nav-sys-hfa-alerts', 'sl-nav-sys-hfa-cd'] },
         // trees and diagrams that belong to no level, for the aircraft and every system alike
         { key: 'standalone', label: 'Standalone', ic: '🧪', scope: 'any', items: ['sl-nav-trees-standalone', 'sl-nav-diag-standalone'] },
-        { key: 'ai', label: 'AI Assistant', ic: '✦', scope: 'foot', items: ['snav-ai', 'snav-anem', 'snav-assumptions'] },
+        { key: 'ai', label: 'AI Assistant', ic: '✦', scope: 'foot', items: ['snav-ai', 'snav-anem', 'snav-team-rules', 'snav-assumptions'] },
         // 28 Oct 2026 (Waqas): Admin is a page: Connections (not a Requirements thing: it feeds functions, failure
         // conditions, assumptions and systems too), Workspaces and locks (no longer a pop-up), Seats and license
         { key: 'admin', label: 'Admin', ic: '⚙', scope: 'foot', items: ['snav-conn', 'snav-ws-locks', 'snav-admin-lic'] }

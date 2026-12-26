@@ -1,5 +1,5 @@
 // ============================================================================
-// ai_consistency.js — v1.2 — AI-C1/C2/C4/C5: determinism by memoization.
+// ai_consistency.js — v1.6 — AI-C1/C2/C4/C5: determinism by memoization.
 //
 // The model cannot be made bit-deterministic (provider batching, version
 // bumps), so the lane is made REPRODUCIBLE instead:
@@ -229,6 +229,10 @@
             // AI-C3 — deterministic seed by default (honored by OpenAI-compatible
             // local endpoints; harmlessly ignored by providers without seed support)
             if (typeof req.seed !== 'number') req.seed = 4761;
+            // 25 Dec 2026 — the request as it is SENT (skill, project context, documents, team rules), not as the page wrote
+            // it: before this, a new skill version, a changed project or a newly accepted team rule was answered with the
+            // draft remembered from before. A failure here is not hidden: complete() does the same step and says why.
+            if (typeof P.prepare === 'function') { try { await P.prepare(req); } catch (_) {} }
             var canon = canonicalRequest(req);
             var h = _sha256hex(canon);
             _stats.lastHash = h;

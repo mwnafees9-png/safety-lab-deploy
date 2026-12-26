@@ -33,7 +33,7 @@
  */
 (function (root) {
   'use strict';
-  var VERSION = '1.1';
+  var VERSION = '1.2';
   var KIND = 'report', SEP = '§';
   function S(v) { return String(v == null ? '' : v); }
   function E(s) { return S(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -140,7 +140,7 @@
     });
     if (ui.msg && ui.msg.id === id) h += '<div class="rc-msg' + (ui.msg.err ? ' rc-err' : '') + '">' + E(ui.msg.text) + '</div>';
     if (!res) h += '<div class="rc-replyrow"><textarea rows="1" placeholder="Reply" data-rc-replytext="' + E(id) + '" onclick="event.stopPropagation()"></textarea></div>';
-    h += '<div class="rc-bar">' + (res ? btn('reopen', 'Reopen') : btn('reply', 'Reply') + btn('resolve', 'Resolve') + (busy ? '<span class="rc-t">The AI is working on this...</span>' : btn('fix', 'Fix with AI'))) + btn('delete', 'Delete') + '</div>';
+    h += '<div class="rc-bar">' + (res ? btn('reopen', 'Reopen') : btn('reply', 'Reply') + btn('resolve', 'Resolve') + (busy ? '<span class="rc-t">The AI is working on this...</span>' : btn('fix', 'Fix with AI'))) + (root.SLTeamRules && !r.aiGenerated ? btn('rule', 'Make it a team rule') : '') + btn('delete', 'Delete') + '</div>';
     return h + '</div>';
   }
   // Waqas: "make sure the comment box does not take up more than half of the report pane": the margin is at most 300px and
@@ -286,7 +286,7 @@
     var system = 'You address review comments on a certification document in Safety Lab Aero. ' + (part
       ? 'The commented words are in a part a person writes. Rewrite that whole part so it addresses the comment, keeping everything in it that the comment does not question. Use only facts in the report section given; never invent a number, ID, severity or requirement. American English, no em dashes, plain words, prose paragraphs only. Answer with JSON only: {"action":"edit","text":"<the whole part rewritten>","reply":"<one or two sentences saying what you changed>"}. If the comment cannot be addressed by rewriting the part (it asks about something the tool works out), answer {"action":"reply","reply":"<what would have to change, and where>"}.'
       : 'The commented words are worked out by the tool (from the answers, the project records, the model or the fault trees): you must not rewrite them. Say plainly what would have to change for the comment to be addressed (which answer, record, model or input, and where in the tool), or answer the question if the comment is a question, using only the facts given. American English, no em dashes, plain words. Answer with JSON only: {"action":"reply","reply":"<your reply>"}.');
-    var res = await AI.complete({ feature: 'report.comment.fix', system: system, messages: [{ role: 'user', content: lines.join('\n').slice(0, 60000) }], max_tokens: 1800 });
+    var res = await AI.complete({ feature: 'report.comment.fix', purpose: /^plan:/.test(doc) ? 'plan.section' : 'report.section.draft', system: system, messages: [{ role: 'user', content: lines.join('\n').slice(0, 60000) }], max_tokens: 1800 });
     var out = parseAi(aiText(res));
     if (!out || !out.action) { var t0 = aiText(res); if (!t0) throw new Error('The AI returned nothing. Try again.'); out = { action: 'reply', reply: t0 }; }
     var opts = { aiGenerated: true, aiModel: (res && res.model) || null, filedBy: who(), authorName: 'AI' };
@@ -322,6 +322,7 @@
       else if (verb === 'resolve') resolve(id, 'Resolved by ' + who() + '.');
       else if (verb === 'reopen') reopen(id);
       else if (verb === 'delete') { remove(id); ui.open = null; }
+      else if (verb === 'rule') { var rc = R().getById(id) || {}; root.SLTeamRules.open({ origin: 'comment', applies: /^plan:/.test(doc) ? 'plan' : 'report', evidence: { text: rc.text, about: ((rc.target || {}).anchor || {}).quote || '' } }); }
       else if (verb === 'accept') { acceptFix(id, replyId); rerenderOwner(doc); return; }
       else if (verb === 'reject') rejectFix(id, replyId);
       else if (verb === 'fix') { ui.busy = id; redrawAll(); fix(doc, id).then(function () { ui.busy = null; redrawAll(); }, function (e) { ui.busy = null; ui.msg = { id: id, text: (e && e.message) || String(e), err: true }; redrawAll(); }); return; }

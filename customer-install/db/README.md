@@ -47,6 +47,7 @@ This runs the SQL files in order:
 31. `30_api_clients_and_collections.sql`: the Safety Lab API and MCP server. API clients and personal API keys (only a SHA-256 of each secret is kept, and no user of the database can read the key table), and the collections where a connected tool keeps what it sends; nothing a tool sends enters a project until an engineer accepts it in the app and signs.
 32. `31_mcp_secret_kind.sql`: the vault also keeps each person's token for an MCP server Safety Lab reads from (Connections, MCP server), with the server's address and the names of the tools Safety Lab may call there; only the server's AI service reads it, to make the call.
 33. `32_project_crdt_log.sql`: the live shared copy of a project is saved as a log of changes (a few KB each) instead of the whole copy every time; without this file the app keeps saving the whole copy, which a large project outgrows.
+34. `33_teams_and_team_rules.sql`: teams inside a workspace, the engineers named to accept team rules, and the rules the AI's drafts follow; every change goes through a function that checks who is asking, and the history is only added to.
 
 Run this once, on an empty database. It is a fresh-install sequence, not an upgrade script:
 `00_schema_baseline.sql` fails if the tables already exist. To upgrade an existing install,

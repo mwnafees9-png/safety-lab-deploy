@@ -211,18 +211,15 @@
             return { mode: m, ready: cfg, detail: detail };
         },
 
-        // Text completion. opts = { system, messages, feature, maxTokens, model }.
-        // Returns a NORMALIZED shape: { text, model, raw }.
-        async complete(opts) {
-            opts = opts || {};
-            // 23 Sep 2026 (G10) — AI switched off for THIS project (AI Settings): nothing is sent,
-            // on any backend, cloud or local. Checked here, the one path every AI call takes.
-            const _off = _projectAiOff();
-            if (_off) { const e = new Error(_off); e.projectAiOff = true; try { _auditCall(opts, null, 'refused', e); } catch (_) {} throw e; }
+        // 25 Dec 2026 — everything that travels with a request besides the caller's own words: the skill, the project's
+        // context, the documents, the team's rules, the temperature. Once per request (opts._prepared). It used to be
+        // added inside complete(), after the answer memory had filed the request: a changed skill, project or rule could
+        // be answered with a draft remembered from before the change.
+        async prepare(opts) {
+            if (opts._prepared === true) return opts;
             // Structured-analysis features get the insufficient-information clause so the model
             // flags thin input instead of fabricating an analysis (token saver).
-            const wantInsuf = _ANALYSIS_FEATURES[opts.feature] === 1;
-            if (wantInsuf && opts.system) {
+            if (_ANALYSIS_FEATURES[opts.feature] === 1 && opts.system) {
                 // F2 (31 Aug 2026) — the gate's body IS the shared assembler.
                 // Every injection the classic lanes get lives in ONE function,
                 // _assembleAnalysisContext, which _anemBatch calls too — so a
@@ -232,8 +229,34 @@
                 // same text as the body this call replaced.
                 opts.system = await _assembleAnalysisContext(opts.feature, opts.system, opts);
             }
+            // 25 Dec 2026 — TEAM RULES (team_rules.js): how this team writes its analyses, each accepted by an engineer it
+            // named. Added HERE, the one path every AI call takes, so no drafting lane can miss them, and at the END, so the
+            // prompt-cache prefixes stay as they were. purpose names what a chat.edit batch is drafting.
+            try {
+                if (typeof window !== 'undefined' && window.SLTeamRules && !opts.noTeamRules) {
+                    const _tr = await window.SLTeamRules.block(opts.purpose || opts.feature || '');
+                    if (_tr && _tr.text) opts.system = String(opts.system || '') + '\n\n' + _tr.text;
+                    opts._teamRules = _tr && (_tr.used.length || _tr.error) ? _tr : null;
+                }
+            } catch (_) {}
             // Tiered temperature — set once so BOTH the cloud and local paths read opts.temperature.
             if (typeof opts.temperature !== 'number') opts.temperature = _featureTemp(opts.feature);
+            opts._prepared = true;
+            return opts;
+        },
+
+        // Text completion. opts = { system, messages, feature, maxTokens, model }.
+        // Returns a NORMALIZED shape: { text, model, raw }.
+        async complete(opts) {
+            opts = opts || {};
+            // 23 Sep 2026 (G10) — AI switched off for THIS project (AI Settings): nothing is sent,
+            // on any backend, cloud or local. Checked here, the one path every AI call takes.
+            const _off = _projectAiOff();
+            if (_off) { const e = new Error(_off); e.projectAiOff = true; try { _auditCall(opts, null, 'refused', e); } catch (_) {} throw e; }
+            // 25 Dec 2026 — what goes with the request is put together in prepare(). The answer memory (ai_consistency.js)
+            // calls it BEFORE it looks for a remembered answer, so an answer is remembered for exactly what was sent.
+            if (opts._prepared !== true) await this.prepare(opts);
+            const wantInsuf = _ANALYSIS_FEATURES[opts.feature] === 1;
             // Background-work indicator (safety_lab.js slabAiBusyBegin/End). Kept up the ENTIRE time
             // this call runs so a long assessment never looks idle. Immediate for assessment
             // features; a short delay for incidental calls avoids a flicker on sub-300ms ones.
@@ -339,9 +362,10 @@
             const feature = (opts && opts.feature) || 'ai.sandbox';
             const skill = _skillStampFor(feature) || (_auditPurpose ? _skillStampFor(_auditPurpose) : null) || null;
             window.SLAiAudit.recordCall({
-                feature: feature, purpose: _auditPurpose, model: (result && result.model) || (opts && opts.model) || null, skill: skill,
+                feature: feature, purpose: _auditPurpose || (opts && opts.purpose) || null, model: (result && result.model) || (opts && opts.model) || null, skill: skill,
                 system: opts && opts.system, messages: opts && opts.messages,
                 text: result ? result.text : '', stopReason: (result && result.raw && result.raw.stop_reason) || null,
+                rules: (opts && opts._teamRules && opts._teamRules.used) || [], rulesError: (opts && opts._teamRules && opts._teamRules.error) || '',
                 outcome: outcome, error: err ? ((err && err.message) || String(err)) : null
             });
         } catch (_) {}
@@ -4669,6 +4693,8 @@
             const _rec = Object.assign({}, extra || {}, { kind: 'delta', feature: feature || null, action: action, item: item, meta: meta, ts: Date.now() });
             window.AiMemory.add(_rec);
             try { _memoryRefresh(); } catch (_) {}   // A14 — keep the retrieval cache current
+            // 25 Dec 2026: a corrected draft can become a rule for the whole team (team_rules.js)
+            try { if (action === 'edit' && item && item.diff && window.SLTeamRules) window.SLTeamRules.noticed(feature, item.diff); } catch (_) {}
         } catch (_) {}
     }
 
@@ -12392,6 +12418,7 @@
             'DRAFT (a whole piece of analysis, through its own drafting engine; the rows come back as cards with Accept):',
             '- draft {analysis("fha"|"fcim"|"fault_tree"|"requirements"|"fmea"|"pra"|"zsa"|"cma"|"mac"|"items"|"comments"), scope("aircraft"|"system"), systemId?, subIds?:[function subIds], condIds?:[FCIM failure condition ids], fcIds?:[FHA failure condition ids, for fault trees], commentIds?:[review comment ids], level?("item"|"functional", FMEA)}  — omit the id lists to let the engineer pick in the engine\'s own list. An FHA row classifies an FCIM failure condition: for an FHA, name the functions (subIds) or their FCIM conditions (condIds).',
             '- reply_comment {commentId, text}  — answer ONE review comment (an id from state.comments): what you changed and why, the answer to its question, or why you disagree. Filed under the comment, marked as yours. Never closes it.',
+            '- team_rule {text, applies("every"|"fha"|"fcim"|"tree"|"mac"|"pra"|"zsa"|"cma"|"fmea"|"req"|"arch"|"hf"|"stpa"|"ram"|"plan"|"report"|"comment"|"chat")}  — ONLY when the engineer says how they want AI drafts written from now on ("we always state the phase first"). text = one general sentence in American English, without names, ids or numbers from this project; never a severity, a probability, a DAL or a waived check. It opens for the engineer to read, and applies only once an engineer named by the team accepts it: say so in "reply".',
             'ADD:',
             '- add_fha {scope, systemId?, subId, fcDesc, phases[], effAc, effCrew, effPax, effAcLevel, effCrewLevel, effPaxLevel (one label per axis from the EFFECT LEVELS block for this certification basis - the class is derived from them), severity, severityRationale, sevBasis(Table A6 anchor id - REQUIRED whenever severity is set, judged or grounded), judgementCall(true ONLY where a level or the class was set by judgment because the context did not settle it), judgementNote(when judgementCall: what was assumed and what would confirm or overturn it), realized(true when the effect is felt in the row\'s phases; false when nothing has happened yet), escape(the escape from ESCAPES BY PHASE that applies, or "none"), escapeDefeated(true when THIS failure removes that escape)}',
             '- add_mac {subId, phase, clauses:[{min, of:[configuration item ids]}], sddRef, rationale, arbitration?}  — a Minimum Acceptable Configuration rule for ONE aircraft sub-function: every clause must hold; a clause is "at least min of these REDUNDANT CONFIGURATION ITEMS available" (the copies of the same thing — engines, channels, computers). Members are ids from the project state: a system id, a system function id (fid) or an item id. Positional / symmetric minima are one clause per group. Phase from the project\'s mission profile or "All phases". Filed as an assumption carrying sddRef until the engineer substantiates it. arbitration {scheme:"voting"|"none", k, of?, ref} ONLY where the document states how the copies are arbitrated (k erroneous copies defeat voting; none = a single erroneous output propagates); omit it otherwise — never guess.',
@@ -13782,6 +13809,13 @@
                     case 'add_function': results.push(_chatAddFunction(a, model)); break;
                     case 'draft': results.push(_chatDraft(a)); break;                       // 28 Oct 2026
                     case 'reply_comment': results.push(_chatReplyComment(a, model)); break; // 28 Oct 2026
+                    case 'team_rule': {   // 25 Dec 2026: a way of working the engineer states becomes a proposal; a person reads it and a named engineer accepts it
+                        const _TR = window.SLTeamRules, _bad = _TR ? _TR.screen(a.text) : 'team rules are not in this build';
+                        if (_bad) { results.push({ ok: false, blocked: true, error: _bad }); break; }
+                        _TR.open({ origin: 'chat', body: a.text, applies: a.applies || 'every' });
+                        results.push({ ok: true, noUndo: true, summary: 'Team rule written for you to check: ' + _chatClip(a.text, 90) });
+                        break;
+                    }
                     case 'add_mac': { const r2 = _chatAddMac(a, model); results.push(r2.ok ? { ok: true, summary: r2.summary } : { ok: false, error: r2.error }); break; }
                     case 'update_mac': { const r2 = _chatUpdateMac(a, model); results.push(r2.ok ? { ok: true, summary: r2.summary } : { ok: false, error: r2.error, blocked: r2.blocked }); break; }   // 31 Oct 2026
                     case 'add_system': { const r2 = _chatAddSystem(a, model); results.push(r2.ok ? { ok: true, summary: r2.summary } : { ok: false, error: r2.error }); break; }
@@ -13971,7 +14005,7 @@
         // 5 Sep 2026 — this call is labelled chat.edit for the spec/context injection keyed on it, so
         // it silently ran at the CHAT temperature (0.3) for every analysis batch — the FHA on the
         // golden thread included. The batch passes 0 explicitly; the chat passes nothing and keeps 0.3.
-        const rr = await Provider.complete({ feature: 'chat.edit', model: MODELS.reason, system: sys, cacheBreaks: _breaks, messages: messages, maxTokens: (typeof maxTokens === 'number' ? maxTokens : 16000), temperature: (typeof temperature === 'number' ? temperature : undefined) , busyLabel: (lane && _AI_BUSY_LABELS[lane]) || undefined });   // 31 Oct 2026: the indicator names the analysis
+        const rr = await Provider.complete({ feature: 'chat.edit', model: MODELS.reason, system: sys, cacheBreaks: _breaks, messages: messages, maxTokens: (typeof maxTokens === 'number' ? maxTokens : 16000), purpose: (lane && lane !== 'batch') ? lane : '', temperature: (typeof temperature === 'number' ? temperature : undefined) , busyLabel: (lane && _AI_BUSY_LABELS[lane]) || undefined });   // 31 Oct 2026: the indicator names the analysis
         return { rr: rr, parsed: _safeParseJson(String(rr.text || '')) };
     }
     // 6 Sep 2026 — the controlled-document guard that used to live here (chat lane only;
@@ -14804,7 +14838,7 @@
         // says so, with a button that asks ANEM to write it. Not when ANEM asked a question back (choices).
         const _choicesOut = (parsed && Array.isArray(parsed.choices)) ? parsed.choices : [];
         const _noEdits = !!parsed && !actions.length && !_choicesOut.length && !_heldImg && _CHAT_WRITE_ASK.test(text);
-        _chatActivity.push({ results: results, assumptions: asmp.map(function (a) { return a && a.text; }).filter(Boolean), choices: _choicesOut, noEdits: _noEdits });
+        _chatActivity.push({ results: results, assumptions: asmp.map(function (a) { return a && a.text; }).filter(Boolean), choices: _choicesOut, noEdits: _noEdits, ruleFrom: (!actions.some(function (a) { return a && a.op === 'team_rule'; }) && window.SLTeamRules && window.SLTeamRules.standing(text)) ? text : '' });
         _chatBusy = false;
         _chatRenderTranscript();
     }
@@ -14909,7 +14943,7 @@
                     html += '</div>';
                     // #39 — accept-by-default / one-click undo, anchored to the turn's edits
                     if (i === _chatHistory.length - 1 && !_chatBusy) {
-                        const _applied = act.results.filter(function (r) { return r && r.ok; }).length;
+                        const _applied = act.results.filter(function (r) { return r && r.ok && !r.noUndo; }).length;
                         if (_applied > 0) html += '<div style="margin-top:7px;display:flex;align-items:center;gap:8px;"><span style="font-size:10.5px;color:' + pal.sub + ';">Looks right? It’s already applied.</span><button class="anem-undo-turn" title="Roll back this turn’s edits" style="font-size:11.5px;padding:4px 10px;border:1px solid ' + pal.border + ';border-radius:8px;background:transparent;color:inherit;cursor:pointer;">↶ Undo ' + (_applied === 1 ? 'this edit' : 'these ' + _applied + ' edits') + '</button></div>';
                     }
                 }
@@ -14917,6 +14951,7 @@
                     html += '<div class="anem-noedits" style="margin-top:9px;font-size:12.5px;background:' + pal.warnBg + ';color:' + pal.warnFg + ';padding:6px 9px;border-radius:6px;">⚠ Nothing was added to the analysis this turn: ANEM answered in words only.</div>';
                     if (i === _chatHistory.length - 1 && !_chatBusy) html += '<button class="anem-choice anem-write-now" data-choice="' + _esc(_CHAT_WRITE_NOW) + '" style="margin-top:7px;padding:7px 13px;border:1.5px solid ' + _ANEM_B + ';border-radius:16px;background:transparent;color:' + pal.botFg + ';font:inherit;font-size:13px;font-weight:700;cursor:pointer;">Add it to the analysis</button>';
                 }
+                if (act && act.ruleFrom) html += '<button class="anem-team-rule" data-i="' + i + '" style="margin-top:8px;padding:6px 12px;border:1px solid ' + pal.border + ';border-radius:16px;background:transparent;color:inherit;font:inherit;font-size:12.5px;cursor:pointer;">Make this a team rule</button>';   // 25 Dec 2026
                 if (act && act.assumptions && act.assumptions.length) {
                     html += '<div style="margin-top:8px;font-size:12px;color:' + pal.sub + ';border-top:1px dashed ' + pal.border + ';padding-top:6px;"><b>Assumptions logged:</b> ' + act.assumptions.map(function (t) { return _esc(t); }).join(' · ') + '</div>';
                 }
@@ -15019,6 +15054,8 @@
             const tgt = e.target;
             const eg = tgt && tgt.closest ? tgt.closest('.ai-chat-eg') : null;
             if (eg) { const q = eg.getAttribute('data-q'); const t = document.getElementById('ai-chat-input'); if (t) { t.value = q; t.focus(); } return; }
+            const trb = tgt && tgt.closest ? tgt.closest('.anem-team-rule') : null;
+            if (trb) { const _ta = _chatActivity[parseInt(trb.getAttribute('data-i'), 10)]; if (_ta && _ta.ruleFrom && window.SLTeamRules) window.SLTeamRules.open({ origin: 'chat', evidence: { text: _ta.ruleFrom } }); return; }
             const ch = tgt && tgt.closest ? tgt.closest('.anem-choice') : null;
             if (ch && !_chatBusy) { const v = ch.getAttribute('data-choice'); if (v) _chatSend(v); return; }
             const ut = tgt && tgt.closest ? tgt.closest('.anem-undo-turn') : null;   // #39 — inline per-turn undo
@@ -15161,6 +15198,7 @@
         snapshot,
         // Convenience pass-throughs so feature code reads cleanly:
         complete: function (opts) { return Provider.complete(opts); },
+        prepare: function (opts) { return Provider.prepare(opts || {}); },   // 25 Dec 2026: ai_consistency.js files an answer under what is sent
         embed:    function (opts) { return Provider.embed(opts); },
         backend:  function () { return Provider.describe(); },
         available: function () { return Provider.available(); },

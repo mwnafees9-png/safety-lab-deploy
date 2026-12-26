@@ -1,4 +1,22 @@
-## 25 Dec 2026 (evening): PLANS WITH SCOPE, MILESTONES, ORDER OF WORK AND ONE GANTT CHART; GATE REVIEWS; THE RAM AUTOPILOT. BUILT AND TESTED, NOT SHIPPED.
+## 25 Dec 2026 (night): THE AI LEARNS FROM THE TEAM. TEAMS IN A WORKSPACE, NAMED ENGINEERS, TEAM RULES; AN ANSWER IS REMEMBERED FOR EXACTLY WHAT WAS SENT. BUILT AND TESTED, NOT SHIPPED. THE DATABASE UPDATE 20261225b CAN GO BEFORE OR AFTER IT.
+
+**Why (Waqas).** "I want our AI skills constantly evolving I dont want this as a 1 and done thing, they need to evolve from user either in comments or Chats, constantly fed new standards and new methods"; "named engineers can accept team rules, and their rules only apply to their workspace and teams"; "build your team and then add people". This is part 1 of 3: learn from the team. Part 3 (improve the skills monthly, scored against known good answers) and part 2 (standards with revisions, customer handbooks) follow.
+
+**1. Rules (team_rules.js 1.0, new; page AI Assistant, Team rules).** One sentence about how the team writes. Starts from a corrected draft (worksheet, review card, plan, report), a review comment, the chat (ANEM op team_rule, or the button when it does not), or typed. team.rule.word (new skill, registered, NOT YET MEASURED) words it; screen() refuses severities, levels, numbers and switched off checks. Only an engineer named for it accepts, rewords, switches off or declines. A rule covers the workspace, or the drafts of one team's members; every draft or one analysis.
+
+**2. Where they live.** A workspace project: the workspace's tables (migration 20261225b, kit file 33; read-only to the API, every write through a function that checks who asks; history only added to). The workspace is the project's, not the one selected on screen. A file-only or export-controlled project: inside the project (projectConfig.teamRules, merged entry by entry by crdt_sync 3.4), and no workspace rule reaches a controlled one. Rules carry no project text, so erasing a project leaves none behind.
+
+**3. How the AI gets them.** Provider.prepare (ai_assistant 77.08), the one path every call takes; at the end of the prompt, so the prompt cache holds. Independent checks, scoring runs and lookups get none. The AI audit trail names the rules and revisions a call followed (ai_audit 1.3, also in its CSV). Rules that cannot be read: said once, and written with the call.
+
+**4. A fault that was live (ai_consistency 1.6).** The answer memory filed an answer under the request as the page wrote it, before the skill, the project context, the documents and the rules were added. A changed skill, project or rule could be answered with a draft remembered from before. It now files under what is sent. Structured calls that were asked twice also got the context twice; once now.
+
+**5. Also.** Workspace settings: Build your team, then Add people (an invitation carries the team). change_ack 3.9: the log of AI calls (aiProvenance) is no longer listed as a person's change to confirm.
+
+**Tests.** regression_team_rules_20261225 (42, 11 mutations), regression_team_rules_app_20261225 (30: four people in the real app with the kit's database behind it; skipped without Postgres), kit proof checks_team_rules.txt (54) and run_team_rule_mutations.sh (19 of 19).
+
+**Decisions made here, for Waqas to overrule.** Being the owner is not enough to accept: owners name themselves if they want to. A team is people, not projects. At most 50 rules in use per workspace and per team.
+
+## 25 Dec 2026 (evening): PLANS WITH SCOPE, MILESTONES, ORDER OF WORK AND ONE GANTT CHART; GATE REVIEWS; THE RAM AUTOPILOT. SHIPPED TO THE WEB (25 Dec, evening, commit 4868f5f).
 
 **Why (Waqas).** "I want a ghantt chart of safety deliverables in the safety plan and ... in all the respective plan ... tied to specific milestones"; "you can still proceed with the review with explanations ... tied to specific action items"; every analysis must state its scope and the milestone it is due at; "asking them if they are serially linked or can they be performed in parallel"; "a single gantt chart per plan is enough"; RAM and HF plan choices "should be around how different teams plans vary"; "we need a full RAM autopilot suite", with AI skills and a proper simulation, everything linked back to the RAM plan.
 

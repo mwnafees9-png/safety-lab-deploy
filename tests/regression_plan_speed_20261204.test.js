@@ -29,7 +29,7 @@ const mutate = (file, body) => {
     return body;
 };
 const HTML = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
-check('P1 plan_autopilot.js 3.3 and objectives_matrix.js 1.5 are pinned', HTML.indexOf('plan_autopilot.js?v=4.0"') > 0 && HTML.indexOf('objectives_matrix.js?v=1.5"') > 0);
+check('P1 plan_autopilot.js 3.3 and objectives_matrix.js 1.5 are pinned', HTML.indexOf('plan_autopilot.js?v=4.1"') > 0 && HTML.indexOf('objectives_matrix.js?v=1.5"') > 0);
 
 (async function main() {
     let pw = null;

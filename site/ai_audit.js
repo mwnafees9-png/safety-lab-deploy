@@ -1,5 +1,5 @@
 // ============================================================================
-// ai_audit.js — v1.2 — the audit trail behind every AI draft
+// ai_audit.js — v1.3 (25 Dec 2026: a call names the team rules it followed) — the audit trail behind every AI draft
 // (23 Sep 2026, standards gap G10; EASA AI concept paper Issue 03, NIST AI RMF).
 //
 // POSITION (Waqas, 23 Sep 2026): Safety Lab's AI is ADVISORY ONLY. It proposes;
@@ -96,6 +96,8 @@
                 outputHash: _fnv(text), outputChars: text.length, output: text,
                 stopReason: info.stopReason || null, outcome: info.outcome || 'ok'
             };
+            if (info.rules && info.rules.length) e.rules = info.rules.slice();              // 25 Dec 2026: the team rules this call followed, with their revisions
+            if (info.rulesError) e.rulesError = String(info.rulesError).slice(0, 200);     // they could not be read: this call followed none
             if (info.error) e.error = String(info.error).slice(0, 300);
             log.push(e);
             // keep the raw text only for the most recent KEEP_TEXT calls
@@ -327,7 +329,7 @@
         var c = row.aiCallId ? call(row.aiCallId) : null;
         return {
             callId: row.aiCallId || null, model: (c && c.model) || row.aiModel || null,
-            prompt: (c && c.skill) || row.aiSkill || null, input: c ? (c.inputHash + ' · ' + c.inputChars + ' chars') : null,
+            prompt: (c && c.skill) || row.aiSkill || null, input: c ? (c.inputHash + ' · ' + c.inputChars + ' chars') : null, rules: (c && c.rules) || [],
             draftedAt: row.aiAt || (c && c.at) || null, edits: (row.aiEdits || []).length,
             lastEdit: (row.aiEdits && row.aiEdits.length) ? row.aiEdits[row.aiEdits.length - 1] : null,
             unchanged: !!row.aiOriginal && _hash(fields(row)) === _hash(row.aiOriginal),
@@ -357,9 +359,9 @@
     }
     function callsCsv() {
         var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
-        var head = ['AI call', 'Feature', 'Purpose', 'Model', 'Prompt version', 'At', 'Input fingerprint', 'Input chars', 'Output fingerprint', 'Output chars', 'Outcome', 'Raw output kept'];
+        var head = ['AI call', 'Feature', 'Purpose', 'Model', 'Prompt version', 'Team rules followed', 'At', 'Input fingerprint', 'Input chars', 'Output fingerprint', 'Output chars', 'Outcome', 'Raw output kept'];
         return [head.map(q).join(',')].concat((_log() || []).map(function (e) {
-            return [e.id, e.feature, e.purpose, e.model, e.skill, e.at, e.inputHash, e.inputChars, e.outputHash, e.outputChars, e.outcome, e.output != null ? 'yes' : 'fingerprint only'].map(q).join(',');
+            return [e.id, e.feature, e.purpose, e.model, e.skill, (e.rules || []).join('; ') || (e.rulesError ? 'none: they could not be read' : ''), e.at, e.inputHash, e.inputChars, e.outputHash, e.outputChars, e.outcome, e.output != null ? 'yes' : 'fingerprint only'].map(q).join(',');
         })).join('\n');
     }
 

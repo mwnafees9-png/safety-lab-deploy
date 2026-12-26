@@ -3780,7 +3780,7 @@ async function _rvShowRequestForm() {
         html += '<label style="display:block;font-size:12px;color:var(--color-text-tertiary);margin-bottom:4px;">Title</label>';
         html += '<input id="rv-title" type="text" placeholder="e.g. FHA for PDR" style="width:100%;padding:8px;border:1px solid var(--color-border-hair);border-radius:6px;margin-bottom:14px;font:inherit;box-sizing:border-box;">';
         if (!pickable.length) {
-            html += '<div style="font-size:12px;color:var(--color-text-tertiary);font-style:italic;margin-bottom:14px;">No other team members yet — invite teammates in Workspace settings first.</div>';
+            html += '<div style="font-size:12px;color:var(--color-text-tertiary);font-style:italic;margin-bottom:14px;">Nobody else is in this workspace yet. Build your team and add people in Workspace settings first.</div>';
         } else {
             html += '<label style="display:block;font-size:12px;color:var(--color-text-tertiary);margin-bottom:4px;">Reviewers</label>';
             html += '<div style="margin-bottom:14px;max-height:140px;overflow:auto;border:1px solid var(--color-border-hair);border-radius:6px;padding:6px 10px;">' +
@@ -5254,6 +5254,13 @@ function askAnemOnComment(commentId) {
         if (p && typeof p.catch === 'function') p.catch(function (e) { if (typeof showToast === 'function') showToast('ANEM could not start: ' + ((e && e.message) || e), 'warning', 8000); });
     } catch (e) { if (typeof showToast === 'function') showToast('ANEM could not start: ' + ((e && e.message) || e), 'warning', 8000); }
 }
+// 25 Dec 2026: a rule from a review comment covers the analysis the comment is on
+function teamRuleFromComment(commentId) {
+    const c = Review.getById(commentId); if (!c || !window.SLTeamRules) return;
+    const k = String((c.target && c.target.kind) || ''), key = [[/fcim/i, 'fcim'], [/fha/i, 'fha'], [/fta/i, 'tree'], [/^(mac|coffe)/, 'mac'], [/^pra/, 'pra'], [/^zsa/, 'zsa'], [/^cma/, 'cma'], [/^(fmea|fmes)/, 'fmea'], [/req/i, 'req'], [/func|resource|item/i, 'arch'], [/^(hf|crewCredit)/, 'hf'], [/^stpa/, 'stpa'], [/^(fracas|msg3|ccmr|rbd)/, 'ram'], [/^markov/, 'tree'], [/^report/, 'report']].filter(function (x) { return x[0].test(k); })[0];
+    window.SLTeamRules.open({ origin: 'comment', applies: key ? key[1] : 'every', evidence: { text: c.text, about: (c.target && c.target.anchor && c.target.anchor.quote) || '' } });
+}
+if (typeof window !== 'undefined') window.teamRuleFromComment = teamRuleFromComment;
 function _renderReviewComment(c, depth) {
     const isRoot = depth === 0;
     const cls = 'review-comment' + (isRoot ? '' : ' review-reply depth-' + Math.min(depth, 4));
@@ -5271,6 +5278,9 @@ function _renderReviewComment(c, depth) {
     if (c.status === 'open' && !c.aiGenerated && typeof window !== 'undefined' && window.SafetyLabAI && typeof window.SafetyLabAI.addressComments === 'function') {
         actions += '<button class="review-action-btn anem-ask" title="ANEM replies to this comment, and proposes the change it asks for as a card for you to accept. It never closes the comment." onclick="askAnemOnComment(\'' + esc(c.commentId) + '\')">Ask ANEM</button>';
     }
+
+    // 25 Dec 2026: what a reviewer asks for can become the way the AI writes for the whole team (team_rules.js)
+    if (!c.aiGenerated && typeof window !== 'undefined' && window.SLTeamRules) actions += '<button class="review-action-btn" title="Turn this comment into a rule for AI drafts. A named engineer accepts it before it is followed." onclick="teamRuleFromComment(\'' + esc(c.commentId) + '\')">Make it a team rule</button>';
 
     let resolution = '';
     if (c.status === 'resolved' && (c.resolvedBy || c.resolutionNote)) {

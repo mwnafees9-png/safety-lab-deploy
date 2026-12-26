@@ -23,7 +23,7 @@ const mutate = (file, body) => {
     return body;
 };
 const HTML = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
-check('C1 plan_autopilot.js 3.3 is pinned', HTML.indexOf('plan_autopilot.js?v=4.0"') > 0);
+check('C1 plan_autopilot.js 3.3 is pinned', HTML.indexOf('plan_autopilot.js?v=4.1"') > 0);
 
 (async function main() {
     let pw = null;

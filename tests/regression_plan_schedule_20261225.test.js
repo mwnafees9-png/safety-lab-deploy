@@ -123,5 +123,5 @@ pc().planAuto.authored['ramp|Allocation and growth'] = { text: 'Our growth curve
 const au = P.doc('ramp').map(b => b.text || '').join('\n');
 check('A1 text written under a section that was renamed is still in the plan', /Our growth curve is planned/.test(au) && /Cost is estimated yearly/.test(au));
 const IDX = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'), at = s => IDX.indexOf(s);
-check('A2 the page loads the questions and the schedule before the Plan Autopilot', at('plan_questions.js?v=1.0') > 0 && at('plan_questions.js?v=1.0') < at('plan_autopilot.js?v=4.0') && at('plan_schedule.js?v=1.0') < at('plan_autopilot.js?v=4.0') && at('plan_schedule.js?v=1.0') > 0);
+check('A2 the page loads the questions and the schedule before the Plan Autopilot', at('plan_questions.js?v=1.0') > 0 && at('plan_questions.js?v=1.0') < at('plan_autopilot.js?v=4.1') && at('plan_schedule.js?v=1.0') < at('plan_autopilot.js?v=4.1') && at('plan_schedule.js?v=1.0') > 0);
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); fs.rmSync(dir, { recursive: true, force: true }); process.exit(fail ? 1 : 0);

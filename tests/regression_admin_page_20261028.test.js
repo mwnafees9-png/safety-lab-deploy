@@ -20,7 +20,7 @@ let pass = 0, fail = 0;
 const check = (n, c, d) => { if (c) { pass++; console.log('  PASS  ' + n); } else { fail++; console.log('  FAIL  ' + n + (d ? ' (' + String(d).slice(0, 500) + ')' : '')); } };
 const REPO = path.join(__dirname, '..');
 const MUTATIONS = {
-  views:  ['site/support_modules.js', "'stpa', 'interdep', 'conn', 'admin-ws', 'admin-lic'];", "'stpa', 'interdep'];"],
+  views:  ['site/support_modules.js', "'stpa', 'interdep', 'conn', 'admin-ws', 'admin-lic', 'team-rules'];", "'stpa', 'interdep'];"],
   inline: ['site/helpers_modules.js', "    if(!inline){\n    const ov=document.createElement('div'); ov.id='ws-panel';", "    if(true){\n    const ov=document.createElement('div'); ov.id='ws-panel';"],
   admin:  ['site/admin_page.js', "        if (!_isAdmin()) { say('Only an admin can load a new license.'); return; }", ''],
   nav:    ['site/nav_areas.js', "items: ['snav-conn', 'snav-ws-locks', 'snav-admin-lic'] }", "items: ['snav-ws-locks'] }"]
@@ -41,7 +41,7 @@ function read(p) {
   check('Connections is no longer a Requirements page', req && req.items.indexOf('snav-conn') < 0);
   check('the three links open pages, not a window', /id="snav-conn" onclick="switchTab\('conn'\)"/.test(idx) && /id="snav-ws-locks" onclick="switchTab\('admin-ws'\)"/.test(idx) && /id="snav-admin-lic" onclick="switchTab\('admin-lic'\)"/.test(idx));
   check('the three views exist', ['view-conn', 'view-admin-ws', 'view-admin-lic'].every(id => idx.indexOf('id="' + id + '"') >= 0));
-  check('switchTab knows the three views, so it hides them when another page opens', /'interdep', 'conn', 'admin-ws', 'admin-lic'\];/.test(sup));
+  check('switchTab knows the three views, so it hides them when another page opens', /'interdep', 'conn', 'admin-ws', 'admin-lic', 'team-rules'\];/.test(sup));
   check('admin_page.js loads after connections.js and before nav_areas.js', (() => { const a = idx.indexOf('connections.js?v='), b = idx.indexOf('admin_page.js?v='), c = idx.indexOf('nav_areas.js?v='); return a > 0 && b > a && c > b; })());
 
   console.log('\n[B] Workspaces and locks on the page');

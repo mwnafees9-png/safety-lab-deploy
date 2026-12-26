@@ -1,4 +1,4 @@
-// change_ack.js - v3.8 - 9 Nov 2026 - the report settings (ccaReports) told in plain words, report by report; 3.6 28 Oct 2026 - the AI draft record's own fields (aiSeen, aiEdits, aiOriginal...) are bookkeeping, never a
+// change_ack.js - v3.9 - 25 Dec 2026 - the log of AI calls (aiProvenance) is bookkeeping, never listed; 3.8 9 Nov 2026 - the report settings (ccaReports) told in plain words, report by report; 3.6 28 Oct 2026 - the AI draft record's own fields (aiSeen, aiEdits, aiOriginal...) are bookkeeping, never a
 //   change to confirm (AUDIT_FIELDS). See tests/regression_ai_audit_mirror_20261028.test.js
 // change_ack.js - v3.4 - 27 Oct 2026 - system and background work are measured from where the project really is: a change whose
 //   autosave write is still queued is taken into the "before" first (_freshBeforeSystem), so a sweep in that moment is never handed the
@@ -333,7 +333,7 @@
     });
     // Settings the app keeps for itself: never shown as a change, and a change made only of
     // these is automatic.
-    var BOOK_PC = { journal: 1, changeLog: 1, acWorkspace: 1, aiAuditLog: 1, aiDraftLog: 1, aiDraftCounter: 1, cmaDecisionTag: 1, staleBaselines: 1, uiState: 1, lastOpened: 1, lastPlace: 1, invariantsLast: 1, cmaDecisionLog: 1, aiTokenUsage: 1 };   // aiTokenUsage (1 Nov 2026): the monthly AI usage counter; its November rollover was listed beside a person's change   // cmaDecisionLog: each entry IS a recorded decision (cma_live.js), answered in its own dialog
+    var BOOK_PC = { journal: 1, changeLog: 1, acWorkspace: 1, aiAuditLog: 1, aiDraftLog: 1, aiDraftCounter: 1, aiProvenance: 1 /* 25 Dec 2026: the log of AI calls was listed as the person's change */, cmaDecisionTag: 1, staleBaselines: 1, uiState: 1, lastOpened: 1, lastPlace: 1, invariantsLast: 1, cmaDecisionLog: 1, aiTokenUsage: 1 };   // aiTokenUsage (1 Nov 2026): the monthly AI usage counter; its November rollover was listed beside a person's change   // cmaDecisionLog: each entry IS a recorded decision (cma_live.js), answered in its own dialog
     // Fields the app computes or lays out as it draws (measured 13 Oct 2026 by opening every tab
     // and every fault tree of the K350 sample with no edit): never the person's change.
     // Settings a view creates with default content the first time it opens (the program plan

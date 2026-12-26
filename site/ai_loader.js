@@ -1,3 +1,4 @@
+// 25 Dec 2026: ai_assistant.js bumped to v77.08 (team rules, team_rules.js: every AI call carries the rules the team accepted; ANEM turns a stated way of working into a rule to accept).
 // 16 Dec 2026: ai_assistant.js bumped to v77.07 (who has AI is asked of ai_loader.js, slAiEntitled: one rule, known before the module loads).
 // 4 Dec 2026: ai_assistant.js bumped to v77.06 (where a lane is turned on now reads: the System Safety Program Plan, Analyses in the program; Program Planning is gone).
 // 22 Nov 2026: ai_assistant.js bumped to v77.05 (a MAC rule sent by the MAC Autopilot is given in words as its named combinations, and is never the rule an AI draft or a chat edit replaces).
@@ -45,7 +46,7 @@
 (function () {
     'use strict';
 
-    const FILES = ['fta_kb_data.js?v=1.3', 'sora_kb_data.js?v=0.1', 'stpa_kb_data.js?v=0.3', 'hf_kb_data.js?v=0.2', 'cert_std_kb_data.js?v=0.14', 'ac_library_kb_data.js?v=1.0', 'cfr_ruletext_kb_data.js?v=1.0', 'pdf_text.js?v=1.0', 'ai_assistant.js?v=77.07', 'ai_fidelity.js?v=65.25', 'ai_consistency.js?v=1.5'];
+    const FILES = ['fta_kb_data.js?v=1.3', 'sora_kb_data.js?v=0.1', 'stpa_kb_data.js?v=0.3', 'hf_kb_data.js?v=0.2', 'cert_std_kb_data.js?v=0.14', 'ac_library_kb_data.js?v=1.0', 'cfr_ruletext_kb_data.js?v=1.0', 'pdf_text.js?v=1.0', 'ai_assistant.js?v=77.08', 'ai_fidelity.js?v=65.25', 'ai_consistency.js?v=1.6'];
     let _loading = null;
 
     // 16 Dec 2026 (Waqas: "where did the AFHA synthesis with AI go"; "Radia had it for some assessments not for the

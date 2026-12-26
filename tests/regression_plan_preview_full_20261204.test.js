@@ -29,7 +29,7 @@ const mutate = (file, body) => {
     return body;
 };
 const HTML = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
-check('F1 plan_autopilot.js 3.3, autopilot_ui.js 1.11 and cca_report.js 2.6 are pinned', HTML.indexOf('plan_autopilot.js?v=4.0"') > 0 && HTML.indexOf('autopilot_ui.js?v=1.11"') > 0 && HTML.indexOf('cca_report.js?v=2.6"') > 0);
+check('F1 plan_autopilot.js 3.3, autopilot_ui.js 1.11 and cca_report.js 2.6 are pinned', HTML.indexOf('plan_autopilot.js?v=4.1"') > 0 && HTML.indexOf('autopilot_ui.js?v=1.11"') > 0 && HTML.indexOf('cca_report.js?v=2.7"') > 0);
 
 (async function main() {
     let pw = null;
