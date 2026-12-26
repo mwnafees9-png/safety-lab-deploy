@@ -5534,7 +5534,7 @@ body.nav-sidebar .asb-grp.asb-cat > summary:hover .asb-cat-lbl { color: #FFFFFF;
 .app-sidebar .fta-page-item * { color: inherit !important; }
 .app-sidebar .fta-page-item [style*="background"] { background: rgba(255, 255, 255, 0.14) !important; }
 .app-sidebar input, .app-sidebar select {
-    background: rgba(255, 255, 255, 0.10) !important;
+    background-color: rgba(255, 255, 255, 0.10) !important;
     border: 1px solid rgba(255, 255, 255, 0.25) !important;
     color: #FFFFFF !important;
 }
@@ -6153,10 +6153,11 @@ body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-classic,
 body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-rail-btn { background: #FFFFFF; border-color: #14171C; color: #14171C; }
 body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-classic:hover,
 body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-rail-btn:hover { background: rgba(20,23,28,0.06); color: #14171C; }
-/* the Working on picker (nav_areas.js) */
+/* the Working on picker (nav_areas.js). background-color, never the `background` shorthand: with !important the shorthand
+   wipes the drop-down's arrow (26 Dec 2026) */
 body.nav-sidebar:not(.theme-dark) .app-sidebar .asb-scope { border-color: #14171C; background: #FFFFFF; }
 body.nav-sidebar:not(.theme-dark) .app-sidebar input,
-body.nav-sidebar:not(.theme-dark) .app-sidebar select { color: #14171C !important; -webkit-text-fill-color: #14171C; background: #FFFFFF !important; border: 1px solid #14171C !important; }
+body.nav-sidebar:not(.theme-dark) .app-sidebar select { color: #14171C !important; -webkit-text-fill-color: #14171C; background-color: #FFFFFF !important; border: 1px solid #14171C !important; }
 body.nav-sidebar:not(.theme-dark) .app-sidebar input::placeholder { color: rgba(20,23,28,0.6); }
 /* labs and fault tree lists that sit in the nav */
 body.nav-sidebar:not(.theme-dark) .app-sidebar .oos-labnote,

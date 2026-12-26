@@ -1,4 +1,16 @@
-## 25 Dec 2026 (night): THE AI LEARNS FROM THE TEAM. TEAMS IN A WORKSPACE, NAMED ENGINEERS, TEAM RULES; AN ANSWER IS REMEMBERED FOR EXACTLY WHAT WAS SENT. BUILT AND TESTED, NOT SHIPPED. THE DATABASE UPDATE 20261225b CAN GO BEFORE OR AFTER IT.
+## 26 Dec 2026: THE TEAM RULES BUILD IS LIVE EVERYWHERE BUT THE MAC APP; THE "WORKING ON" BOX GETS ITS ARROW BACK. THE ARROW FIX IS TESTED, NOT SHIPPED.
+
+**1. State, checked today, not assumed.** Web: 9414b5c. Database: 20261225b is in (five tables, read-only to signed-in members and closed to everyone else, the five public functions, the invitation trigger and team column, the erasure count), checked with read-only queries. Windows desktop: **0.21.42 published 26 Dec, about 6:58 AM MT**, web 9414b5c; the public installer was downloaded and its sha512 is the one in the feed. **0.21.41 was never the live version: 0.21.40 was live until today.** Mac desktop: the live feed is still 0.21.36 (Windows-only releases leave it there).
+
+**2. Seen on the live site, signed in as Waqas.** AI Assistant, Team rules opens; Workspace settings shows Build your team, then Add people; the arrows are right in the dark theme; no console errors. Looked at only: no team built, no invitation sent, no rule written or accepted.
+
+**3. The fault found, and fixed.** In the light theme the "Working on" box had no arrow. The shared arrow rule of 25 Dec is !important, but the light menu's own rule (safety_lab.css) colored the box with an !important `background` shorthand and a more specific selector, which reset the arrow. It and the menu rule beside it now set background-color. safety_lab.css pin 65.86. **0.21.42 carries the fault until the next desktop release.** Lesson: an !important `background` on a drop-down takes its arrow with it; use background-color.
+
+**Tests.** NEW regression_dropdown_arrow_20261226 (10: the rule over every served file, and the real stylesheet in Chromium in both themes; 3 mutations). The ten suites nearest the change pass on the Mac, two without their browser half (no Playwright there). The full wall has not been run on this change; ship.sh runs it.
+
+**Still open.** Nobody has reported opening 0.21.42 on a Windows machine. The installer went from 97 MB to 156 MB, mostly the CAD demo files. A tab opened beside another on the same project first said saving was paused, then took over saving without its banner being clicked: not looked into. The team.rule.word skill is not measured. Question for Waqas: should an owner be able to accept team rules without naming themselves?
+
+## 25 Dec 2026 (night): THE AI LEARNS FROM THE TEAM. TEAMS IN A WORKSPACE, NAMED ENGINEERS, TEAM RULES; AN ANSWER IS REMEMBERED FOR EXACTLY WHAT WAS SENT. SHIPPED TO THE WEB (25 Dec, late evening, commits de6bb71 and 9414b5c). THE DATABASE UPDATE 20261225b HAS RUN.
 
 **Why (Waqas).** "I want our AI skills constantly evolving I dont want this as a 1 and done thing, they need to evolve from user either in comments or Chats, constantly fed new standards and new methods"; "named engineers can accept team rules, and their rules only apply to their workspace and teams"; "build your team and then add people". This is part 1 of 3: learn from the team. Part 3 (improve the skills monthly, scored against known good answers) and part 2 (standards with revisions, customer handbooks) follow.
 
