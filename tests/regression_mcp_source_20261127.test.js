@@ -489,7 +489,7 @@ function relay() {
   else {
     const m = fs.readFileSync(mig, 'utf8');
     check('the migration lets the table and save_secret() take the MCP login, two-factor still enforced, every earlier kind kept', (m.match(/'mcp_token'/g) || []).length === 2 && /perform private\.require_mfa\(\);/.test(m) && ['anthropic_key', 'voyage_key', 'jama_token', 'polarion_token', 'codebeamer_token', 'doors_token', 'cameo_token', 'genesys_token'].every(k => (m.match(new RegExp("'" + k + "'", 'g')) || []).length === 2));
-    check('the customer kit carries the same file, and apply.sh runs it after file 30', fs.existsSync(kit) && fs.readFileSync(kit, 'utf8') === m && / 30_api_clients_and_collections 31_mcp_secret_kind( 32_project_crdt_log)?;/.test(read('customer-install/db/apply.sh')) && /31_mcp_secret_kind\.sql/.test(read('customer-install/db/README.md')));
+    check('the customer kit carries the same file, and apply.sh runs it after file 30', fs.existsSync(kit) && fs.readFileSync(kit, 'utf8') === m && / 30_api_clients_and_collections 31_mcp_secret_kind(?: (?:3[2-9]|[4-9]\d)_\w+)*;/.test(read('customer-install/db/apply.sh')) && /31_mcp_secret_kind\.sql/.test(read('customer-install/db/README.md')));
   }
   // the same proof the kit ships (customer-install/db/tests/access_rules), on a database built from the kit, when one is reachable
   const proofDir = path.join(REPO, 'customer-install', 'db', 'tests', 'access_rules');
